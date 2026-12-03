@@ -1,0 +1,76 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- ─────────────────────────────────────────────────────────────────────
+       Dağıtım paketi: tüm WinForms kontrollerini TEK NuGet paketinde toplar.
+       Kullanıcılar yalnızca bu paketi ekler. Repo, C:\Repos ve lib\core onların
+       bilgisayarında GEREKMEZ.
+
+       Paket içeriği (lib\net10.0-windows7.0\):
+         • Kontroller: WinForms.Calibration / RvsTxVp / SignalEditor / ReferenceCalibrationRvs / Common
+         • Yardımcılar: Production, Production.Engine
+         • lib\core'dan gelen çekirdek DLL'ler: AcousticMeasurements.*, InstrumentDrivers.*,
+           PulseSignalGenerator.*, TvrDashboard.Core
+         • XML belgeleri (IntelliSense)
+       NuGet bağımlılıkları (ScottPlot, SkiaSharp, Newtonsoft, CommunityToolkit.Mvvm,
+       MathNet, System.IO.Ports) paket bağımlılığı olarak yazılır ve otomatik gelir.
+
+       Üretmek için:  tools\Pack-Controls.ps1   (bu proje solution'da DEĞİL; yalnız paketlerken derlenir)
+       ───────────────────────────────────────────────────────────────────── -->
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <UsesCoreLibs>true</UsesCoreLibs>
+    <AssemblyName>AcousticMeasurements.WinForms.Controls.Package</AssemblyName>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+
+    <IsPackable>true</IsPackable>
+    <PackageId>AcousticMeasurements.WinForms.Controls</PackageId>
+    <Title>AcousticMeasurements WinForms Kontrolleri</Title>
+    <Authors>AcousticMeasurements</Authors>
+    <Description>Akustik ölçüm WinForms kontrolleri (Toolbox): Kalibrasyon Arama/Gözlem, RVS Tx Vp Hesaplaması, Signal Editor, Referans kalibrasyonlu RVS (birleşik) ve LogView.</Description>
+    <PackageTags>winforms;acoustics;rvs;tvr;calibration;hydrophone;projector</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <IncludeSymbols>false</IncludeSymbols>
+    <!-- NU5100: lib dışında dll uyarısı; NU5128: bağımlılık grubu / lib klasörü eşleşme uyarısı -->
+    <NoWarn>$(NoWarn);NU5100;NU5128</NoWarn>
+    <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);AddControlAssemblies</TargetsForTfmSpecificContentInPackage>
+  </PropertyGroup>
+
+  <!-- Kontrol projeleri: derlenir ve çıktıları (lib\core kopyaları dahil) bu projenin bin'ine düşer.
+       PrivateAssets=all → paket, bu projelere ayrı paket bağımlılığı yazmaz; DLL'leri içine alır. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\AcousticMeasurements.WinForms.Common\AcousticMeasurements.WinForms.Common.csproj" PrivateAssets="all" />
+    <ProjectReference Include="..\..\src\AcousticMeasurements.WinForms.Calibration\AcousticMeasurements.WinForms.Calibration.csproj" PrivateAssets="all" />
+    <ProjectReference Include="..\..\src\AcousticMeasurements.WinForms.RvsTxVp\AcousticMeasurements.WinForms.RvsTxVp.csproj" PrivateAssets="all" />
+    <ProjectReference Include="..\..\src\AcousticMeasurements.WinForms.SignalEditor\AcousticMeasurements.WinForms.SignalEditor.csproj" PrivateAssets="all" />
+    <ProjectReference Include="..\..\src\AcousticMeasurements.WinForms.ReferenceCalibrationRvs\AcousticMeasurements.WinForms.ReferenceCalibrationRvs.csproj" PrivateAssets="all" />
+  </ItemGroup>
+
+  <!-- Paket bağımlılıkları: kontrol projelerinin kullandığı sürümlerin AYNISI olmalı. -->
+  <ItemGroup>
+    <PackageReference Include="ScottPlot.WinForms" Version="5.1.58" />
+    <PackageReference Include="SkiaSharp" Version="4.153.1" />
+    <PackageReference Include="SkiaSharp.Views.WindowsForms" Version="3.119.0" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.3.2" />
+    <PackageReference Include="MathNet.Numerics" Version="5.0.0" />
+    <PackageReference Include="System.IO.Ports" Version="10.0.13" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+  <Target Name="AddControlAssemblies">
+    <ItemGroup>
+      <_ControlFiles Include="$(OutDir)AcousticMeasurements.*.dll;$(OutDir)AcousticMeasurements.*.xml;$(OutDir)InstrumentDrivers.*.dll;$(OutDir)InstrumentDrivers.*.xml;$(OutDir)PulseSignalGenerator.*.dll;$(OutDir)PulseSignalGenerator.*.xml;$(OutDir)TvrDashboard.Core.dll;$(OutDir)TvrDashboard.Core.xml"
+                     Exclude="$(OutDir)$(AssemblyName).*" />
+      <TfmSpecificPackageFile Include="@(_ControlFiles)" PackagePath="lib\net10.0-windows7.0\" />
+    </ItemGroup>
+    <Error Condition="'@(_ControlFiles)' == ''" Text="Pakete girecek DLL bulunamadı ($(OutDir)). Önce derleme başarılı olmalı." />
+    <Message Importance="high" Text="Pakete eklenen dosya sayısı: @(_ControlFiles->Count())" />
+  </Target>
+
+</Project>
