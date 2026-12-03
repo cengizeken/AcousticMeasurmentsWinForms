@@ -1,0 +1,252 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using AcousticMeasurements.Calibration.Catalog.FileNaming;
+using AcousticMeasurements.Ui.CalibrationBrowser.Models;
+using AcousticMeasurements.Ui.Shared;
+using AcousticMeasurements.Ui.SweepCommon.ViewModels;
+
+namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
+{
+    /// <summary>Aktif kalibrasyon dosyasının geçerlilik bilgisi (rol başına).</summary>
+    public sealed class ActiveCalibrationInfo
+    {
+        public ActiveCalibrationInfo(CalibrationRole role, string fileName, string? serialNumber, ValidityState validity, string validityText)
+        {
+            Role = role;
+            FileName = fileName ?? string.Empty;
+            SerialNumber = serialNumber;
+            Validity = validity;
+            ValidityText = validityText ?? string.Empty;
+        }
+
+        public CalibrationRole Role { get; }
+        public string FileName { get; }
+        public string? SerialNumber { get; }
+        public ValidityState Validity { get; }
+        public string ValidityText { get; }
+
+        /// <summary>Klasör dışından yüklenmiş dosya: S/N ve geçerlilik dosya adından (C:\Repos adlandırma kuralı).</summary>
+        public static ActiveCalibrationInfo? FromFileName(CalibrationRole role, string? source)
+        {
+            if (string.IsNullOrWhiteSpace(source) || source!.StartsWith("Constant", StringComparison.OrdinalIgnoreCase)) return null;
+            var name = CalibrationFileName.Parse(source);
+            if (name.ParseError != null) return new ActiveCalibrationInfo(role, source, null, ValidityState.Unknown, "dosya adından tarih okunamadı");
+            var v = CalibrationValidity.Compute(name.DueDate);
+            return new ActiveCalibrationInfo(role, source, name.SerialNumber, v.State, v.DisplayText);
+        }
+    }
+
+    /// <summary>Değerlendirme girdileri — üç sekmenin anlık durumunun özeti (UI'dan bağımsız).</summary>
+    public sealed class RvsReadinessInputs
+    {
+        public RvsCalibrationMethod Method { get; set; } = RvsCalibrationMethod.KnownProjector;
+        public SubstitutionStep Step { get; set; } = SubstitutionStep.Reference;
+        public MeasurementCalibrationContext Calibration { get; set; } = new MeasurementCalibrationContext();
+
+        /// <summary>Süresi geçmiş kalibrasyon hata mı (Engelle) yoksa uyarı mı (Uyar).</summary>
+        public bool BlockExpiredCalibration { get; set; }
+
+        /// <summary>Rol → aktif dosyanın geçerliliği (sabit kazanç / yüklü değil → yok).</summary>
+        public IDictionary<CalibrationRole, ActiveCalibrationInfo> ActiveFiles { get; set; } = new Dictionary<CalibrationRole, ActiveCalibrationInfo>();
+
+        // ── Signal Editor ──
+        /// <summary>Signal Editor çıkış genliği "Calculated Tx" mi.</summary>
+        public bool UsesCalculatedTx { get; set; }
+        public int SegmentCount { get; set; }
+        public IReadOnlyList<double> SegmentFrequenciesHz { get; set; } = Array.Empty<double>();
+        public int SignalErrorCount { get; set; }
+        public int SignalWarningCount { get; set; }
+
+        // ── RVS Tx Vp ──
+        public bool TxVpReady { get; set; }
+        /// <summary>0 = uygun, 1 = uyarı, 2 = hata/eksik (RvsTxCalculator.SummaryLevel).</summary>
+        public int TxVpSummaryLevel { get; set; } = 2;
+        public string? TxVpWarning { get; set; }
+        public int TxVpResultCount { get; set; }
+    }
+
+    /// <summary>
+    /// W4 birleşik hazır olma değerlendirmesi. Kalibrasyon kalemleri C:\Repos <see cref="CalibrationReadiness"/>
+    /// (Apply / ApplyComparison) kurallarıyla BİREBİR doldurulur; üstüne geçerlilik tarihi, bant kapsamı,
+    /// Signal Editor ve RVS Tx Vp kalemleri eklenir. Sonuç: <see cref="ValidationReport"/>.
+    /// </summary>
+    public static class RvsReadinessEvaluator
+    {
+        public const string SrcMethod = "Yöntem";
+        public const string SrcCalibration = "Kalibrasyon";
+        public const string SrcTxVp = "RVS Tx Vp";
+        public const string SrcSignal = "Signal Editor";
+
+        public static string MethodDisplayName(RvsCalibrationMethod method, SubstitutionStep step) =>
+            method == RvsCalibrationMethod.KnownProjector
+                ? "Bilinen projektör"
+                : "Referans hidrofon ile karşılaştırma (yerine koyma) — " + (step == SubstitutionStep.Reference ? "referans koşusu" : "test koşusu");
+
+        /// <summary>Yönteme göre C:\Repos ölçüm profili (manifest kodu "RVS").</summary>
+        public static MeasurementModeProfile ProfileFor(RvsCalibrationMethod method) =>
+            method == RvsCalibrationMethod.KnownProjector ? MeasurementModeProfile.Rvs : MeasurementModeProfile.RvsComparison;
+
+        public static ValidationReport Evaluate(RvsReadinessInputs input) => Evaluate(input, DateTime.Now);
+
+        public static ValidationReport Evaluate(RvsReadinessInputs input, DateTime now)
+        {
+            if (input == null) throw new ArgumentNullException(nameof(input));
+            var cal = input.Calibration ?? new MeasurementCalibrationContext();
+            var items = new List<ValidationItem>();
+            var prof = ProfileFor(input.Method);
+
+            items.Add(new ValidationItem("METHOD", ValidationSeverity.Info, SrcMethod,
+                MethodDisplayName(input.Method, input.Step), prof.LongName + " · bilinen taraf: " + prof.KnownSide));
+
+            // ── 1) Kalibrasyon kalemleri: C:\Repos kuralları birebir ──
+            var hyd = new ReadinessItem("Hidrofon (RX) kalibrasyonu", false);
+            var proj = new ReadinessItem("Projektör (TX) kalibrasyonu", false);
+            var pa = new ReadinessItem("Güç amfisi (PA) kazancı", false);
+            var flt = new ReadinessItem("Filtre / ön amfi kazancı", false);
+
+            if (input.Method == RvsCalibrationMethod.KnownProjector)
+                CalibrationReadiness.Apply(prof, cal, hyd, proj, pa, flt, input.UsesCalculatedTx);
+            else
+                CalibrationReadiness.ApplyComparison(input.Step == SubstitutionStep.Reference, cal, hyd, proj, pa, flt, input.UsesCalculatedTx);
+
+            var hydRole = input.Method == RvsCalibrationMethod.KnownProjector ? CalibrationRole.Hydrophone : CalibrationRole.ReferenceHydrophone;
+            // Hidrofon/projektör yalnız ZORUNLU ise sonuca girer (aksi hâlde bilgi sütunu / ön izleme);
+            // PA ve filtre her iki yöntemde de zincirdedir.
+            AddCalibrationItem(items, input, "CAL_HYDROPHONE", hyd, hydRole, usedInResult: hyd.IsRequired);
+            AddCalibrationItem(items, input, "CAL_PROJECTOR", proj, CalibrationRole.Projector, usedInResult: proj.IsRequired);
+            AddCalibrationItem(items, input, "CAL_POWER_AMP", pa, CalibrationRole.PowerAmplifier, usedInResult: true);
+            AddCalibrationItem(items, input, "CAL_FILTER", flt, CalibrationRole.FilterPreAmplifier, usedInResult: true);
+
+            // ── 2) Signal Editor ──
+            if (input.SegmentCount <= 0)
+                items.Add(new ValidationItem("SIG_NO_PULSE", ValidationSeverity.Missing, SrcSignal, "Pulse planı",
+                    "Signal Editor'de en az bir pulse segmenti tanımlayın."));
+            else
+                items.Add(new ValidationItem("SIG_PULSES", ValidationSeverity.Info, SrcSignal, "Pulse planı",
+                    $"{input.SegmentCount} pulse segmenti" + FrequencySpan(input.SegmentFrequenciesHz)));
+
+            if (input.SignalErrorCount > 0)
+                items.Add(new ValidationItem("SIG_ERRORS", ValidationSeverity.Error, SrcSignal, "Pulse doğrulaması",
+                    $"{input.SignalErrorCount} doğrulama hatası — Signal Editor durum çubuğuna bakın."));
+            else if (input.SignalWarningCount > 0)
+                items.Add(new ValidationItem("SIG_WARNINGS", ValidationSeverity.Warning, SrcSignal, "Pulse doğrulaması",
+                    $"{input.SignalWarningCount} doğrulama uyarısı."));
+
+            // ── 3) Bant kapsamı: bilinen tarafın kalibrasyon bandı pulse frekanslarını kapsamalı ──
+            AddBandCoverage(items, input, cal);
+
+            // ── 4) RVS Tx Vp ──
+            AddTxVp(items, input);
+
+            return new ValidationReport(items, now);
+        }
+
+        private static void AddCalibrationItem(List<ValidationItem> items, RvsReadinessInputs input, string code, ReadinessItem item, CalibrationRole role, bool usedInResult)
+        {
+            if (item.IsNotApplicable)
+            {
+                items.Add(new ValidationItem(code, ValidationSeverity.Info, SrcCalibration, item.Title, "– " + item.Detail));
+                return;
+            }
+            if (item.IsMissingRequired)
+            {
+                items.Add(new ValidationItem(code, ValidationSeverity.Missing, SrcCalibration, item.Title, item.Detail));
+                return;
+            }
+            if (item.IsMissingOptional)
+            {
+                items.Add(new ValidationItem(code, ValidationSeverity.Warning, SrcCalibration, item.Title, item.Detail));
+                return;
+            }
+
+            // Hazır: geçerlilik tarihi
+            items.Add(new ValidationItem(code, ValidationSeverity.Info, SrcCalibration, item.Title, item.Detail));
+            if (input.ActiveFiles != null && input.ActiveFiles.TryGetValue(role, out var info) && info != null)
+            {
+                if (!usedInResult)
+                {
+                    if (info.Validity == ValidityState.Expired || info.Validity == ValidityState.DueSoon)
+                        items.Add(new ValidationItem(code + "_INFO_VALIDITY", ValidationSeverity.Info, SrcCalibration, item.Title,
+                            $"{info.FileName} ({info.ValidityText}) — sonuca girmediği için uyarı sayılmaz."));
+                    return;
+                }
+                switch (info.Validity)
+                {
+                    case ValidityState.Expired:
+                        items.Add(new ValidationItem(code + "_EXPIRED",
+                            input.BlockExpiredCalibration ? ValidationSeverity.Error : ValidationSeverity.Warning,
+                            SrcCalibration, item.Title,
+                            $"Süresi geçmiş kalibrasyon: {info.FileName} ({info.ValidityText})" +
+                            (input.BlockExpiredCalibration ? " — politika: Engelle." : ".")));
+                        break;
+                    case ValidityState.DueSoon:
+                        items.Add(new ValidationItem(code + "_DUE_SOON", ValidationSeverity.Warning, SrcCalibration, item.Title,
+                            $"Kalibrasyon tarihi yaklaşıyor: {info.FileName} ({info.ValidityText})."));
+                        break;
+                }
+            }
+        }
+
+        private static void AddBandCoverage(List<ValidationItem> items, RvsReadinessInputs input, MeasurementCalibrationContext cal)
+        {
+            var freqs = input.SegmentFrequenciesHz ?? Array.Empty<double>();
+            if (freqs.Count == 0) return;
+
+            double min, max; string what;
+            if (input.Method == RvsCalibrationMethod.KnownProjector)
+            {
+                if (cal.ProjectorResponse == null) return;
+                min = cal.ProjectorResponse.MinFrequencyHz; max = cal.ProjectorResponse.MaxFrequencyHz; what = "Projektör";
+            }
+            else
+            {
+                if (input.Step != SubstitutionStep.Reference || cal.ReferenceHydrophoneSensitivity == null) return;
+                min = cal.ReferenceHydrophoneSensitivity.MinFrequencyHz; max = cal.ReferenceHydrophoneSensitivity.MaxFrequencyHz; what = "Referans hidrofon";
+            }
+
+            var outside = freqs.Where(f => f < min * (1 - 1e-9) || f > max * (1 + 1e-9)).Distinct().OrderBy(f => f).ToList();
+            if (outside.Count == 0)
+            {
+                items.Add(new ValidationItem("BAND_OK", ValidationSeverity.Info, SrcCalibration, what + " bandı",
+                    $"Tüm pulse frekansları kalibrasyon bandında ({Khz(min)} – {Khz(max)} kHz)."));
+                return;
+            }
+            string list = string.Join(", ", outside.Take(5).Select(Khz)) + (outside.Count > 5 ? $" (+{outside.Count - 5} tane daha)" : "");
+            items.Add(new ValidationItem("BAND_OUTSIDE", ValidationSeverity.Error, SrcCalibration, what + " bandı",
+                $"{outside.Count} pulse frekansı kalibrasyon bandı ({Khz(min)} – {Khz(max)} kHz) dışında: {list} kHz."));
+        }
+
+        private static void AddTxVp(List<ValidationItem> items, RvsReadinessInputs input)
+        {
+            string warn = string.IsNullOrWhiteSpace(input.TxVpWarning) ? string.Empty : " " + input.TxVpWarning;
+            if (input.UsesCalculatedTx)
+            {
+                if (!input.TxVpReady)
+                    items.Add(new ValidationItem("TXVP_NOT_READY", ValidationSeverity.Missing, SrcTxVp, "Calculated Tx",
+                        "Signal Editor çıkış genliği 'Calculated Tx' ama RVS Tx Vp hesabı hazır değil." + warn));
+                else if (input.TxVpSummaryLevel >= 1)
+                    items.Add(new ValidationItem("TXVP_WARN", ValidationSeverity.Warning, SrcTxVp, "Calculated Tx",
+                        $"RVS Tx Vp hesabı {input.TxVpResultCount} frekans." + warn));
+                else
+                    items.Add(new ValidationItem("TXVP_OK", ValidationSeverity.Info, SrcTxVp, "Calculated Tx",
+                        $"RVS Tx Vp hesabı uygun ({input.TxVpResultCount} frekans)." + warn));
+            }
+            else
+            {
+                items.Add(new ValidationItem("TXVP_UNUSED", ValidationSeverity.Info, SrcTxVp, "Calculated Tx",
+                    "Çıkış genliği pulse genliğinden (Pulse Amplitude); RVS Tx Vp hesabı yalnız bilgi." +
+                    (input.TxVpReady ? string.Empty : warn)));
+            }
+        }
+
+        private static string FrequencySpan(IReadOnlyList<double>? freqs)
+        {
+            if (freqs == null || freqs.Count == 0) return string.Empty;
+            return $" ({Khz(freqs.Min())} – {Khz(freqs.Max())} kHz)";
+        }
+
+        private static string Khz(double hz) => (hz / 1000.0).ToString("0.###", CultureInfo.InvariantCulture);
+    }
+}

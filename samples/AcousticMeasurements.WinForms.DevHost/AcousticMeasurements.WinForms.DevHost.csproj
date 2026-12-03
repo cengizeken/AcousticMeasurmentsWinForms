@@ -22,6 +22,7 @@
     <ProjectReference Include="..\..\src\AcousticMeasurements.WinForms.Calibration\AcousticMeasurements.WinForms.Calibration.csproj" />
     <ProjectReference Include="..\..\src\AcousticMeasurements.WinForms.RvsTxVp\AcousticMeasurements.WinForms.RvsTxVp.csproj" />
     <ProjectReference Include="..\..\src\AcousticMeasurements.WinForms.SignalEditor\AcousticMeasurements.WinForms.SignalEditor.csproj" />
+    <ProjectReference Include="..\..\src\AcousticMeasurements.WinForms.ReferenceCalibrationRvs\AcousticMeasurements.WinForms.ReferenceCalibrationRvs.csproj" />
   </ItemGroup>
 
   <ItemGroup>

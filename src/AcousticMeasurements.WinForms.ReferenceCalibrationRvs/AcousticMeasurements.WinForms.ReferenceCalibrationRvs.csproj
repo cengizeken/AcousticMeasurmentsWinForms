@@ -1,0 +1,47 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- ─────────────────────────────────────────────────────────────────────
+       W4 · Referans kalibrasyonlu RVS — birleşik WinForms kontrolü (Toolbox'tan sürükle-bırak).
+       Tasarım: ReferenceKalibrasyonluRvsNet48UserControlDesign (ReferenceCalibrationRvsUserControl).
+         • Sekmeler: W2 RvsTxVpControl · W1 CalibrationBrowserControl · W3 SignalEditorControl
+         • Hazır olma kuralları: C:\Repos CalibrationReadiness / ReadinessItem / MeasurementModeProfile
+           (Production.Engine üzerinden _snapshot'tan BİREBİR bağlı) + bant / geçerlilik / Tx Vp / pulse kalemleri
+       ───────────────────────────────────────────────────────────────────── -->
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <RootNamespace>AcousticMeasurements.WinForms.ReferenceCalibrationRvs</RootNamespace>
+    <AssemblyName>AcousticMeasurements.WinForms.ReferenceCalibrationRvs</AssemblyName>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <UsesCoreLibs>true</UsesCoreLibs>
+  </PropertyGroup>
+
+  <!-- Alt kontrollerin NuGet bağımlılıkları (geçişli gelir ama tasarımcı/derleme için açıkça). -->
+  <ItemGroup>
+    <PackageReference Include="ScottPlot.WinForms" Version="5.1.58" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AcousticMeasurements.Production\AcousticMeasurements.Production.csproj" />
+    <ProjectReference Include="..\AcousticMeasurements.Production.Engine\AcousticMeasurements.Production.Engine.csproj" />
+    <ProjectReference Include="..\AcousticMeasurements.WinForms.Common\AcousticMeasurements.WinForms.Common.csproj" />
+    <ProjectReference Include="..\AcousticMeasurements.WinForms.Calibration\AcousticMeasurements.WinForms.Calibration.csproj" />
+    <ProjectReference Include="..\AcousticMeasurements.WinForms.RvsTxVp\AcousticMeasurements.WinForms.RvsTxVp.csproj" />
+    <ProjectReference Include="..\AcousticMeasurements.WinForms.SignalEditor\AcousticMeasurements.WinForms.SignalEditor.csproj" />
+  </ItemGroup>
+
+  <!-- HintPath referansları geçişli DEĞİL: bu projede doğrudan kullanılan tipler. -->
+  <ItemGroup>
+    <Reference Include="AcousticMeasurements.Contracts"><HintPath>$(CoreLibDir)AcousticMeasurements.Contracts.dll</HintPath></Reference>
+    <Reference Include="AcousticMeasurements.Calibration"><HintPath>$(CoreLibDir)AcousticMeasurements.Calibration.dll</HintPath></Reference>
+    <Reference Include="AcousticMeasurements.Calibration.Catalog"><HintPath>$(CoreLibDir)AcousticMeasurements.Calibration.Catalog.dll</HintPath></Reference>
+    <Reference Include="AcousticMeasurements.SignalChain"><HintPath>$(CoreLibDir)AcousticMeasurements.SignalChain.dll</HintPath></Reference>
+    <Reference Include="AcousticMeasurements.AwgScopeSweep"><HintPath>$(CoreLibDir)AcousticMeasurements.AwgScopeSweep.dll</HintPath></Reference>
+    <Reference Include="PulseSignalGenerator.Domain"><HintPath>$(CoreLibDir)PulseSignalGenerator.Domain.dll</HintPath></Reference>
+    <Reference Include="PulseSignalGenerator.Application"><HintPath>$(CoreLibDir)PulseSignalGenerator.Application.dll</HintPath></Reference>
+    <Reference Include="PulseSignalGenerator.WinForms"><HintPath>$(CoreLibDir)PulseSignalGenerator.WinForms.dll</HintPath></Reference>
+  </ItemGroup>
+
+</Project>

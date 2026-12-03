@@ -187,6 +187,14 @@ namespace AcousticMeasurements.WinForms.SignalEditor
         [Browsable(false)]
         public bool IsValid => _sweepValidation.ErrorCount + _pulseValidation.ErrorCount == 0;
 
+        /// <summary>Sweep + pulse doğrulama hata sayısı (W4 hazır olma değerlendirmesi için).</summary>
+        [Browsable(false)]
+        public int ValidationErrorCount => _sweepValidation.ErrorCount + _pulseValidation.ErrorCount;
+
+        /// <summary>Sweep + pulse doğrulama uyarı sayısı.</summary>
+        [Browsable(false)]
+        public int ValidationWarningCount => _sweepValidation.WarningCount + _pulseValidation.WarningCount;
+
         [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public ILogSink LogSink { get; set; } = NullLogSink.Instance;
 

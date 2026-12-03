@@ -19,6 +19,9 @@ Son güncelleme: 2026-12-03
 - [ ] R0-2 ayrıntılı inceleme ([R0-Envanter.md §5](R0-Envanter.md#5-r0-2de-yapılacak-ayrıntılı-inceleme))
 - [ ] `C:\Repos\ReferenceKalibrasyonluRvsNet48UserControlDesign\ReferenceCalibrationRvsUserControl-Plan.md` dosyası, `C:\Repos` salt-okunur kuralından önce yazıldı. Güncel plan bu repodadır, eski dosya kullanıcı tarafından silinebilir.
 
+- [ ] W4: PSG "TX Source" değişiminde olay yayınlanıyor mu? Yayınlanmıyorsa hazır olma bir sonraki değişiklikte güncellenir ([W4 §Bilinen sınırlar](W4-Reference-Calibration-RVS.md#bilinen-sınırlar))
+- [ ] W4: PA/Filtre kazanç dosyalarının bant kapsamı (ölçüm motorunda davranış) — W6
+
 ## C:\Repos tarafı için öneriler (kullanıcının kararı; biz C:\Repos'a dokunmayız)
 - [ ] PSG WinForms `PulseSweepEditorControl`: dosya yolu alan `SaveToJson(path)` / `LoadFromJson(path)` → Signal Editor sweep tablosu da oturumda geri yüklenebilir (W3)
 - [ ] PSG WinForms: araç çubuğu ve çiplerin tek tek gizlenebilmesi için `Show*` özellikleri (tasarım gereksinimi: tüm kontroller hide/show)
