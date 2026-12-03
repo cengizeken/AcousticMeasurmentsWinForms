@@ -51,6 +51,13 @@
     <!-- Ui.DaqSweep: başsız DAQ ölçüm çalıştırıcısı (6m-1a) ve yardımcıları -->
     <Compile Include="$(SnapshotDir)AcousticMeasurements.Ui.DaqSweep\Services\*.cs" LinkBase="Linked\Ui.DaqSweep\Services" />
 
+    <!-- Ui.CalibrationBrowser: UI'sız modeller (rol bilgisi/klasör kuralı, seçim sözleşmesi, kurulum anlık görüntüsü, grafik verisi).
+         Avalonia'lı ViewModel'ler (fırça, ObservableObject satırları) BAĞLANMAZ; mantıkları WinForms.Calibration'a taşındı (W1). -->
+    <Compile Include="$(SnapshotDir)AcousticMeasurements.Ui.CalibrationBrowser\Models\CalibrationRole.cs" Link="Linked\Ui.CalibrationBrowser\Models\CalibrationRole.cs" />
+    <Compile Include="$(SnapshotDir)AcousticMeasurements.Ui.CalibrationBrowser\Services\ICalibrationSelectionSink.cs" Link="Linked\Ui.CalibrationBrowser\Services\ICalibrationSelectionSink.cs" />
+    <Compile Include="$(SnapshotDir)AcousticMeasurements.Ui.CalibrationBrowser\Services\CalibrationSelectionSnapshot.cs" Link="Linked\Ui.CalibrationBrowser\Services\CalibrationSelectionSnapshot.cs" />
+    <Compile Include="$(SnapshotDir)AcousticMeasurements.Ui.CalibrationBrowser\ViewModels\PlotSeriesOption.cs" Link="Linked\Ui.CalibrationBrowser\ViewModels\PlotSeriesOption.cs" />
+
     <!-- TvrDashboard.App: kalibrasyon dosyası → IHydrophoneSensitivity / IProjectorResponse / IGainResponse -->
     <Compile Include="$(SnapshotDir)TvrDashBoardAvalonia\src\TvrDashboard.App\Calibration\CalibrationResponses.cs" Link="Linked\TvrDashboard.App\Calibration\CalibrationResponses.cs" />
   </ItemGroup>
@@ -58,6 +65,7 @@
   <!-- ── lib\core DLL'leri ─────────────────────────────────────────────────── -->
   <ItemGroup>
     <Reference Include="AcousticMeasurements.Contracts"><HintPath>$(CoreLibDir)AcousticMeasurements.Contracts.dll</HintPath></Reference>
+    <Reference Include="AcousticMeasurements.Calibration.Catalog"><HintPath>$(CoreLibDir)AcousticMeasurements.Calibration.Catalog.dll</HintPath></Reference>
     <Reference Include="AcousticMeasurements.Calibration"><HintPath>$(CoreLibDir)AcousticMeasurements.Calibration.dll</HintPath></Reference>
     <Reference Include="AcousticMeasurements.Physics"><HintPath>$(CoreLibDir)AcousticMeasurements.Physics.dll</HintPath></Reference>
     <Reference Include="AcousticMeasurements.Recipes"><HintPath>$(CoreLibDir)AcousticMeasurements.Recipes.dll</HintPath></Reference>
