@@ -20,6 +20,7 @@
     <ProjectReference Include="..\..\src\AcousticMeasurements.WinForms.Common\AcousticMeasurements.WinForms.Common.csproj" />
     <ProjectReference Include="..\..\src\AcousticMeasurements.Production.Engine\AcousticMeasurements.Production.Engine.csproj" />
     <ProjectReference Include="..\..\src\AcousticMeasurements.WinForms.Calibration\AcousticMeasurements.WinForms.Calibration.csproj" />
+    <ProjectReference Include="..\..\src\AcousticMeasurements.WinForms.RvsTxVp\AcousticMeasurements.WinForms.RvsTxVp.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -32,6 +33,10 @@
     </Reference>
     <!-- Kalibrasyon Arama sekmesi CatalogEntry türünü doğrudan kullanır (CalibrationAppliedEventArgs.Entry).
          lib\core HintPath referansları projeler arası geçişli DEĞİL → tüketen proje kendisi de eklemeli. -->
+    <!-- RVS Tx Vp sekmesi: SpreadingType (PropertyGrid) / RvsTxResultRow türleri. -->
+    <Reference Include="AcousticMeasurements.SignalChain">
+      <HintPath>$(CoreLibDir)AcousticMeasurements.SignalChain.dll</HintPath>
+    </Reference>
     <Reference Include="AcousticMeasurements.Calibration.Catalog">
       <HintPath>$(CoreLibDir)AcousticMeasurements.Calibration.Catalog.dll</HintPath>
     </Reference>
