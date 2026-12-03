@@ -10,7 +10,7 @@ Son güncelleme: 2026-12-03
 - [ ] K12 önerisi: reçete üretimde salt-okunur açılır, kimliği (ad, sürüm, SHA-256) kayda/rapora yazılır — onay?
 
 ## Bekleyen girdiler
-- [ ] Workbench'teki *RVS Tx Vp Hesaplaması* ve *Signal Editor* sekmelerinin ekran görüntüleri (Kalibrasyon Arama görüntüsü alındı)
+- [x] Workbench ekran görüntüleri (Kalibrasyon Arama, RVS Tx Vp, Signal Editor) alındı
 - [ ] `S#2 Kalibrasyon (Calibration Library)` kartının ekran görüntüsü
 - [ ] Rapor şablonu dosyası (var — paylaşılacak)
 - [ ] NEOS PLC register belgesi (yönlülük, W8)
@@ -18,3 +18,9 @@ Son güncelleme: 2026-12-03
 ## Teknik
 - [ ] R0-2 ayrıntılı inceleme ([R0-Envanter.md §5](R0-Envanter.md#5-r0-2de-yapılacak-ayrıntılı-inceleme))
 - [ ] `C:\Repos\ReferenceKalibrasyonluRvsNet48UserControlDesign\ReferenceCalibrationRvsUserControl-Plan.md` dosyası, `C:\Repos` salt-okunur kuralından önce yazıldı. Güncel plan bu repodadır, eski dosya kullanıcı tarafından silinebilir.
+
+## C:\Repos tarafı için öneriler (kullanıcının kararı; biz C:\Repos'a dokunmayız)
+- [ ] PSG WinForms `PulseSweepEditorControl`: dosya yolu alan `SaveToJson(path)` / `LoadFromJson(path)` → Signal Editor sweep tablosu da oturumda geri yüklenebilir (W3)
+- [ ] PSG WinForms: araç çubuğu ve çiplerin tek tek gizlenebilmesi için `Show*` özellikleri (tasarım gereksinimi: tüm kontroller hide/show)
+- [ ] Workbench RVS Tx Vp grafiği boş görünüyor (W2 ekran görüntüsü) — sonuç olayının görünüm bağlanmadan önce yayınlanması olası neden
+- [ ] UI'sız servislerin (DaqSweepRunner, MeasurementCalibrationContext, …) Avalonia'sız bir kütüphaneye taşınması (W0b §4)

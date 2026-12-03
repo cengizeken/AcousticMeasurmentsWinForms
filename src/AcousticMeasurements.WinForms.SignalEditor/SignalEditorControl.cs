@@ -1,0 +1,506 @@
+using System;
+using System.ComponentModel;
+using System.Drawing;
+using System.IO;
+using System.Linq;
+using System.Windows.Forms;
+using AcousticMeasurements.Production.Logging;
+using AcousticMeasurements.Ui.Shared;
+using AcousticMeasurements.Ui.Shared.Signals;
+using AcousticMeasurements.WinForms.SignalEditor.Logic;
+using PulseSignalGenerator.App.Services;
+using PulseSignalGenerator.Domain.Enums;
+using PulseSignalGenerator.Domain.Interfaces;
+using PulseSignalGenerator.Domain.Models;
+using PulseSignalGenerator.Infrastructure.Integration;
+using PulseSignalGenerator.WinForms.Controls;
+
+namespace AcousticMeasurements.WinForms.SignalEditor
+{
+    /// <summary>
+    /// Signal Editor — Toolbox'tan sürükle-bırak WinForms kontrolü.
+    /// C:\Repos PSG WinForms kontrollerini (PulseSweepEditorControl + PulseSegmentEditorControl) DLL'den BİREBİR kullanır
+    /// ve C:\Repos Avalonia Signal Editor'ün bağlantılarını kurar:
+    /// <list type="bullet">
+    ///   <item>Sweep ↔ Pulse editörleri (pulse grubu üretimi, çift yönlü seçim senkronu)</item>
+    ///   <item>PA / Filtre-Ön Amfi kazancı ← <see cref="CalibrationContext"/> (seçim yoksa sabit 40 / 20 dB)</item>
+    ///   <item>Calculated Tx ← <see cref="CalculatedTxProvider"/> (RVS Tx Vp kontrolünün Provider'ı)</item>
+    ///   <item>Plan → <see cref="SignalPlan"/> (ITxSignalSource; RVS Tx Vp ve ölçüm motoru okur)</item>
+    /// </list>
+    /// </summary>
+    [ToolboxItem(true)]
+    [DefaultEvent(nameof(PlanChanged))]
+    [Description("Signal Editor: sweep segmentleri + pulse segmentleri (PSG), kalibrasyon ve Calculated Tx bağlantılı.")]
+    public class SignalEditorControl : UserControl
+    {
+        private const string LogSource = "Signal Editor";
+
+        private static readonly Color BadgeOk = Color.FromArgb(0x16, 0xA3, 0x4A);
+        private static readonly Color BadgeWarn = Color.FromArgb(0xD9, 0x77, 0x06);
+        private static readonly Color BadgeError = Color.FromArgb(0xDC, 0x26, 0x26);
+        private static readonly Color Subtle = Color.FromArgb(0x64, 0x74, 0x8B);
+
+        private readonly PulseSweepEditorControl _sweep;
+        private readonly PulseSegmentEditorControl _pulse;
+        private readonly PsgTxSignalSource _txSource;
+        private readonly SplitContainer _split;
+        private readonly TableLayoutPanel _statusBar;
+        private readonly Label _badge, _status, _fs, _pulses;
+
+        private MeasurementCalibrationContext? _calibration;
+        private SignalPlanContext? _plan;
+        private ICalculatedTxProvider? _calculatedTx;
+        private ValidationResult _sweepValidation = ValidationResult.Empty;
+        private ValidationResult _pulseValidation = ValidationResult.Empty;
+        private bool _initialized;
+        private bool _restoring;
+
+        public SignalEditorControl()
+        {
+            _sweep = new PulseSweepEditorControl { Dock = DockStyle.Fill };
+            _pulse = new PulseSegmentEditorControl { Dock = DockStyle.Fill };
+
+            // Signal Editor yalnız planı üretir; gerçek TX ölçüm modülünden gider (C:\Repos ile aynı).
+            _pulse.SignalOutput = NullSignalOutput.Instance;
+            _pulse.OutputAmplitudeSource = TxAmplitudeSource.PulseAmplitude;
+            _pulse.PreviewSource = TxPreviewSource.Output;
+
+            // İki editörü bağla (Sweep "Üret" → Pulse grubu; seçim senkronu).
+            _sweep.PulseSegmentEditor = _pulse;
+
+            _txSource = new PsgTxSignalSource(_pulse);
+
+            _split = new SplitContainer { Dock = DockStyle.Fill, Orientation = Orientation.Horizontal, SplitterWidth = 6 };
+            _split.Panel1.Controls.Add(_sweep);
+            _split.Panel2.Controls.Add(_pulse);
+
+            // Durum çubuğu: zaman | durum metni ........ FS | PULSES | VALID
+            _status = new Label { Dock = DockStyle.Fill, AutoEllipsis = true, ForeColor = Subtle, TextAlign = ContentAlignment.MiddleLeft };
+            _fs = new Label { AutoSize = true, ForeColor = Subtle, Anchor = AnchorStyles.Right, Margin = new Padding(8, 6, 8, 0) };
+            _pulses = new Label { AutoSize = true, ForeColor = Subtle, Anchor = AnchorStyles.Right, Margin = new Padding(0, 6, 8, 0) };
+            _badge = new Label { AutoSize = true, ForeColor = Color.White, BackColor = BadgeOk, Padding = new Padding(8, 3, 8, 3), Anchor = AnchorStyles.Right, Text = "VALID" };
+            _badge.Font = new Font(_badge.Font, FontStyle.Bold);
+            _statusBar = new TableLayoutPanel { Dock = DockStyle.Bottom, Height = 30, ColumnCount = 4, Padding = new Padding(4, 2, 4, 2) };
+            _statusBar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            _statusBar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            _statusBar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            _statusBar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            _statusBar.Controls.Add(_status, 0, 0);
+            _statusBar.Controls.Add(_fs, 1, 0);
+            _statusBar.Controls.Add(_pulses, 2, 0);
+            _statusBar.Controls.Add(_badge, 3, 0);
+
+            Controls.Add(_split);
+            Controls.Add(_statusBar);
+            Size = new Size(1200, 820);
+
+            WireEvents();
+            ApplyGainProfiles();
+            UpdateCounters();
+            UpdateValidationBadge();
+        }
+
+        // ═══════════════════════════════════════════════════════════════════
+        //  Olaylar
+        // ═══════════════════════════════════════════════════════════════════
+
+        /// <summary>Pulse planı (segment listesi / waveform / doğrulama) değişti.</summary>
+        [Category("Signal Editor")]
+        public event EventHandler? PlanChanged;
+
+        /// <summary>Birleşik (sweep + pulse) doğrulama durumu değişti.</summary>
+        [Category("Signal Editor")]
+        public event EventHandler<ValidationSummaryEventArgs>? ValidationSummaryChanged;
+
+        /// <summary>İşlem mesajları, hatalar, doğrulama uyarıları (log'a yazılabilir).</summary>
+        [Category("Signal Editor")]
+        public event EventHandler<LogMessageEventArgs>? LogMessage;
+
+        // ═══════════════════════════════════════════════════════════════════
+        //  Çalışma anı bağlantıları
+        // ═══════════════════════════════════════════════════════════════════
+
+        /// <summary>PA / Filtre-Ön Amfi kazancı bu bağlamdan okunur (Kalibrasyon Arama ile paylaşın). null = sabit 40 / 20 dB.</summary>
+        [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public MeasurementCalibrationContext? CalibrationContext
+        {
+            get => _calibration;
+            set
+            {
+                if (ReferenceEquals(value, _calibration)) return;
+                if (_calibration != null) _calibration.Changed -= OnCalibrationChanged;
+                _calibration = value;
+                if (_calibration != null) _calibration.Changed += OnCalibrationChanged;
+                ApplyGainProfiles();
+            }
+        }
+
+        /// <summary>Plan bu bağlama bağlanır (RVS Tx Vp "Sinyal planı segmentleri" ve ölçüm motoru buradan okur).</summary>
+        [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public SignalPlanContext? SignalPlan
+        {
+            get => _plan;
+            set
+            {
+                if (ReferenceEquals(value, _plan)) return;
+                _plan?.Detach(_txSource);
+                _plan = value;
+                _plan?.Attach(_txSource);
+            }
+        }
+
+        /// <summary>Segmentlerin Calculated Tx(Vp) değerini üreten sağlayıcı (RVS Tx Vp kontrolünün Provider'ı). null = PSG varsayılanı.</summary>
+        [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public ICalculatedTxProvider? CalculatedTxProvider
+        {
+            get => _calculatedTx;
+            set
+            {
+                _calculatedTx = value;
+                _pulse.CalculatedTxProvider = value ?? new DefaultCalculatedTxProvider();
+            }
+        }
+
+        /// <summary>Sağlayıcının zinciri değişince (RVS Tx Vp ProviderChanged) segment Calculated Tx değerlerini yeniden hesaplatır.</summary>
+        public void RefreshCalculatedTx()
+        {
+            _pulse.CalculatedTxProvider = _calculatedTx ?? new DefaultCalculatedTxProvider();
+            _txSource.RaiseChanged();
+        }
+
+        /// <summary>Ölçüm modüllerinin okuduğu TX planı.</summary>
+        [Browsable(false)]
+        public ITxSignalSource TxSource => _txSource;
+
+        /// <summary>İçteki PSG sweep editörü (gelişmiş kullanım).</summary>
+        [Browsable(false)]
+        public PulseSweepEditorControl SweepEditor => _sweep;
+
+        /// <summary>İçteki PSG pulse editörü (gelişmiş kullanım: waveform, TX paketi, kaydet/yükle).</summary>
+        [Browsable(false)]
+        public PulseSegmentEditorControl PulseEditor => _pulse;
+
+        [Browsable(false)]
+        public System.Collections.Generic.IReadOnlyList<PulseSegment> Segments => _pulse.Segments;
+
+        /// <summary>Birleşik doğrulama: sweep + pulse hata/uyarı sayısı.</summary>
+        [Browsable(false)]
+        public bool IsValid => _sweepValidation.ErrorCount + _pulseValidation.ErrorCount == 0;
+
+        [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public ILogSink LogSink { get; set; } = NullLogSink.Instance;
+
+        // ═══════════════════════════════════════════════════════════════════
+        //  Properties: PSG (geçiş)
+        // ═══════════════════════════════════════════════════════════════════
+
+        [Category("Signal Editor"), DefaultValue(500000.0), Description("Tüm pulse segmentleri için ortak örnekleme hızı (Sa/s).")]
+        public double SampleRate { get => _pulse.SampleRate; set => _pulse.SampleRate = value; }
+
+        [Category("Signal Editor"), DefaultValue(TxAmplitudeSource.PulseAmplitude), Description("TX çıkışında Pulse Amp. veya Calculated Tx kullanılır.")]
+        public TxAmplitudeSource OutputAmplitudeSource { get => _pulse.OutputAmplitudeSource; set { _pulse.OutputAmplitudeSource = value; _txSource.RaiseChanged(); } }
+
+        [Category("Signal Editor"), DefaultValue(true), Description("TX Source seçimini kullanıcı değiştirebilsin (TVR gibi sabit kaynakta kapatın).")]
+        public bool TxSourceSelectionEnabled { get => _pulse.TxSourceSelectionEnabled; set => _pulse.TxSourceSelectionEnabled = value; }
+
+        [Category("Signal Editor"), DefaultValue(TxPreviewSource.Output), Description("Preview: Output, Pulse Amp., Calculated Tx veya Both.")]
+        public TxPreviewSource PreviewSource { get => _pulse.PreviewSource; set => _pulse.PreviewSource = value; }
+
+        [Category("Signal Editor"), DefaultValue(PulsePlotViewMode.TimeDomain), Description("Görünüm: Time Domain, Frequency Plan, Pulse Envelope, Tx Amplitude Profile.")]
+        public PulsePlotViewMode PlotViewMode { get => _pulse.PlotViewMode; set => _pulse.PlotViewMode = value; }
+
+        [Category("Signal Editor"), DefaultValue(true), Description("Pulse seçilince plot seçili pulse'a yakınlaşsın.")]
+        public bool ZoomOnPulseSelection { get => _pulse.ZoomOnPulseSelection; set => _pulse.ZoomOnPulseSelection = value; }
+
+        [Category("Signal Editor"), DefaultValue(false), Description("Seçili pulse için Start / PW End / PRI End kılavuzları.")]
+        public bool ShowPulseGuides { get => _pulse.ShowPulseGuides; set => _pulse.ShowPulseGuides = value; }
+
+        // ═══════════════════════════════════════════════════════════════════
+        //  Properties: Görünüm – Signal Editor
+        // ═══════════════════════════════════════════════════════════════════
+
+        private bool _showSweep = true, _showStatus = true;
+        private int _sweepPercent = 30;
+
+        [Category("Görünüm – Signal Editor"), DefaultValue(true), Description("SWEEP SEGMENTS (bant tarama planı) bölümü.")]
+        public bool ShowSweepEditor { get => _showSweep; set { _showSweep = value; ApplyLayout(); } }
+
+        [Category("Görünüm – Signal Editor"), DefaultValue(30), Description("Sweep bölümünün dikey pay yüzdesi (10–80).")]
+        public int SweepPanelPercent { get => _sweepPercent; set { _sweepPercent = Math.Max(10, Math.Min(80, value)); ApplyLayout(); } }
+
+        [Category("Görünüm – Signal Editor"), DefaultValue(true), Description("Alt durum çubuğu (son işlem, FS, PULSES, VALID).")]
+        public bool ShowStatusBar { get => _showStatus; set { _showStatus = value; ApplyLayout(); } }
+
+        // ═══════════════════════════════════════════════════════════════════
+        //  Properties: Davranış
+        // ═══════════════════════════════════════════════════════════════════
+
+        [Category("Davranış"), DefaultValue(false),
+         Description("Pulse segmentleri kapanışta kaydedilsin ve açılışta geri yüklensin (%AppData%\\AcousticMeasurements.Production). " +
+                     "Sweep tablosu geri yüklenmez (PSG WinForms'ta dosyasız sweep kaydet/yükle API'si yok).")]
+        public bool PersistSession { get; set; }
+
+        [Category("Davranış"), DefaultValue("default"), Description("Oturum dosyasının anahtarı.")]
+        public string StateKey { get; set; } = "default";
+
+        // ═══════════════════════════════════════════════════════════════════
+        //  Düzen
+        // ═══════════════════════════════════════════════════════════════════
+
+        private void ApplyLayout()
+        {
+            _split.Panel1Collapsed = !_showSweep;
+            _statusBar.Visible = _showStatus;
+            ApplySplitter();
+        }
+
+        private void ApplySplitter()
+        {
+            if (!_showSweep || _split.Height <= 0) return;
+            int d = (int)(_split.Height * _sweepPercent / 100.0);
+            d = Math.Max(_split.Panel1MinSize, Math.Min(_split.Height - _split.Panel2MinSize - _split.SplitterWidth, d));
+            if (d > 0)
+            {
+                try { _split.SplitterDistance = d; } catch { /* boyut henüz uygun değil */ }
+            }
+        }
+
+        protected override void OnLayout(LayoutEventArgs e)
+        {
+            base.OnLayout(e);
+            if (!_splitInitialized && _split.Height > 100)
+            {
+                _splitInitialized = true;
+                ApplySplitter();
+            }
+        }
+        private bool _splitInitialized;
+
+        // ═══════════════════════════════════════════════════════════════════
+        //  Yaşam döngüsü
+        // ═══════════════════════════════════════════════════════════════════
+
+        private bool IsDesignTime =>
+            DesignMode || LicenseManager.UsageMode == LicenseUsageMode.Designtime || (Site?.DesignMode ?? false);
+
+        private string SessionPath =>
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                         "AcousticMeasurements.Production", $"SignalEditor.{Safe(StateKey)}.pulses.json");
+
+        private static string Safe(string? key)
+        {
+            string s = string.IsNullOrWhiteSpace(key) ? "default" : key!.Trim();
+            foreach (char c in Path.GetInvalidFileNameChars()) s = s.Replace(c, '_');
+            return s;
+        }
+
+        protected override void OnLoad(EventArgs e)
+        {
+            base.OnLoad(e);
+            Start();
+            var form = FindForm();
+            if (form != null && !_closingHooked)
+            {
+                _closingHooked = true;
+                form.FormClosing += (s, ev) => SaveSession();
+            }
+        }
+        private bool _closingHooked;
+
+        /// <summary>
+        /// Oturumu (açıksa) geri yükler. Load'da kendiliğinden çağrılır; kontrol henüz görünmeyen bir sekmedeyse
+        /// host erken çağırabilir (ör. RVS Tx Vp segmentleri hemen görsün). Tekrar çağrılması zararsızdır.
+        /// </summary>
+        public void Start()
+        {
+            if (IsDesignTime || _initialized) return;
+            _initialized = true;
+            ApplyLayout();
+
+            if (PersistSession && File.Exists(SessionPath))
+            {
+                _restoring = true;
+                try
+                {
+                    _pulse.LoadFromJson(SessionPath);
+                    Log(LogLevel.Info, $"Son oturum geri yüklendi — {_pulse.Segments.Count} pulse (sweep tablosu geri yüklenmez).");
+                }
+                catch (Exception ex)
+                {
+                    Log(LogLevel.Warning, "Son oturum yüklenemedi: " + ex.Message);
+                }
+                finally { _restoring = false; }
+            }
+        }
+
+        /// <summary>Pulse segmentlerini oturum dosyasına yazar (yalnız <see cref="PersistSession"/> açıksa ve liste geçerliyse).</summary>
+        public void SaveSession()
+        {
+            if (!PersistSession || IsDesignTime) return;
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(SessionPath)!);
+                if (_pulse.Segments.Count == 0) { if (File.Exists(SessionPath)) File.Delete(SessionPath); return; }
+                if (_pulse.ValidationResult.IsValid) _pulse.SaveToJson(SessionPath);
+            }
+            catch (Exception ex)
+            {
+                Log(LogLevel.Warning, "Oturum kaydedilemedi: " + ex.Message);
+            }
+        }
+
+        // ═══════════════════════════════════════════════════════════════════
+        //  Kablolama (C:\Repos SignalEditorViewModel / PSG SampleApp ile aynı)
+        // ═══════════════════════════════════════════════════════════════════
+
+        private void WireEvents()
+        {
+            _sweep.PulseGroupGenerated += (s, e) =>
+                Log(LogLevel.Info, $"✔ Band {e.SweepRowIndex + 1}: {e.Segments.Count} pulse, toplam {e.ConcatenatedSamples.Length:N0} örnek.");
+            _sweep.ErrorOccurred += (s, e) => Log(LogLevel.Error, "Hata: " + e.Message);
+            _pulse.ErrorOccurred += (s, e) => Log(LogLevel.Error, "Hata: " + e.Message);
+
+            _sweep.OnActionPerformed += msg => SetStatus(msg);
+            _pulse.OnActionPerformed += msg => SetStatus(msg);
+
+            _pulse.SegmentListChanged += (s, e) =>
+            {
+                UpdateCounters();
+                SetStatus($"Segment listesi güncellendi → {e.Kind}, toplam {e.Segments.Count}.");
+                PlanChanged?.Invoke(this, EventArgs.Empty);
+            };
+            _pulse.WaveformChanged += (s, e) =>
+            {
+                UpdateCounters();
+                PlanChanged?.Invoke(this, EventArgs.Empty);
+            };
+
+            _sweep.ValidationChanged += (s, e) => { _sweepValidation = e.Result ?? ValidationResult.Empty; UpdateValidationBadge(); };
+            _pulse.ValidationChanged += (s, e) => { _pulseValidation = e.Result ?? ValidationResult.Empty; UpdateValidationBadge(); PlanChanged?.Invoke(this, EventArgs.Empty); };
+
+            // Çift yönlü senkron: pulse seçimi kaynak sweep satırını da aktif eder.
+            _pulse.SelectedPulseChanged += (s, e) =>
+            {
+                if (e.Segment == null) return;
+                if (e.Segment.SourceSweepId != Guid.Empty &&
+                    (_sweep.SelectedSweep == null || _sweep.SelectedSweep.Id != e.Segment.SourceSweepId))
+                    _sweep.SelectSweep(e.Segment.SourceSweepId);
+                SetStatus($"Pulse seçildi → Band {e.Segment.BandNo}, {e.Segment.Frequency:N0} Hz, PW {e.Segment.PulseWidth:G4} ms, PRI {e.Segment.PulseRepetitionInterval:G4} ms");
+            };
+            _sweep.SelectedSweepChanged += (s, e) =>
+            {
+                if (e.Sweep == null) return;
+                SetStatus($"Band {e.BandNo} seçildi → {e.Sweep.FStartHz:N0}–{e.Sweep.FStopHz:N0} Hz, step {e.Sweep.FStepHz:N0} Hz" +
+                          (e.IsGenerated ? " • generated" : ""));
+            };
+        }
+
+        private void OnCalibrationChanged(object? sender, EventArgs e)
+        {
+            if (InvokeRequired) { BeginInvoke(new Action(ApplyGainProfiles)); return; }
+            ApplyGainProfiles();
+        }
+
+        /// <summary>Bağlamdaki PA / Filtre yanıtlarını PSG editörüne uygular (seçim yoksa sabit 40 / 20 dB).</summary>
+        private void ApplyGainProfiles()
+        {
+            try
+            {
+                var pa = GainProfileBridge.ToProfile(_calibration?.PowerAmplifierGain, _calibration?.PowerAmplifierSource,
+                    GainProfileBridge.DefaultPowerAmplifierGainDb, "Varsayılan sabit 40 dB");
+                var filt = GainProfileBridge.ToProfile(_calibration?.FilterPreAmplifierGain, _calibration?.FilterPreAmplifierSource,
+                    GainProfileBridge.DefaultFilterPreAmplifierGainDb, "Varsayılan sabit 20 dB");
+                _pulse.SetPowerAmplifierGainProfile(pa);
+                _pulse.SetFilterPreAmplifierGainProfile(filt);
+                _txSource.RaiseChanged();
+                if (_initialized && !_restoring)
+                    Log(LogLevel.Info, $"Kazançlar güncellendi — PA: {pa.Name} · Filtre/Ön Amfi: {filt.Name}");
+            }
+            catch (Exception ex)
+            {
+                Log(LogLevel.Error, "PA / Filtre kazancı uygulanamadı: " + ex.Message);
+            }
+        }
+
+        // ═══════════════════════════════════════════════════════════════════
+        //  Durum
+        // ═══════════════════════════════════════════════════════════════════
+
+        private void UpdateCounters()
+        {
+            _fs.Text = $"FS  •  {_pulse.SampleRate:N0} Sa/s";
+            _pulses.Text = $"PULSES  •  {_pulse.Segments.Count:N0}";
+        }
+
+        private ValidationSeverity _lastSeverity = ValidationSeverity.Valid;
+
+        private void UpdateValidationBadge()
+        {
+            int errors = _sweepValidation.ErrorCount + _pulseValidation.ErrorCount;
+            int warnings = _sweepValidation.WarningCount + _pulseValidation.WarningCount;
+
+            ValidationSeverity sev = errors > 0 ? ValidationSeverity.Error : warnings > 0 ? ValidationSeverity.Warning : ValidationSeverity.Valid;
+            _badge.Text = sev == ValidationSeverity.Error ? $"ERROR • {errors}" : sev == ValidationSeverity.Warning ? $"WARN • {warnings}" : "VALID";
+            _badge.BackColor = sev == ValidationSeverity.Error ? BadgeError : sev == ValidationSeverity.Warning ? BadgeWarn : BadgeOk;
+
+            if (sev != _lastSeverity)
+            {
+                _lastSeverity = sev;
+                if (sev == ValidationSeverity.Error)
+                    Log(LogLevel.Error, $"Doğrulama: {errors} hata, {warnings} uyarı. " + FirstIssue());
+                else if (sev == ValidationSeverity.Warning)
+                    Log(LogLevel.Warning, $"Doğrulama: {warnings} uyarı. " + FirstIssue());
+                else
+                    Log(LogLevel.Info, "Doğrulama: geçerli.");
+            }
+
+            ValidationSummaryChanged?.Invoke(this, new ValidationSummaryEventArgs(errors, warnings));
+        }
+
+        private string FirstIssue()
+        {
+            var issue = _sweepValidation.Issues.Concat(_pulseValidation.Issues)
+                .FirstOrDefault(i => i.Severity != ValidationSeverity.Valid);
+            return issue == null ? string.Empty : issue.Message;
+        }
+
+        private void SetStatus(string message)
+        {
+            if (string.IsNullOrWhiteSpace(message)) return;
+            _status.Text = $"{DateTime.Now:HH:mm:ss}  |  {message}";
+        }
+
+        private void Log(LogLevel level, string message)
+        {
+            SetStatus(message);
+            var entry = new LogEntry(level, LogSource, message);
+            try { LogSink?.Write(entry); } catch { }
+            LogMessage?.Invoke(this, new LogMessageEventArgs(entry));
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                if (_calibration != null) _calibration.Changed -= OnCalibrationChanged;
+                _plan?.Detach(_txSource);
+                _txSource.Dispose();
+            }
+            base.Dispose(disposing);
+        }
+    }
+
+    /// <summary><see cref="SignalEditorControl.ValidationSummaryChanged"/> argümanı.</summary>
+    public sealed class ValidationSummaryEventArgs : EventArgs
+    {
+        public ValidationSummaryEventArgs(int errorCount, int warningCount)
+        {
+            ErrorCount = errorCount;
+            WarningCount = warningCount;
+        }
+
+        public int ErrorCount { get; }
+        public int WarningCount { get; }
+        public bool IsValid => ErrorCount == 0;
+    }
+}
