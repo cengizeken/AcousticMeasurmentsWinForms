@@ -4,15 +4,13 @@ Kaynak: kullanıcının mevcut bir test yazılımından ekran görüntüleri (20
 
 ## 1. Ölçüm Bilgileri — ![](tasarim/uretim/olcum-bilgileri.png)
 
-Raporun ilk tablosudur. Alanlar bir sonraki teste **taşınır** (kalıcı). **Test Başlama Zamanı** test başlarken otomatik yazılır.
+Raporun ilk tablosudur. Alanlar bir sonraki teste **taşınır** (kalıcı). Referans ekrandaki **Derinlik** ve **Kablo Uzunluğu** alanları **yoktur** (S-E3, S-E4): derinlik havuz geometrisinden (reçete/Hazırlık) gelir, kablo uzunluğu kullanılmaz. **Test Başlama Zamanı** test başlarken otomatik yazılır.
 
 | Alan | Not |
 |---|---|
 | Operatör Adı | Serbest metin (giriş/parola yok — S5) |
 | Proje No, Stok No, Seri No, Revizyon No, İş Emri | Serbest metin |
-| Test Sıcaklığı | Akustikte **su sıcaklığı** (°C) olarak da kullanılabilir → reçete/yayılım girdisi (§6 S-E2) |
-| Derinlik | m (§6 S-E3) |
-| Kablo Uzunluğu | m — yerine koyma yönteminde **elektriksel yükleme düzeltmesi** girdisi olabilir (§6 S-E4) |
+| Test Sıcaklığı | **Ortam sıcaklığı** (°C). Yalnız rapora yazılır, hesaba girmez (S-E2) |
 | Açıklama | Çok satırlı |
 
 ## 2. Kullanılan Cihazlar — ![](tasarim/uretim/cihazlar-test-kayitlari.png)
@@ -49,13 +47,15 @@ Raporun ilk tablosudur. Alanlar bir sonraki teste **taşınır** (kalıcı). **T
 
 ## 5. Görünüm
 
-- Koyu tema. Kart başlıkları kalın, açıklama satırları soluk gri. Kartlarda renkli sol kenar çizgisi kullanılıyor (yeşil / mor / pembe).
-- WinForms'ta karşılığı: `AcousticMeasurements.WinForms.Common` içinde tema (renk paleti + kart/`GroupFrame` benzeri kontrol), DataGridView koyu stil. Yüksek DPI uyumlu.
+- **Açık (standart Windows) tema** (S-E1). Koyu tema ve tema seçeneği yok; referans ekranlar yalnız düzen ve davranış için kullanılır.
+- Kart düzeni korunur: kalın başlık, soluk gri açıklama satırı, isteğe bağlı renkli sol kenar çizgisi. Ortak kart kontrolü `AcousticMeasurements.WinForms.Common` içinde olacak. Yüksek DPI uyumlu.
 
-## 6. Açık sorular
+## 6. Kararlar (2026-12-03)
 
-- **S-E1** Üretim yazılımı bu ekranlardaki gibi **koyu tema** mı olacak? Açık tema seçeneği de gerekiyor mu?
-- **S-E2** "Test Sıcaklığı" su sıcaklığı mı (ses hızı/yayılım hesabına girer), yoksa ortam sıcaklığı mı (yalnız rapora yazılır)?
-- **S-E3** "Derinlik": ölçülen ürünün havuzdaki derinliği mi? Yalnız rapor bilgisi mi, yoksa geometri/yankısız bölge denetimine de girecek mi?
-- **S-E4** "Kablo Uzunluğu" yerine koyma hesabında kablo kapasitansı düzeltmesine girsin mi? Girecekse kablo pF/m değeri reçeteden mi gelecek, ayrı bir alan mı olacak?
-- **S-E5** Bu ekranlar başka bir ürünün test yazılımından alındı (Kart Durumu, CİT, Navigasyon grupları). Akustik grup listesi (§4) uygun mu?
+| Soru | Karar |
+|---|---|
+| S-E1 Tema | Açık (beyaz) tema. Koyu/açık seçeneği gerekmiyor |
+| S-E2 Test Sıcaklığı | Ortam sıcaklığı. Yalnız rapor bilgisi |
+| S-E3 Derinlik | Alan **kaldırıldı**. Bilgi havuz geometrisinde var |
+| S-E4 Kablo Uzunluğu | Alan **kaldırıldı**. Hesapta kullanılmaz |
+| S-E5 Rapor grupları | §4'teki akustik grup listesi yeterli |

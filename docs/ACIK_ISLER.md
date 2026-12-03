@@ -5,7 +5,7 @@ Son güncelleme: 2026-12-03
 ## Karar bekleyen (kullanıcı)
 - [x] S1 – S7 yanıtlandı (2026-12-03, bkz. [PLAN.md §8](PLAN.md))
 - [x] Operatör ekranları alındı (S5) → [Uretim-Ekranlari.md](Uretim-Ekranlari.md)
-- [ ] S-E1 … S-E5 (tema, test sıcaklığı, derinlik, kablo uzunluğu, rapor grupları) — [Uretim-Ekranlari.md §6](Uretim-Ekranlari.md#6-açık-sorular)
+- [x] S-E1 … S-E5 yanıtlandı (açık tema; ortam sıcaklığı; Derinlik ve Kablo Uzunluğu alanları yok; rapor grupları uygun) — [Uretim-Ekranlari.md §6](Uretim-Ekranlari.md)
 - [ ] QuestPDF lisans türünün (Community / Professional / Enterprise) kurum adına teyidi
 - [ ] K12 önerisi: reçete üretimde salt-okunur açılır, kimliği (ad, sürüm, SHA-256) kayda/rapora yazılır — onay?
 
