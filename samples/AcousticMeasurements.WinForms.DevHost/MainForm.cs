@@ -10,6 +10,8 @@ using AcousticMeasurements.Ui.SweepCommon.Services;
 using TvrDashboard.App.Calibration;
 using AcousticMeasurements.WinForms.Calibration;
 using AcousticMeasurements.WinForms.RvsTxVp;
+using AcousticMeasurements.WinForms.SignalEditor;
+using AcousticMeasurements.Ui.Shared.Signals;
 
 namespace AcousticMeasurements.WinForms.DevHost
 {
@@ -23,6 +25,13 @@ namespace AcousticMeasurements.WinForms.DevHost
             AddEngineTab();
             AddCalibrationTab();
             AddRvsTxTab();
+            AddSignalEditorTab();
+
+            // Kontroller görünmeyen sekmelerde olduğu için Load'ları gecikir → bağlantılar kurulduktan sonra
+            // hemen başlat (kalibrasyon taraması/geri yükleme, RVS Tx kalıcı durumu, Signal Editor oturumu).
+            _calibration?.Start();
+            _signal?.Start();
+            _rvsTx?.Start();
             Text = $"AcousticMeasurements WinForms DevHost — {typeof(MainForm).Assembly.GetName().Version}";
             Load += (s, e) => RefreshAll();
         }
@@ -32,6 +41,12 @@ namespace AcousticMeasurements.WinForms.DevHost
             ScanCoreLibraries();
             ListRvsMethods();
             ProbeEngine();
+        }
+
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            _signal?.SaveSession();   // Signal Editor sekmesi hiç açılmadıysa da oturum yazılsın
+            base.OnFormClosing(e);
         }
 
         private void ScanCoreLibraries()
@@ -130,6 +145,36 @@ namespace AcousticMeasurements.WinForms.DevHost
             _rvsTx.Calculated += (s, e) => logView.Info(Src, $"Calculated: hazır={e.IsReady}, {e.Summary}, {e.ResultCount} satır");
             var grid = new PropertyGrid { Dock = DockStyle.Fill, SelectedObject = _rvsTx, PropertySort = PropertySort.Categorized };
             split.Panel1.Controls.Add(_rvsTx);
+            split.Panel2.Controls.Add(grid);
+            tab.Controls.Add(split);
+            tabs.TabPages.Add(tab);
+            tab.Layout += (s, e) => { if (split.Width > 700 && split.SplitterDistance > split.Width - 300) split.SplitterDistance = split.Width - 340; };
+        }
+
+        // ── W3: Signal Editor ──────────────────────────────────────────────────────────
+        // Üç kontrol birbirine bağlı (C:\Repos Workbench ile aynı akış):
+        //   Kalibrasyon Arama ─(Context: PA/Filtre)→ Signal Editor
+        //   Signal Editor ─(SignalPlanContext: segmentler)→ RVS Tx Vp ("Sinyal planı segmentleri")
+        //   RVS Tx Vp ─(Provider: Calculated Tx)→ Signal Editor (Calculated Tx sütunu)
+        private SignalEditorControl? _signal;
+        private readonly SignalPlanContext _signalPlan = new SignalPlanContext();
+
+        private void AddSignalEditorTab()
+        {
+            var tab = new TabPage("Signal Editor") { UseVisualStyleBackColor = true };
+            var split = new SplitContainer { Dock = DockStyle.Fill, FixedPanel = FixedPanel.Panel2 };
+            _signal = new SignalEditorControl { Dock = DockStyle.Fill, StateKey = "devhost", PersistSession = true };
+            _signal.LogMessage += (s, e) => logView.Write(e.Entry);
+            if (_calibration != null) _signal.CalibrationContext = _calibration.Context;
+            _signal.SignalPlan = _signalPlan;
+            if (_rvsTx != null)
+            {
+                _rvsTx.SignalPlan = _signalPlan;
+                _signal.CalculatedTxProvider = _rvsTx.Provider;
+                _rvsTx.ProviderChanged += (s, e) => _signal.RefreshCalculatedTx();
+            }
+            var grid = new PropertyGrid { Dock = DockStyle.Fill, SelectedObject = _signal, PropertySort = PropertySort.Categorized };
+            split.Panel1.Controls.Add(_signal);
             split.Panel2.Controls.Add(grid);
             tab.Controls.Add(split);
             tabs.TabPages.Add(tab);

@@ -21,6 +21,7 @@
     <ProjectReference Include="..\..\src\AcousticMeasurements.Production.Engine\AcousticMeasurements.Production.Engine.csproj" />
     <ProjectReference Include="..\..\src\AcousticMeasurements.WinForms.Calibration\AcousticMeasurements.WinForms.Calibration.csproj" />
     <ProjectReference Include="..\..\src\AcousticMeasurements.WinForms.RvsTxVp\AcousticMeasurements.WinForms.RvsTxVp.csproj" />
+    <ProjectReference Include="..\..\src\AcousticMeasurements.WinForms.SignalEditor\AcousticMeasurements.WinForms.SignalEditor.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -36,6 +37,13 @@
     <!-- RVS Tx Vp sekmesi: SpreadingType (PropertyGrid) / RvsTxResultRow türleri. -->
     <Reference Include="AcousticMeasurements.SignalChain">
       <HintPath>$(CoreLibDir)AcousticMeasurements.SignalChain.dll</HintPath>
+    </Reference>
+    <!-- Signal Editor sekmesi: PSG enum'ları (PropertyGrid), ICalculatedTxProvider, PulseSegment. -->
+    <Reference Include="PulseSignalGenerator.Domain">
+      <HintPath>$(CoreLibDir)PulseSignalGenerator.Domain.dll</HintPath>
+    </Reference>
+    <Reference Include="PulseSignalGenerator.WinForms">
+      <HintPath>$(CoreLibDir)PulseSignalGenerator.WinForms.dll</HintPath>
     </Reference>
     <Reference Include="AcousticMeasurements.Calibration.Catalog">
       <HintPath>$(CoreLibDir)AcousticMeasurements.Calibration.Catalog.dll</HintPath>

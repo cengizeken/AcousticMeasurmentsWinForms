@@ -1,0 +1,47 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- ─────────────────────────────────────────────────────────────────────
+       W3 · Signal Editor — WinForms (Toolbox'tan sürükle-bırak).
+       C:\Repos PSG WinForms kontrolleri (PulseSweepEditorControl + PulseSegmentEditorControl)
+       lib\core'daki PulseSignalGenerator.WinForms.dll'den BİREBİR kullanılır (yeniden yazılmaz).
+       Bu proje yalnız bağlantıları kurar (C:\Repos Avalonia SignalEditorViewModel ile aynı):
+         • MeasurementCalibrationContext PA/Filtre → PSG FrequencyGainProfile (Logic\GainProfileBridge)
+         • PulseSegmentEditorControl → ITxSignalSource / SignalPlanContext (Logic\PsgTxSignalSource)
+         • ICalculatedTxProvider ← RVS Tx Vp kontrolünün Provider'ı
+       ───────────────────────────────────────────────────────────────────── -->
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <RootNamespace>AcousticMeasurements.WinForms.SignalEditor</RootNamespace>
+    <AssemblyName>AcousticMeasurements.WinForms.SignalEditor</AssemblyName>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <UsesCoreLibs>true</UsesCoreLibs>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- PSG WinForms'un NuGet bağımlılıkları (C:\Repos PulseSignalGenerator.WinForms.csproj ile aynı sürümler). -->
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+    <PackageReference Include="ScottPlot.WinForms" Version="5.1.58" />
+    <PackageReference Include="SkiaSharp" Version="4.153.1" />
+    <PackageReference Include="SkiaSharp.Views.WindowsForms" Version="3.119.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AcousticMeasurements.Production\AcousticMeasurements.Production.csproj" />
+    <ProjectReference Include="..\AcousticMeasurements.Production.Engine\AcousticMeasurements.Production.Engine.csproj" />
+    <ProjectReference Include="..\AcousticMeasurements.WinForms.Common\AcousticMeasurements.WinForms.Common.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="AcousticMeasurements.Contracts"><HintPath>$(CoreLibDir)AcousticMeasurements.Contracts.dll</HintPath></Reference>
+    <Reference Include="AcousticMeasurements.Calibration"><HintPath>$(CoreLibDir)AcousticMeasurements.Calibration.dll</HintPath></Reference>
+    <Reference Include="PulseSignalGenerator.Domain"><HintPath>$(CoreLibDir)PulseSignalGenerator.Domain.dll</HintPath></Reference>
+    <Reference Include="PulseSignalGenerator.Application"><HintPath>$(CoreLibDir)PulseSignalGenerator.Application.dll</HintPath></Reference>
+    <Reference Include="PulseSignalGenerator.Infrastructure"><HintPath>$(CoreLibDir)PulseSignalGenerator.Infrastructure.dll</HintPath></Reference>
+    <Reference Include="PulseSignalGenerator.WinForms"><HintPath>$(CoreLibDir)PulseSignalGenerator.WinForms.dll</HintPath></Reference>
+    <Reference Include="TvrDashboard.Core"><HintPath>$(CoreLibDir)TvrDashboard.Core.dll</HintPath></Reference>
+  </ItemGroup>
+
+</Project>

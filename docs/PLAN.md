@@ -104,8 +104,8 @@ Kapsam: **1. aşamada** RVS bilinen projektör, RVS yerine koyma, TVR ve amfi ç
 | **W0** | ✅ Repo iskeleti, `.sln`, `Directory.Build.props`, `Sync-CoreLibs.ps1`, `lib/MANIFEST.md`, DevHost | Yeşil build (2026-12-03) |
 | **W0b** | ✅ İnceleme + `Production.Engine` (UI'sız servisler `_snapshot`'tan bağlanır) — [W0b-Inceleme.md](W0b-Inceleme.md) | `DaqSweepRunner`, kalibrasyon bağlamı, manifest/kayıt WinForms'tan kullanılabilir |
 | **W1** | ✅ `CalibrationBrowserControl` (Kalibrasyon Arama/Gözlem, 6 bölge + göster/gizle) — [W1-Kalibrasyon-Arama.md](W1-Kalibrasyon-Arama.md) | ✅ Yeşil derleme, göster/gizle doğrulandı (2026-12-03) |
-| **W2** | `RvsTxVpControl` — [W2-RVS-Tx-Vp.md](W2-RVS-Tx-Vp.md) | Kalibrasyonla aynı bağlam, `Calculated` / `ProviderChanged` (PR, derleme bekleniyor) |
-| **W3** | Signal Editor (PSG WinForms gömme) | `PulsePlanChanged` |
+| **W2** | ✅ `RvsTxVpControl` — [W2-RVS-Tx-Vp.md](W2-RVS-Tx-Vp.md) | Kalibrasyonla aynı bağlam, `Calculated` / `ProviderChanged` |
+| **W3** | Signal Editor (PSG WinForms birebir + bağlantılar) — [W3-Signal-Editor.md](W3-Signal-Editor.md) | Kalibrasyon → PA/Filtre, plan → RVS Tx Vp, Calculated Tx ← RVS Tx Vp (PR, derleme bekleniyor) |
 | **W4** | `ReferenceCalibrationRvsUserControl`: iki yöntem, `ValidationReport`, `Readiness`, log, `GetContext()` | Toolbox'tan kullanılabilir bileşik kontrol |
 | **W5** | `Production` domain: oturum, ürün bilgisi, istasyon profili, reçete üretim bölümü, limit değerlendirme + birim testleri | UI'sız çekirdek |
 | **W6** | `Production.App`: istasyon/bağlantı, reçete seçimi, ürün girişi, ön kontrol, ölçüm çalıştırma | Uçtan uca ölçüm (1. aşama yöntemleri) |

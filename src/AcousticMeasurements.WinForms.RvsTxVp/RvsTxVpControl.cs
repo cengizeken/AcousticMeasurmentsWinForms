@@ -438,6 +438,15 @@ namespace AcousticMeasurements.WinForms.RvsTxVp
         protected override void OnLoad(EventArgs e)
         {
             base.OnLoad(e);
+            Start();
+        }
+
+        /// <summary>
+        /// Kalıcı durumu yükler ve ilk hesabı yapar. Load'da kendiliğinden çağrılır; kontrol henüz görünmeyen bir
+        /// sekmedeyse (Load gecikir) host erken çağırabilir. Tekrar çağrılması zararsızdır.
+        /// </summary>
+        public void Start()
+        {
             if (IsDesignTime || _initialized) return;
             _initialized = true;
 
