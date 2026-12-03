@@ -21,12 +21,12 @@ Tasarım dosyasındaki `ReferenceCalibrationRvsUserControl` bu sistemin yapı ta
 
 | # | Karar |
 |---|---|
-| K1 | `C:\Repos` **salt-okunur**. Yazma, derleme ve `ProjectReference` yok. Geliştirme `C:\Repos`'ta devam eder |
+| K1 | `C:\Repos`'a **dokunulmaz**: yazma, orada derleme ve `ProjectReference` yok. Tüm akış `C:\ReposNet48` üzerinden yürür. Geliştirme `C:\Repos`'ta devam eder |
 | K2 | Bu repodaki tüm projeler **.NET 10**: UI `net10.0-windows` + WinForms, mantık `net10.0` |
 | K3 | Repo: `github.com/cengizeken/AcousticMeasurmentsWinForms`. Claude repoya yazar, kullanıcı çekip derler |
 | K4 | İsimlerde "Aselsan" yok, önek `AcousticMeasurements.*` |
 | K5 | "Mantığı taşı, sunumu yeniden yaz": hesap `C:\Repos` DLL'lerinden gelir. Burada yalnız WinForms sunumu ve üretime özgü mantık yazılır |
-| K6 | Çekirdek DLL'ler `lib/core/` altına `tools/Sync-CoreLibs.ps1` ile alınır (S1). `lib/core` git'e girmez; çalışma anında sürümler kayda/rapora yazılır |
+| K6 | `tools/Sync-CoreLibs.ps1` gereken çekirdek projelerin kaynağını `C:\Repos`'tan **okuyup** `_snapshot\`'a kopyalar, **burada** derler, DLL'leri `lib/core/`'a koyar (S1). `_snapshot` ve `lib/core` git'e girmez; sürümler çalışma anında kayda/rapora yazılır |
 | K7 | Geçti/kaldı limitleri **frekans başına** tanımlanır (S2) |
 | K8 | Rapor: mevcut şablon kullanılır, PDF için **QuestPDF** (S3) — lisans notu §8 |
 | K9 | Kayıtlar **kullanıcının seçtiği dizine** yazılır (S4) |
@@ -34,16 +34,16 @@ Tasarım dosyasındaki `ReferenceCalibrationRvsUserControl` bu sistemin yapı ta
 | K11 | Üretim zinciri **DAQ** (S6). AWG+osiloskop üretim kapsamı dışı |
 | K12 | Reçete onay süreci kullanıcı kurumun kendi dokümanıyla yönetilir (S7). Yazılım yalnız *kullanılan* reçeteyi değiştirilemez biçimde açar ve kimliğini (ad, sürüm, SHA-256) kayda ve rapora yazar |
 
-## 3. `C:\Repos` kütüphanelerinin tüketimi (öneri — §8 S1)
+## 3. `C:\Repos` kütüphanelerinin tüketimi
 
-**`lib/` altına sürümlü DLL kopyası:**
+`tools/Sync-CoreLibs.ps1` betiği dört adımda çalışır. `C:\Repos` yalnızca okunur:
 
-- `tools/Sync-CoreLibs.ps1`, `C:\Repos\…\bin\Release\net10.0\` altından gerekli DLL/PDB/XML dosyalarını **okuyup** `lib/core/` altına kopyalar.
-- Aynı betik `lib/MANIFEST.md` dosyasına kaynak yolu, `Directory.Build.props` sürümü, tarih ve SHA-256 yazar.
-- Projeler `<Reference Include="…" HintPath="..\..\lib\core\X.dll" />` ile bağlanır. NuGet bağımlılıkları (Newtonsoft.Json, MathNet.Numerics, System.IO.Ports) normal `PackageReference` olarak kalır.
-- Mühendislik tarafında düzeltme olduğunda: siz `C:\Repos`'ta Release derlersiniz → betiği çalıştırırsınız → manifest farkı commit edilir. Üretim, hangi çekirdek sürümle derlendiğini her zaman bilir ve rapora da yazar.
+1. Kök projelerden başlayıp `ProjectReference` zincirini izler ve gerekli projeleri bulur.
+2. Bu projelerin klasörlerini (`bin`/`obj`/`.vs`/`.git` hariç) ve kökteki `Directory.Build.props` dosyasını `<repo>\_snapshot\` altına aynı göreli yapıyla kopyalar.
+3. Kopyayı `_snapshot` içinde `dotnet build -c Release` ile derler.
+4. Çekirdek DLL'leri `lib/core/` klasörüne toplar. `lib/MANIFEST.md` dosyasına kaynak sürümü, SHA-256 değerlerini ve kopyalanan projeleri yazar.
 
-Alternatifler: `C:\LocalNuget` paketleri (`C:\Repos`'ta `pack` gerektirir) veya `C:\Repos\bin` yoluna doğrudan HintPath (kırılgan, sürüm izlenemez).
+Projeler DLL'lere `<Reference HintPath="$(CoreLibDir)X.dll"/>` ile bağlanır. NuGet bağımlılıkları `PackageReference` olarak kalır.
 
 ## 4. Çözüm yapısı
 

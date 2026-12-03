@@ -429,3 +429,5 @@ FodyWeavers.xsd
 # C:\Repos'tan senkronlanan çekirdek DLL'ler (tools/Sync-CoreLibs.ps1 üretir)
 lib/core/
 lib/MANIFEST.md
+# C:\Repos kaynak kopyası ve derleme çıktısı (Sync-CoreLibs.ps1)
+_snapshot/

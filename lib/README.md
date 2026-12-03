@@ -1,6 +1,6 @@
 # lib/
 
-- `core/` — `C:\Repos`'tan senkronlanan çekirdek DLL'ler. **Git'e girmez**; her makinede `tools/Sync-CoreLibs.ps1` ile üretilir.
-- `MANIFEST.md` — son senkronun kaynak sürümü, tarih ve hash listesi (betik üretir, git'e girmez).
+- `core/`: çekirdek DLL'ler. `tools/Sync-CoreLibs.ps1` bunları `_snapshot\` içinde derleyip buraya koyar. **Git'e girmez.**
+- `MANIFEST.md`: kaynak sürüm, hash ve kopyalanan projeler listesi. Betik üretir, git'e girmez.
 
-Çalışma anında uygulama, yüklenen çekirdek assembly sürümlerini kayıt manifestine ve rapora yazar (izlenebilirlik).
+`C:\Repos`'a dokunulmaz. Uygulama çalışırken yüklenen çekirdek sürümlerini kayda ve rapora yazar.
