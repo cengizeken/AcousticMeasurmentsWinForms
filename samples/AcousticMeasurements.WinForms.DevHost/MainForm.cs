@@ -9,6 +9,7 @@ using AcousticMeasurements.Ui.Shared;
 using AcousticMeasurements.Ui.SweepCommon.Services;
 using TvrDashboard.App.Calibration;
 using AcousticMeasurements.WinForms.Calibration;
+using AcousticMeasurements.WinForms.RvsTxVp;
 
 namespace AcousticMeasurements.WinForms.DevHost
 {
@@ -21,6 +22,7 @@ namespace AcousticMeasurements.WinForms.DevHost
             InitializeComponent();
             AddEngineTab();
             AddCalibrationTab();
+            AddRvsTxTab();
             Text = $"AcousticMeasurements WinForms DevHost — {typeof(MainForm).Assembly.GetName().Version}";
             Load += (s, e) => RefreshAll();
         }
@@ -107,6 +109,27 @@ namespace AcousticMeasurements.WinForms.DevHost
                                   (e.IsRestore ? " (geri yükleme)" : ""));
             var grid = new PropertyGrid { Dock = DockStyle.Fill, SelectedObject = _calibration, PropertySort = PropertySort.Categorized };
             split.Panel1.Controls.Add(_calibration);
+            split.Panel2.Controls.Add(grid);
+            tab.Controls.Add(split);
+            tabs.TabPages.Add(tab);
+            tab.Layout += (s, e) => { if (split.Width > 700 && split.SplitterDistance > split.Width - 300) split.SplitterDistance = split.Width - 340; };
+        }
+
+        // ── W2: RVS için TX Vp Hesaplaması ────────────────────────────────────────────
+        // Kalibrasyon Arama ile AYNI MeasurementCalibrationContext: orada seçilen dosyalar burada canlı kullanılır.
+        // Signal Editor (W3) henüz yok → frekans kaynağı için "Ortak bant taraması (önizleme)" seçin.
+        private RvsTxVpControl? _rvsTx;
+
+        private void AddRvsTxTab()
+        {
+            var tab = new TabPage("RVS Tx Vp") { UseVisualStyleBackColor = true };
+            var split = new SplitContainer { Dock = DockStyle.Fill, FixedPanel = FixedPanel.Panel2 };
+            _rvsTx = new RvsTxVpControl { Dock = DockStyle.Fill, StateKey = "devhost" };
+            if (_calibration != null) _rvsTx.Context = _calibration.Context;
+            _rvsTx.LogMessage += (s, e) => logView.Write(e.Entry);
+            _rvsTx.Calculated += (s, e) => logView.Info(Src, $"Calculated: hazır={e.IsReady}, {e.Summary}, {e.ResultCount} satır");
+            var grid = new PropertyGrid { Dock = DockStyle.Fill, SelectedObject = _rvsTx, PropertySort = PropertySort.Categorized };
+            split.Panel1.Controls.Add(_rvsTx);
             split.Panel2.Controls.Add(grid);
             tab.Controls.Add(split);
             tabs.TabPages.Add(tab);

@@ -58,6 +58,11 @@
     <Compile Include="$(SnapshotDir)AcousticMeasurements.Ui.CalibrationBrowser\Services\CalibrationSelectionSnapshot.cs" Link="Linked\Ui.CalibrationBrowser\Services\CalibrationSelectionSnapshot.cs" />
     <Compile Include="$(SnapshotDir)AcousticMeasurements.Ui.CalibrationBrowser\ViewModels\PlotSeriesOption.cs" Link="Linked\Ui.CalibrationBrowser\ViewModels\PlotSeriesOption.cs" />
 
+    <!-- Ui.RvsTxCalc: Contracts → SignalChain köprüsü (TEK yeni mantığı), Calculated Tx sağlayıcısı, sonuç satırı (W2). -->
+    <Compile Include="$(SnapshotDir)AcousticMeasurements.Ui.RvsTxCalc\Calculation\SignalChainConfigAdapter.cs" Link="Linked\Ui.RvsTxCalc\Calculation\SignalChainConfigAdapter.cs" />
+    <Compile Include="$(SnapshotDir)AcousticMeasurements.Ui.RvsTxCalc\Calculation\EngineCalculatedTxProvider.cs" Link="Linked\Ui.RvsTxCalc\Calculation\EngineCalculatedTxProvider.cs" />
+    <Compile Include="$(SnapshotDir)AcousticMeasurements.Ui.RvsTxCalc\ViewModels\RvsTxResultRow.cs" Link="Linked\Ui.RvsTxCalc\ViewModels\RvsTxResultRow.cs" />
+
     <!-- TvrDashboard.App: kalibrasyon dosyası → IHydrophoneSensitivity / IProjectorResponse / IGainResponse -->
     <Compile Include="$(SnapshotDir)TvrDashBoardAvalonia\src\TvrDashboard.App\Calibration\CalibrationResponses.cs" Link="Linked\TvrDashboard.App\Calibration\CalibrationResponses.cs" />
   </ItemGroup>
@@ -67,6 +72,7 @@
     <Reference Include="AcousticMeasurements.Contracts"><HintPath>$(CoreLibDir)AcousticMeasurements.Contracts.dll</HintPath></Reference>
     <Reference Include="AcousticMeasurements.Calibration.Catalog"><HintPath>$(CoreLibDir)AcousticMeasurements.Calibration.Catalog.dll</HintPath></Reference>
     <Reference Include="AcousticMeasurements.Calibration"><HintPath>$(CoreLibDir)AcousticMeasurements.Calibration.dll</HintPath></Reference>
+    <Reference Include="AcousticMeasurements.SignalChain"><HintPath>$(CoreLibDir)AcousticMeasurements.SignalChain.dll</HintPath></Reference>
     <Reference Include="AcousticMeasurements.Physics"><HintPath>$(CoreLibDir)AcousticMeasurements.Physics.dll</HintPath></Reference>
     <Reference Include="AcousticMeasurements.Recipes"><HintPath>$(CoreLibDir)AcousticMeasurements.Recipes.dll</HintPath></Reference>
     <Reference Include="AcousticMeasurements.Rvs.Methods"><HintPath>$(CoreLibDir)AcousticMeasurements.Rvs.Methods.dll</HintPath></Reference>

@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- ─────────────────────────────────────────────────────────────────────
+       W2 · RVS için TX Vp Hesaplaması — WinForms (Toolbox'tan sürükle-bırak).
+       C:\Repos Ui.RvsTxCalc (Avalonia) ÇEVİRİSİ: "mantığı taşı, sunumu yeniden yaz".
+         • Hesap motoru (SignalChainCalculator / Config / VtxResult / Report / Trace) → SignalChain DLL (birebir)
+         • Contracts → SignalChain köprüsü + Calculated Tx sağlayıcısı               → Production.Engine (_snapshot'tan bağlı)
+         • Sayfa mantığı (RvsTxCalcViewModel)                                        → Logic\RvsTxCalculator (birebir taşındı)
+       ───────────────────────────────────────────────────────────────────── -->
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <RootNamespace>AcousticMeasurements.WinForms.RvsTxVp</RootNamespace>
+    <AssemblyName>AcousticMeasurements.WinForms.RvsTxVp</AssemblyName>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <UsesCoreLibs>true</UsesCoreLibs>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="ScottPlot.WinForms" Version="5.1.58" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AcousticMeasurements.Production\AcousticMeasurements.Production.csproj" />
+    <ProjectReference Include="..\AcousticMeasurements.Production.Engine\AcousticMeasurements.Production.Engine.csproj" />
+    <ProjectReference Include="..\AcousticMeasurements.WinForms.Common\AcousticMeasurements.WinForms.Common.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="AcousticMeasurements.Contracts"><HintPath>$(CoreLibDir)AcousticMeasurements.Contracts.dll</HintPath></Reference>
+    <Reference Include="AcousticMeasurements.Calibration"><HintPath>$(CoreLibDir)AcousticMeasurements.Calibration.dll</HintPath></Reference>
+    <Reference Include="AcousticMeasurements.SignalChain"><HintPath>$(CoreLibDir)AcousticMeasurements.SignalChain.dll</HintPath></Reference>
+    <Reference Include="PulseSignalGenerator.Domain"><HintPath>$(CoreLibDir)PulseSignalGenerator.Domain.dll</HintPath></Reference>
+  </ItemGroup>
+
+</Project>
