@@ -12,6 +12,7 @@ using AcousticMeasurements.WinForms.Calibration;
 using AcousticMeasurements.WinForms.RvsTxVp;
 using AcousticMeasurements.WinForms.SignalEditor;
 using AcousticMeasurements.Ui.Shared.Signals;
+using AcousticMeasurements.WinForms.ReferenceCalibrationRvs;
 
 namespace AcousticMeasurements.WinForms.DevHost
 {
@@ -26,12 +27,14 @@ namespace AcousticMeasurements.WinForms.DevHost
             AddCalibrationTab();
             AddRvsTxTab();
             AddSignalEditorTab();
+            AddReferenceCalibrationRvsTab();
 
             // Kontroller görünmeyen sekmelerde olduğu için Load'ları gecikir → bağlantılar kurulduktan sonra
             // hemen başlat (kalibrasyon taraması/geri yükleme, RVS Tx kalıcı durumu, Signal Editor oturumu).
             _calibration?.Start();
             _signal?.Start();
             _rvsTx?.Start();
+            _refRvs?.Start();
             Text = $"AcousticMeasurements WinForms DevHost — {typeof(MainForm).Assembly.GetName().Version}";
             Load += (s, e) => RefreshAll();
         }
@@ -46,6 +49,7 @@ namespace AcousticMeasurements.WinForms.DevHost
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
             _signal?.SaveSession();   // Signal Editor sekmesi hiç açılmadıysa da oturum yazılsın
+            _refRvs?.SaveState();     // W4 sekmesi hiç açılmadıysa da (yöntem + Signal Editor oturumu)
             base.OnFormClosing(e);
         }
 
@@ -175,6 +179,36 @@ namespace AcousticMeasurements.WinForms.DevHost
             }
             var grid = new PropertyGrid { Dock = DockStyle.Fill, SelectedObject = _signal, PropertySort = PropertySort.Categorized };
             split.Panel1.Controls.Add(_signal);
+            split.Panel2.Controls.Add(grid);
+            tab.Controls.Add(split);
+            tabs.TabPages.Add(tab);
+            tab.Layout += (s, e) => { if (split.Width > 700 && split.SplitterDistance > split.Width - 300) split.SplitterDistance = split.Width - 340; };
+        }
+
+        // ── W4: birleşik kontrol. Kendi bağlamları vardır (yukarıdaki üç sekmeden BAĞIMSIZ);
+        //    kalıcı durum anahtarı "devhost-w4" → diğer sekmelerin dosyalarıyla karışmaz.
+        private ReferenceCalibrationRvsUserControl? _refRvs;
+
+        private void AddReferenceCalibrationRvsTab()
+        {
+            const string W4 = "W4";
+            var tab = new TabPage("Referans Kal. RVS (W4)") { UseVisualStyleBackColor = true };
+            var split = new SplitContainer { Dock = DockStyle.Fill, FixedPanel = FixedPanel.Panel2 };
+            _refRvs = new ReferenceCalibrationRvsUserControl { Dock = DockStyle.Fill, StateKey = "devhost-w4", ShowLog = false };
+            _refRvs.LogMessage += (s, e) => logView.Write(e.Entry);
+            _refRvs.MethodChanged += (s, e) => logView.Info(W4, $"MethodChanged: {_refRvs.Method} / {_refRvs.Step}");
+            _refRvs.ReadinessChanged += (s, e) =>
+                logView.Info(W4, $"ReadinessChanged: {e.PreviousState} → {e.State} (ölçüm {(e.CanMeasure ? "yapılabilir" : "yapılamaz")})");
+            _refRvs.MeasurementRequested += (s, e) =>
+            {
+                var c = e.Context;
+                logView.Info(W4, $"MeasurementRequested: {c.MethodDisplayName} · kod {c.MeasurementCode} · {c.Segments.Count} pulse · " +
+                                 $"{c.TxVpRows.Count} Tx Vp satırı · TX='{c.ProjectorSource}' · RefHyd='{c.ReferenceHydrophoneSource}' · {c.Validation.Summary}");
+                MessageBox.Show(this, c.Validation.ToText(), "GetContext() — W6'da ölçüm motoru buradan başlayacak",
+                                MessageBoxButtons.OK, MessageBoxIcon.Information);
+            };
+            var grid = new PropertyGrid { Dock = DockStyle.Fill, SelectedObject = _refRvs, PropertySort = PropertySort.Categorized };
+            split.Panel1.Controls.Add(_refRvs);
             split.Panel2.Controls.Add(grid);
             tab.Controls.Add(split);
             tabs.TabPages.Add(tab);
