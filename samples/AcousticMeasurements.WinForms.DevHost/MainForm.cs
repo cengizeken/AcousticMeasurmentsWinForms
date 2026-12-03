@@ -8,6 +8,7 @@ using AcousticMeasurements.Ui.DaqSweep.Services;
 using AcousticMeasurements.Ui.Shared;
 using AcousticMeasurements.Ui.SweepCommon.Services;
 using TvrDashboard.App.Calibration;
+using AcousticMeasurements.WinForms.Calibration;
 
 namespace AcousticMeasurements.WinForms.DevHost
 {
@@ -19,6 +20,7 @@ namespace AcousticMeasurements.WinForms.DevHost
         {
             InitializeComponent();
             AddEngineTab();
+            AddCalibrationTab();
             Text = $"AcousticMeasurements WinForms DevHost — {typeof(MainForm).Assembly.GetName().Version}";
             Load += (s, e) => RefreshAll();
         }
@@ -87,6 +89,28 @@ namespace AcousticMeasurements.WinForms.DevHost
 
             _listEngine.Items.Add($"DAQ TX referans noktası: {DaqSweepRunner.DaqTxMeasurementPoint} / PA çıkışı: {DaqSweepRunner.DaqTxMeasurementPointPaOutput}");
             logView.Info(Src, $"Production.Engine yüklendi: {probes.Length} tür.");
+        }
+
+        // ── W1: Kalibrasyon Arama / Gözlemleme ───────────────────────────────────────
+        // Kontrol + sağda PropertyGrid: göster/gizle ve klasör özellikleri canlı denenebilir.
+        private CalibrationBrowserControl? _calibration;
+
+        private void AddCalibrationTab()
+        {
+            var tab = new TabPage("Kalibrasyon Arama") { UseVisualStyleBackColor = true };
+            var split = new SplitContainer { Dock = DockStyle.Fill, FixedPanel = FixedPanel.Panel2 };
+            _calibration = new CalibrationBrowserControl { Dock = DockStyle.Fill, StateKey = "devhost" };
+            _calibration.LogMessage += (s, e) => logView.Write(e.Entry);
+            _calibration.CalibrationApplied += (s, e) =>
+                logView.Info(Src, $"CalibrationApplied: {e.Role} → " +
+                                  (e.IsConstantGain ? $"sabit {e.ConstantGainDb:F2} dB" : e.Entry?.DosyaIsmi) +
+                                  (e.IsRestore ? " (geri yükleme)" : ""));
+            var grid = new PropertyGrid { Dock = DockStyle.Fill, SelectedObject = _calibration, PropertySort = PropertySort.Categorized };
+            split.Panel1.Controls.Add(_calibration);
+            split.Panel2.Controls.Add(grid);
+            tab.Controls.Add(split);
+            tabs.TabPages.Add(tab);
+            tab.Layout += (s, e) => { if (split.Width > 700 && split.SplitterDistance > split.Width - 300) split.SplitterDistance = split.Width - 340; };
         }
 
         private void btnRefresh_Click(object? sender, EventArgs e) => RefreshAll();

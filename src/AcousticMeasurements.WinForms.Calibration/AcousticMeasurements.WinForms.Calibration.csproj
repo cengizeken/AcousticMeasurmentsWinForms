@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- ─────────────────────────────────────────────────────────────────────
+       W1 · Kalibrasyon Arama / Gözlemleme — WinForms (Toolbox'tan sürükle-bırak).
+       C:\Repos Ui.CalibrationBrowser (Avalonia) ÇEVİRİSİ: "mantığı taşı, sunumu yeniden yaz".
+         • Katalog / belge / dosya adı / geçerlilik / tanı / birim → Calibration.Catalog (lib\core, birebir)
+         • Rol bilgisi, seçim sözleşmesi, grafik verisi            → Production.Engine (_snapshot'tan bağlı)
+         • Rol sekmesi mantığı (CalibrationRoleTabViewModel)       → Logic\CalibrationRoleBrowser (birebir taşındı)
+         • Dosya → bağlam (CalibrationLibraryViewModel sink)       → Logic\ContextCalibrationSink (birebir taşındı)
+       ───────────────────────────────────────────────────────────────────── -->
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <RootNamespace>AcousticMeasurements.WinForms.Calibration</RootNamespace>
+    <AssemblyName>AcousticMeasurements.WinForms.Calibration</AssemblyName>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <UsesCoreLibs>true</UsesCoreLibs>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- C:\Repos PSG WinForms ile aynı sürüm (ileride Signal Editor gömülecek; sürüm çakışması olmasın). -->
+    <PackageReference Include="ScottPlot.WinForms" Version="5.1.58" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AcousticMeasurements.Production\AcousticMeasurements.Production.csproj" />
+    <ProjectReference Include="..\AcousticMeasurements.Production.Engine\AcousticMeasurements.Production.Engine.csproj" />
+    <ProjectReference Include="..\AcousticMeasurements.WinForms.Common\AcousticMeasurements.WinForms.Common.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="AcousticMeasurements.Contracts"><HintPath>$(CoreLibDir)AcousticMeasurements.Contracts.dll</HintPath></Reference>
+    <Reference Include="AcousticMeasurements.Calibration"><HintPath>$(CoreLibDir)AcousticMeasurements.Calibration.dll</HintPath></Reference>
+    <Reference Include="AcousticMeasurements.Calibration.Catalog"><HintPath>$(CoreLibDir)AcousticMeasurements.Calibration.Catalog.dll</HintPath></Reference>
+  </ItemGroup>
+
+</Project>
