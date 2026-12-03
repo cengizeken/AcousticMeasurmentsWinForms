@@ -30,7 +30,7 @@ Tasarım dosyasındaki `ReferenceCalibrationRvsUserControl` bu sistemin yapı ta
 | K7 | Geçti/kaldı limitleri **frekans başına** tanımlanır (S2) |
 | K8 | Rapor: mevcut şablon kullanılır, PDF için **QuestPDF** (S3) — lisans notu §8 |
 | K9 | Kayıtlar **kullanıcının seçtiği dizine** yazılır (S4) |
-| K10 | Operatör kimliği: ekran görüntüsüyle tarif edilecek (S5, bekleniyor) |
+| K10 | Operatör kimliği: serbest metin "Operatör Adı" (giriş/parola yok). Ölçüm Bilgileri, Kullanılan Cihazlar, Test Kayıtları ve Dışa Aktarma ekranları kullanıcının referans ekranlarına göre — [Uretim-Ekranlari.md](Uretim-Ekranlari.md) (S5) |
 | K11 | Üretim zinciri **DAQ** (S6). AWG+osiloskop üretim kapsamı dışı |
 | K12 | Reçete onay süreci kullanıcı kurumun kendi dokümanıyla yönetilir (S7). Yazılım yalnız *kullanılan* reçeteyi değiştirilemez biçimde açar ve kimliğini (ad, sürüm, SHA-256) kayda ve rapora yazar |
 
@@ -122,7 +122,7 @@ Her fazda: dal + PR, test önerileri (ne çalıştırılacak, beklenen sonuç), 
 | S2 Limitler | Her frekans için tanımlanabilir (alt/üst sınır). Limit tanımının dosya biçimi W5'te |
 | S3 Rapor | Şablon var. QuestPDF (kullanıcı daha önce kullandı) |
 | S4 Kayıt yeri | Kullanıcı seçer (son seçilen dizin hatırlanır) |
-| S5 Operatör kimliği | Kullanıcı ekran görüntüsü paylaşacak |
+| S5 Operatör kimliği | Serbest metin; referans ekranlar alındı → [Uretim-Ekranlari.md](Uretim-Ekranlari.md) |
 | S6 Zincir | DAQ |
 | S7 Reçete onayı | Kurum süreci, yazılım kapsamı dışı (K12) |
 
