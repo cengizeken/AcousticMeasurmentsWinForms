@@ -431,3 +431,6 @@ lib/core/
 lib/MANIFEST.md
 # C:\Repos kaynak kopyası ve derleme çıktısı (Sync-CoreLibs.ps1)
 _snapshot/
+
+# NuGet paket çıktısı (tools/Pack-Controls.ps1)
+artifacts/

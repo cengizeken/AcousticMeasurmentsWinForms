@@ -25,6 +25,10 @@ Bu repo, mühendislik arayüzünün (`C:\Repos`, .NET 10 + Avalonia) **tüketici
 
 `C:\Repos`'ta yapılan bir değişikliği üretim tarafına almak için 2. adımı tekrarlamanız yeterli.
 
+## Kontrolleri başkalarına dağıtma
+
+Kontroller tek NuGet paketi olarak verilir: `tools\Pack-Controls.ps1` → `AcousticMeasurements.WinForms.Controls.<sürüm>.nupkg`. Kullanıcıların bilgisayarında repo, `C:\Repos` ya da `lib\core` gerekmez. Ayrıntılar: [docs/Dagitim-NuGet.md](docs/Dagitim-NuGet.md)
+
 ## Belgeler
 
 - [docs/PLAN.md](docs/PLAN.md): mimari, fazlar, kararlar

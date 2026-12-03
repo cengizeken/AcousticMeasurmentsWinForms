@@ -22,6 +22,9 @@ Son güncelleme: 2026-12-03
 - [ ] W4: PSG "TX Source" değişiminde olay yayınlanıyor mu? Yayınlanmıyorsa hazır olma bir sonraki değişiklikte güncellenir ([W4 §Bilinen sınırlar](W4-Reference-Calibration-RVS.md#bilinen-sınırlar))
 - [ ] W4: PA/Filtre kazanç dosyalarının bant kapsamı (ölçüm motorunda davranış) — W6
 
+- [ ] Dağıtım: NuGet besleme yeri (ağ paylaşımı / Azure Artifacts / GitHub Packages) — [Dagitim-NuGet.md](Dagitim-NuGet.md)
+- [ ] Dağıtım: `DefaultRootFolder` varsayılanı (`C:\Repos\KalibrasyonDosyalari`) başka bilgisayarlarda yok — boş mu bırakılsın, kurum ortak klasörü mü olsun?
+
 ## C:\Repos tarafı için öneriler (kullanıcının kararı; biz C:\Repos'a dokunmayız)
 - [ ] PSG WinForms `PulseSweepEditorControl`: dosya yolu alan `SaveToJson(path)` / `LoadFromJson(path)` → Signal Editor sweep tablosu da oturumda geri yüklenebilir (W3)
 - [ ] PSG WinForms: araç çubuğu ve çiplerin tek tek gizlenebilmesi için `Show*` özellikleri (tasarım gereksinimi: tüm kontroller hide/show)
