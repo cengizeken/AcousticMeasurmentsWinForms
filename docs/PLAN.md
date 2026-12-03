@@ -56,6 +56,7 @@ AcousticMeasurmentsWinForms.sln
 │  ├─ AcousticMeasurements.WinForms.RvsTxVp          net10.0-windows  RvsTxVpControl (RVS Tx Vp Hesaplaması)
 │  ├─ AcousticMeasurements.WinForms.ReferenceCalibrationRvs  net10.0-windows  3 sekmeli bileşik UserControl
 │  ├─ AcousticMeasurements.Production                net10.0          UI'sız: test oturumu, ürün bilgisi, istasyon, limitler, sonuç, izlenebilirlik
+│  ├─ AcousticMeasurements.Production.Engine         net10.0          UI'sız: C:\Repos ölçüm/kalibrasyon/kayıt servisleri (_snapshot'tan bağlı)
 │  ├─ AcousticMeasurements.Production.Reporting      net10.0          PDF / Excel rapor
 │  └─ AcousticMeasurements.Production.App            net10.0-windows  WinForms üretim uygulaması (exe)
 ├─ samples/
@@ -88,7 +89,7 @@ Tasarım dosyası `ReferenceKalibrasyonluRvsNet48UserControlDesign.md` olduğu g
 | Reçete | Mühendislikte üretilen reçete + üretim bölümü (limitler, onay durumu/onaylayan, rapor şablonu). Tanınmayan reçete sürümü açılmaz |
 | Ürün bilgisi | Stok no, seri no, parça no, testi yapan, açıklama, (opsiyonel) iş emri |
 | Ön kontroller | Cihaz bağlantısı, kalibrasyon geçerliliği (süresi geçmiş → engelle/uyar), su sıcaklığı vb. reçete girdileri, `Readiness` |
-| Ölçüm | Mevcut `DaqSweep` / `AwgScopeSweep` motorları ile reçeteye göre otomatik ölçüm, ilerleme ve iptal |
+| Ölçüm | `DaqSweepRunner` (C:\Repos, birebir) ile reçeteye göre otomatik ölçüm, ilerleme, duraklat/iptal |
 | Değerlendirme | Frekans başına limit bandı → nokta ve genel **Geçti/Kaldı** |
 | Kayıt | Oturum klasörü: ham veri, sonuçlar, manifest (reçete sürümü, çekirdek DLL sürümü, cihazlar + kalibrasyon dosyaları + seri no'lar, operatör, zaman) |
 | Rapor | PDF (müşteri/kalite) + Excel (veri). Kayıttan yeniden üretilebilir |
@@ -100,8 +101,8 @@ Kapsam: **1. aşamada** RVS bilinen projektör, RVS yerine koyma, TVR ve amfi ç
 
 | Faz | İş | Çıktı |
 |---|---|---|
-| **W0** | Repo iskeleti, `.sln`, `Directory.Build.props`, `Sync-CoreLibs.ps1`, `lib/MANIFEST.md`, boş DevHost | Yeşil build |
-| **W0b** | R0-2 ayrıntılı inceleme (`R0-Envanter.md` §5) | Orkestrasyon ve bağlam kararları |
+| **W0** | ✅ Repo iskeleti, `.sln`, `Directory.Build.props`, `Sync-CoreLibs.ps1`, `lib/MANIFEST.md`, DevHost | Yeşil build (2026-12-03) |
+| **W0b** | ✅ İnceleme + `Production.Engine` (UI'sız servisler `_snapshot`'tan bağlanır) — [W0b-Inceleme.md](W0b-Inceleme.md) | `DaqSweepRunner`, kalibrasyon bağlamı, manifest/kayıt WinForms'tan kullanılabilir |
 | **W1** | `CalibrationBrowserControl` (Kalibrasyon Arama/Gözlem, 6 bölge + göster/gizle) | DevHost'ta çalışan kontrol |
 | **W2** | `RvsTxVpControl` | `TxVpCalculated` |
 | **W3** | Signal Editor (PSG WinForms gömme) | `PulsePlanChanged` |

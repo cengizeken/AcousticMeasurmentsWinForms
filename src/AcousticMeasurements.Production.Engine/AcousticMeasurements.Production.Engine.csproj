@@ -1,0 +1,82 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- ─────────────────────────────────────────────────────────────────────
+       Ölçüm motoru — UI'SIZ (WinForms ve Avalonia'ya bağlı DEĞİL).
+
+       C:\Repos'ta UI'dan bağımsız olup Avalonia PROJELERİNİN İÇİNDE duran servis dosyaları
+       (DaqSweepRunner, MeasurementCalibrationContext, manifest/kayıt, reçete, yerine koyma iş akışı,
+       CalibrationFileAdapter) burada _snapshot'taki KOPYADAN bağlanarak derlenir.
+       Kaynak tek: C:\Repos (yalnız okunur) → Sync-CoreLibs.ps1 → _snapshot → bu proje.
+       Bu dosyalar BURADA DÜZENLENMEZ; değişiklik C:\Repos'ta yapılır, betik yeniden çalıştırılır.
+
+       Ad alanları korunur (AcousticMeasurements.Ui.*, TvrDashboard.App.Calibration) — "mantığı taşı".
+       Ayrıntı: docs/W0b-Inceleme.md
+       ───────────────────────────────────────────────────────────────────── -->
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>AcousticMeasurements.Production.Engine</RootNamespace>
+    <AssemblyName>AcousticMeasurements.Production.Engine</AssemblyName>
+    <UsesCoreLibs>true</UsesCoreLibs>
+    <UsesSnapshotSources>true</UsesSnapshotSources>
+    <!-- Bağlanan dosyalar kendi projelerinde de uyarı üretebilir; burada gürültü yapmasın. -->
+    <NoWarn>$(NoWarn);CS1591;CS0618;CS8600;CS8601;CS8602;CS8603;CS8604;CS8618;CS8619;CS8625</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.3.2" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+    <!-- Çekirdek DLL'lerin NuGet bağımlılıkları (C:\Repos csproj'larındaki sürümlerle aynı). -->
+    <PackageReference Include="MathNet.Numerics" Version="5.0.0" />
+    <PackageReference Include="System.IO.Ports" Version="10.0.13" />
+  </ItemGroup>
+
+  <!-- ── _snapshot'tan bağlanan UI'sız kaynaklar ───────────────────────────── -->
+  <ItemGroup>
+    <!-- Ui.Shared: kalibrasyon bağlamı, cihaz oturumu, sinyal planı (Avalonia'lı Controls/Plotting/DeviceConnectionCard HARİÇ) -->
+    <Compile Include="$(SnapshotDir)AcousticMeasurements.Ui.Shared\MeasurementCalibrationContext.cs" Link="Linked\Ui.Shared\MeasurementCalibrationContext.cs" />
+    <Compile Include="$(SnapshotDir)AcousticMeasurements.Ui.Shared\ViewModelBase.cs" Link="Linked\Ui.Shared\ViewModelBase.cs" />
+    <Compile Include="$(SnapshotDir)AcousticMeasurements.Ui.Shared\Devices\DeviceRole.cs" Link="Linked\Ui.Shared\Devices\DeviceRole.cs" />
+    <Compile Include="$(SnapshotDir)AcousticMeasurements.Ui.Shared\Devices\IDeviceConnector.cs" Link="Linked\Ui.Shared\Devices\IDeviceConnector.cs" />
+    <Compile Include="$(SnapshotDir)AcousticMeasurements.Ui.Shared\Devices\InstrumentSessionContext.cs" Link="Linked\Ui.Shared\Devices\InstrumentSessionContext.cs" />
+    <Compile Include="$(SnapshotDir)AcousticMeasurements.Ui.Shared\Signals\*.cs" LinkBase="Linked\Ui.Shared\Signals" />
+
+    <!-- Ui.SweepCommon: manifest, kayıt deposu, reçete desteği, yeniden analiz, yerine koyma + 4 UI'sız model -->
+    <Compile Include="$(SnapshotDir)AcousticMeasurements.Ui.SweepCommon\Services\*.cs" LinkBase="Linked\Ui.SweepCommon\Services" />
+    <Compile Include="$(SnapshotDir)AcousticMeasurements.Ui.SweepCommon\ViewModels\CalibrationReadiness.cs" Link="Linked\Ui.SweepCommon\ViewModels\CalibrationReadiness.cs" />
+    <Compile Include="$(SnapshotDir)AcousticMeasurements.Ui.SweepCommon\ViewModels\MeasurementModeProfile.cs" Link="Linked\Ui.SweepCommon\ViewModels\MeasurementModeProfile.cs" />
+    <Compile Include="$(SnapshotDir)AcousticMeasurements.Ui.SweepCommon\ViewModels\ReadinessItem.cs" Link="Linked\Ui.SweepCommon\ViewModels\ReadinessItem.cs" />
+    <Compile Include="$(SnapshotDir)AcousticMeasurements.Ui.SweepCommon\ViewModels\SweepResultRow.cs" Link="Linked\Ui.SweepCommon\ViewModels\SweepResultRow.cs" />
+
+    <!-- Ui.DaqSweep: başsız DAQ ölçüm çalıştırıcısı (6m-1a) ve yardımcıları -->
+    <Compile Include="$(SnapshotDir)AcousticMeasurements.Ui.DaqSweep\Services\*.cs" LinkBase="Linked\Ui.DaqSweep\Services" />
+
+    <!-- TvrDashboard.App: kalibrasyon dosyası → IHydrophoneSensitivity / IProjectorResponse / IGainResponse -->
+    <Compile Include="$(SnapshotDir)TvrDashBoardAvalonia\src\TvrDashboard.App\Calibration\CalibrationResponses.cs" Link="Linked\TvrDashboard.App\Calibration\CalibrationResponses.cs" />
+  </ItemGroup>
+
+  <!-- ── lib\core DLL'leri ─────────────────────────────────────────────────── -->
+  <ItemGroup>
+    <Reference Include="AcousticMeasurements.Contracts"><HintPath>$(CoreLibDir)AcousticMeasurements.Contracts.dll</HintPath></Reference>
+    <Reference Include="AcousticMeasurements.Calibration"><HintPath>$(CoreLibDir)AcousticMeasurements.Calibration.dll</HintPath></Reference>
+    <Reference Include="AcousticMeasurements.Physics"><HintPath>$(CoreLibDir)AcousticMeasurements.Physics.dll</HintPath></Reference>
+    <Reference Include="AcousticMeasurements.Recipes"><HintPath>$(CoreLibDir)AcousticMeasurements.Recipes.dll</HintPath></Reference>
+    <Reference Include="AcousticMeasurements.Rvs.Methods"><HintPath>$(CoreLibDir)AcousticMeasurements.Rvs.Methods.dll</HintPath></Reference>
+    <Reference Include="AcousticMeasurements.SignalAnalysis.Core"><HintPath>$(CoreLibDir)AcousticMeasurements.SignalAnalysis.Core.dll</HintPath></Reference>
+    <Reference Include="AcousticMeasurements.SignalAnalysis.Acoustics"><HintPath>$(CoreLibDir)AcousticMeasurements.SignalAnalysis.Acoustics.dll</HintPath></Reference>
+    <Reference Include="AcousticMeasurements.PulseSweep.Analysis"><HintPath>$(CoreLibDir)AcousticMeasurements.PulseSweep.Analysis.dll</HintPath></Reference>
+    <Reference Include="AcousticMeasurements.AwgScopeSweep"><HintPath>$(CoreLibDir)AcousticMeasurements.AwgScopeSweep.dll</HintPath></Reference>
+    <Reference Include="AcousticMeasurements.AwgScopeSweep.App"><HintPath>$(CoreLibDir)AcousticMeasurements.AwgScopeSweep.App.dll</HintPath></Reference>
+    <Reference Include="AcousticMeasurements.DaqSweep"><HintPath>$(CoreLibDir)AcousticMeasurements.DaqSweep.dll</HintPath></Reference>
+    <Reference Include="AcousticMeasurements.Motion"><HintPath>$(CoreLibDir)AcousticMeasurements.Motion.dll</HintPath></Reference>
+    <Reference Include="InstrumentDrivers.Core"><HintPath>$(CoreLibDir)InstrumentDrivers.Core.dll</HintPath></Reference>
+    <Reference Include="InstrumentDrivers.Core.Daq"><HintPath>$(CoreLibDir)InstrumentDrivers.Core.Daq.dll</HintPath></Reference>
+    <Reference Include="InstrumentDrivers.FunctionGenerators"><HintPath>$(CoreLibDir)InstrumentDrivers.FunctionGenerators.dll</HintPath></Reference>
+    <Reference Include="InstrumentDrivers.FunctionGenerators.Services"><HintPath>$(CoreLibDir)InstrumentDrivers.FunctionGenerators.Services.dll</HintPath></Reference>
+    <Reference Include="InstrumentDrivers.Oscilloscope"><HintPath>$(CoreLibDir)InstrumentDrivers.Oscilloscope.dll</HintPath></Reference>
+    <Reference Include="InstrumentDrivers.Oscilloscope.Services"><HintPath>$(CoreLibDir)InstrumentDrivers.Oscilloscope.Services.dll</HintPath></Reference>
+    <Reference Include="PulseSignalGenerator.Domain"><HintPath>$(CoreLibDir)PulseSignalGenerator.Domain.dll</HintPath></Reference>
+    <Reference Include="PulseSignalGenerator.Application"><HintPath>$(CoreLibDir)PulseSignalGenerator.Application.dll</HintPath></Reference>
+  </ItemGroup>
+
+</Project>

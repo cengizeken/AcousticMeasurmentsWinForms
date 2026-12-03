@@ -50,8 +50,8 @@ Tümü `net10.0`. `net10.0-windows` WinForms projesinden sorunsuz referans alın
 
 ## 5. R0-2'de yapılacak ayrıntılı inceleme
 
-- [ ] `Ui.DaqSweep` / `Ui.AwgScopeTvr` ViewModel'lerinde kalan ölçüm orkestrasyonu: UI'sız bir "ölçüm çalıştırıcı"ya taşınabilir mi, yoksa WinForms tarafında yeniden mi kurulmalı?
-- [ ] `Ui.Shared.MeasurementCalibrationContext` ve `CalibrationFileAdapter` (CalibrationLibraryViewModel) mantığının çıkarılması
+- [x] Ölçüm orkestrasyonu: `DaqSweepRunner` zaten UI'sız → [W0b-Inceleme.md](W0b-Inceleme.md)
+- [x] `MeasurementCalibrationContext` + `CalibrationFileAdapter` UI'sız → Production.Engine'e bağlandı
 - [ ] PSG WinForms → `TvrDashboard.Core` bağımlılığının kapsamı
 - [ ] Reçete modelinde üretim için eksik alanlar (limitler, onay, rapor şablonu)
 - [ ] Release DLL'lerinin tam listesi ve NuGet bağımlılıkları (Newtonsoft.Json 13.0.1/13.0.3, MathNet.Numerics 5.0.0, System.IO.Ports, NI-DAQmx)
