@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- ─────────────────────────────────────────────────────────────────────
+       Üretim çekirdeği — UI'SIZ (WinForms'a bağlı değil).
+       W0: log altyapısı + çekirdek kütüphane izlenebilirliği.
+       W5: test oturumu, ürün bilgisi, istasyon profili, frekans başına limit, değerlendirme.
+       Çekirdek hesaplar C:\Repos DLL'lerinden gelir (lib\core, Sync-CoreLibs.ps1).
+       ───────────────────────────────────────────────────────────────────── -->
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>AcousticMeasurements.Production</RootNamespace>
+    <AssemblyName>AcousticMeasurements.Production</AssemblyName>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <UsesCoreLibs>true</UsesCoreLibs>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="AcousticMeasurements.Contracts">
+      <HintPath>$(CoreLibDir)AcousticMeasurements.Contracts.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+
+</Project>

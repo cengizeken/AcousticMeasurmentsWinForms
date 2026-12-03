@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- ─────────────────────────────────────────────────────────────────────
+       Geliştirme/deneme formu. W0: çekirdek DLL'lerin yüklendiğini ve sürümlerini gösterir.
+       W1+: her yeni kontrol buraya bir sekme olarak eklenir (PropertyGrid + log ile).
+       ───────────────────────────────────────────────────────────────────── -->
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <RootNamespace>AcousticMeasurements.WinForms.DevHost</RootNamespace>
+    <AssemblyName>AcousticMeasurements.WinForms.DevHost</AssemblyName>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <UsesCoreLibs>true</UsesCoreLibs>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\AcousticMeasurements.Production\AcousticMeasurements.Production.csproj" />
+    <ProjectReference Include="..\..\src\AcousticMeasurements.WinForms.Common\AcousticMeasurements.WinForms.Common.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Referans denemesi: dağıtılabilir RVS yöntemleri (Contracts'ı da lib\core'dan bağımlılık olarak çeker). -->
+    <Reference Include="AcousticMeasurements.Rvs.Methods">
+      <HintPath>$(CoreLibDir)AcousticMeasurements.Rvs.Methods.dll</HintPath>
+    </Reference>
+    <Reference Include="AcousticMeasurements.Contracts">
+      <HintPath>$(CoreLibDir)AcousticMeasurements.Contracts.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+
+</Project>

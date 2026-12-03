@@ -3,12 +3,15 @@
 Son güncelleme: 2026-12-03
 
 ## Karar bekleyen (kullanıcı)
-- [ ] S1 – S7 (bkz. [PLAN.md §8](PLAN.md#8-karar-bekleyen-sorular))
+- [x] S1 – S7 yanıtlandı (2026-12-03, bkz. [PLAN.md §8](PLAN.md))
+- [ ] Operatör kimliği / giriş ekranı için ekran görüntüsü (S5)
+- [ ] QuestPDF lisans türünün (Community / Professional / Enterprise) kurum adına teyidi
+- [ ] K12 önerisi: reçete üretimde salt-okunur açılır, kimliği (ad, sürüm, SHA-256) kayda/rapora yazılır — onay?
 
 ## Bekleyen girdiler
 - [ ] Workbench'teki *RVS Tx Vp Hesaplaması* ve *Signal Editor* sekmelerinin ekran görüntüleri (Kalibrasyon Arama görüntüsü alındı)
 - [ ] `S#2 Kalibrasyon (Calibration Library)` kartının ekran görüntüsü
-- [ ] Rapor şablonu (varsa)
+- [ ] Rapor şablonu dosyası (var — paylaşılacak)
 - [ ] NEOS PLC register belgesi (yönlülük, W8)
 
 ## Teknik

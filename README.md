@@ -9,7 +9,21 @@ Bu repo, mühendislik arayüzünün (`C:\Repos`, .NET 10 + Avalonia) **tüketici
 
 ## Temel kural
 
-**`C:\Repos` salt-okunurdur.** Bu repo oraya hiçbir dosya yazmaz, oradaki projeleri derlemez ve `ProjectReference` ile bağlanmaz. Çekirdek kütüphaneler `lib/` altına **DLL olarak** alınır (bkz. `tools/Sync-CoreLibs.ps1`, `lib/MANIFEST.md`).
+**`C:\Repos`'a dokunulmaz.** Oraya hiçbir dosya yazılmaz ve orada derleme yapılmaz; `C:\Repos` yalnızca okunur. Tüm akış `C:\ReposNet48` üzerinden yürür:
+
+- `tools/Sync-CoreLibs.ps1` gerekli çekirdek projelerin **kaynak kopyasını** `C:\Repos`'tan okuyarak `_snapshot\` klasörüne alır. Kopya bu repodadır ve git'e girmez.
+- Betik kopyayı **burada** derler ve çıkan DLL'leri `lib\core\` klasörüne koyar. Ayrıca `lib\MANIFEST.md` dosyasını üretir.
+- Bu repodaki projeler çekirdeğe `lib\core\` üzerinden DLL olarak bağlanır.
+
+## İlk kurulum / derleme
+
+1. Repoyu `C:\ReposNet48\AcousticMeasurmentsWinForms` klasörüne klonlayın. Repo `C:\Repos` dışında olmalı; betik bunu denetler.
+2. Repo kökünde şu komutu çalıştırın: `powershell -ExecutionPolicy Bypass -File tools\Sync-CoreLibs.ps1`
+   - Bağımlılıklar okunur, kaynaklar `_snapshot\` klasörüne kopyalanır, kopya `dotnet build -c Release` ile derlenir ve `lib\core\` dolar.
+   - Seçenekler: `-SkipCopy` mevcut kopyayı yeniden derler, `-SkipBuild` derlemeden yalnız `lib\core`'u yeniden toplar.
+3. `AcousticMeasurmentsWinForms.sln` dosyasını Visual Studio 2022 veya 2026'da açıp derleyin. Başlangıç projesi: `AcousticMeasurements.WinForms.DevHost`.
+
+`C:\Repos`'ta yapılan bir değişikliği üretim tarafına almak için 2. adımı tekrarlamanız yeterli.
 
 ## Belgeler
 

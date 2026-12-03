@@ -1,6 +1,6 @@
 # Üretim Ölçüm Yazılımı ve WinForms Kontrolleri — Plan
 
-Tarih: 2026-12-03 · Durum: **Taslak — §8'deki kararlar bekleniyor**
+Tarih: 2026-12-03 · Durum: **Onaylandı (S1–S7 yanıtlandı) — W0 devam ediyor**
 
 ## 1. Amaç
 
@@ -21,22 +21,29 @@ Tasarım dosyasındaki `ReferenceCalibrationRvsUserControl` bu sistemin yapı ta
 
 | # | Karar |
 |---|---|
-| K1 | `C:\Repos` **salt-okunur**. Yazma, derleme ve `ProjectReference` yok. Geliştirme `C:\Repos`'ta devam eder |
+| K1 | `C:\Repos`'a **dokunulmaz**: yazma, orada derleme ve `ProjectReference` yok. Tüm akış `C:\ReposNet48` üzerinden yürür. Geliştirme `C:\Repos`'ta devam eder |
 | K2 | Bu repodaki tüm projeler **.NET 10**: UI `net10.0-windows` + WinForms, mantık `net10.0` |
 | K3 | Repo: `github.com/cengizeken/AcousticMeasurmentsWinForms`. Claude repoya yazar, kullanıcı çekip derler |
 | K4 | İsimlerde "Aselsan" yok, önek `AcousticMeasurements.*` |
 | K5 | "Mantığı taşı, sunumu yeniden yaz": hesap `C:\Repos` DLL'lerinden gelir. Burada yalnız WinForms sunumu ve üretime özgü mantık yazılır |
+| K6 | `tools/Sync-CoreLibs.ps1` gereken çekirdek projelerin kaynağını `C:\Repos`'tan **okuyup** `_snapshot\`'a kopyalar, **burada** derler, DLL'leri `lib/core/`'a koyar (S1). `_snapshot` ve `lib/core` git'e girmez; sürümler çalışma anında kayda/rapora yazılır |
+| K7 | Geçti/kaldı limitleri **frekans başına** tanımlanır (S2) |
+| K8 | Rapor: mevcut şablon kullanılır, PDF için **QuestPDF** (S3) — lisans notu §8 |
+| K9 | Kayıtlar **kullanıcının seçtiği dizine** yazılır (S4) |
+| K10 | Operatör kimliği: ekran görüntüsüyle tarif edilecek (S5, bekleniyor) |
+| K11 | Üretim zinciri **DAQ** (S6). AWG+osiloskop üretim kapsamı dışı |
+| K12 | Reçete onay süreci kullanıcı kurumun kendi dokümanıyla yönetilir (S7). Yazılım yalnız *kullanılan* reçeteyi değiştirilemez biçimde açar ve kimliğini (ad, sürüm, SHA-256) kayda ve rapora yazar |
 
-## 3. `C:\Repos` kütüphanelerinin tüketimi (öneri — §8 S1)
+## 3. `C:\Repos` kütüphanelerinin tüketimi
 
-**`lib/` altına sürümlü DLL kopyası:**
+`tools/Sync-CoreLibs.ps1` betiği dört adımda çalışır. `C:\Repos` yalnızca okunur:
 
-- `tools/Sync-CoreLibs.ps1`, `C:\Repos\…\bin\Release\net10.0\` altından gerekli DLL/PDB/XML dosyalarını **okuyup** `lib/core/` altına kopyalar.
-- Aynı betik `lib/MANIFEST.md` dosyasına kaynak yolu, `Directory.Build.props` sürümü, tarih ve SHA-256 yazar.
-- Projeler `<Reference Include="…" HintPath="..\..\lib\core\X.dll" />` ile bağlanır. NuGet bağımlılıkları (Newtonsoft.Json, MathNet.Numerics, System.IO.Ports) normal `PackageReference` olarak kalır.
-- Mühendislik tarafında düzeltme olduğunda: siz `C:\Repos`'ta Release derlersiniz → betiği çalıştırırsınız → manifest farkı commit edilir. Üretim, hangi çekirdek sürümle derlendiğini her zaman bilir ve rapora da yazar.
+1. Kök projelerden başlayıp `ProjectReference` zincirini izler ve gerekli projeleri bulur.
+2. Bu projelerin klasörlerini (`bin`/`obj`/`.vs`/`.git` hariç) ve kökteki `Directory.Build.props` dosyasını `<repo>\_snapshot\` altına aynı göreli yapıyla kopyalar.
+3. Kopyayı `_snapshot` içinde `dotnet build -c Release` ile derler.
+4. Çekirdek DLL'leri `lib/core/` klasörüne toplar. `lib/MANIFEST.md` dosyasına kaynak sürümü, SHA-256 değerlerini ve kopyalanan projeleri yazar.
 
-Alternatifler: `C:\LocalNuget` paketleri (`C:\Repos`'ta `pack` gerektirir) veya `C:\Repos\bin` yoluna doğrudan HintPath (kırılgan, sürüm izlenemez).
+Projeler DLL'lere `<Reference HintPath="$(CoreLibDir)X.dll"/>` ile bağlanır. NuGet bağımlılıkları `PackageReference` olarak kalır.
 
 ## 4. Çözüm yapısı
 
@@ -106,12 +113,16 @@ Kapsam: **1. aşamada** RVS bilinen projektör, RVS yerine koyma, TVR ve amfi ç
 
 Her fazda: dal + PR, test önerileri (ne çalıştırılacak, beklenen sonuç), muhtemel derleme hatası noktaları, açık işler güncellemesi.
 
-## 8. Karar bekleyen sorular
+## 8. Kararlar (2026-12-03) ve notlar
 
-- **S1** DLL tüketimi: `lib/` + senkron betiği (öneri) mi, `C:\LocalNuget` mı?
-- **S2** Limitler (geçti/kaldı) nerede tanımlanacak, neye göre? Örneğin nominal eğri ± tolerans, ürün tipine bağlı limit dosyası…
-- **S3** Rapor: firma şablonu var mı? PDF kütüphanesi lisansı önemli: QuestPDF büyük şirketlerde ücretli, PDFsharp/MigraDoc MIT. Excel için ClosedXML (MIT) öneriliyor.
-- **S4** Kayıtlar nereye yazılacak? Yerel klasör, ağ paylaşımı ya da ileride bir veritabanı.
-- **S5** Operatör kimliği: basit ad seçimi/girişi mi, Windows kullanıcısı mı, parola/rol mü?
-- **S6** Üretim istasyonunda hangi zincir kullanılacak: DAQ, AWG+osiloskop ya da ikisi birden?
-- **S7** Üretimde reçeteyi kim onaylar, onay nasıl kaydedilir? (Reçete dosyasında imza/onay alanı ya da ayrı onay listesi.)
+| Soru | Yanıt |
+|---|---|
+| S1 DLL tüketimi | `lib/` + `Sync-CoreLibs.ps1` ✅ |
+| S2 Limitler | Her frekans için tanımlanabilir (alt/üst sınır). Limit tanımının dosya biçimi W5'te |
+| S3 Rapor | Şablon var. QuestPDF (kullanıcı daha önce kullandı) |
+| S4 Kayıt yeri | Kullanıcı seçer (son seçilen dizin hatırlanır) |
+| S5 Operatör kimliği | Kullanıcı ekran görüntüsü paylaşacak |
+| S6 Zincir | DAQ |
+| S7 Reçete onayı | Kurum süreci, yazılım kapsamı dışı (K12) |
+
+**QuestPDF lisans notu:** Community lisansı yıllık brüt geliri 1 M USD altındaki kuruluşlar içindir. Halka açık şirketler ve kamu kurumları gelirden bağımsız olarak bu lisansa giremez. Diğer kuruluşlar Professional/Enterprise lisans almalıdır. Kodda `QuestPDF.Settings.License` uygun türe ayarlanır. Lisans türü, kullanılacak kurum adına kullanıcı tarafından teyit edilmelidir (Açık İşler).

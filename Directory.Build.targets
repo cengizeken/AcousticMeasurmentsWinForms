@@ -1,0 +1,10 @@
+<Project>
+
+  <!-- Çekirdek DLL kullanan bir proje (UsesCoreLibs=true), lib\core boşsa anlaşılır bir hata verir
+       (aksi halde onlarca "tür bulunamadı" hatası gelir). -->
+  <Target Name="CheckCoreLibs" BeforeTargets="ResolveAssemblyReferences" Condition="'$(UsesCoreLibs)' == 'true'">
+    <Error Condition="!Exists('$(CoreLibDir)AcousticMeasurements.Contracts.dll')"
+           Text="lib\core boş. Repo kökünde çalıştırın:  powershell -ExecutionPolicy Bypass -File tools\Sync-CoreLibs.ps1   (C:\Repos'tan yalnız okur, derlemeyi bu repoda yapar)" />
+  </Target>
+
+</Project>
