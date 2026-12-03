@@ -1,0 +1,117 @@
+# Üretim Ölçüm Yazılımı ve WinForms Kontrolleri — Plan
+
+Tarih: 2026-12-03 · Durum: **Taslak — §8'deki kararlar bekleniyor**
+
+## 1. Amaç
+
+`C:\Repos`'taki .NET 10 + Avalonia **mühendislik arayüzü** şu konuları kapsıyor: RVS (bilinen projektör, yerine koyma), TVR, RVS/TVR yönlülük, amfi çıkışından referans alma, cihaz bağlantıları, havuz/yansıma modeli, ölçüm matematiği ve amplitude estimator'lar. Bu arayüz mühendislerin detaylı araştırma ve inceleme aracı olarak kalır.
+
+Bu repo, aynı altyapının **üretim seviyesi** yüzünü oluşturur. Operatör şu adımları izler:
+
+1. Cihaz bağlantılarını kurar (kayıtlı istasyon profilinden).
+2. **Onaylı reçeteyi** seçer.
+3. Ölçülen ürünün bilgilerini girer: stok no, seri no, testi yapan, kullanılan cihazlar (zaman otomatik).
+4. Tek tuşla ölçümü başlatır.
+
+Yazılım ölçümü yapar, sonuçları hesaplar, **geçti/kaldı** kararını verir, **izlenebilir kayıt** ve **rapor** üretir.
+
+Tasarım dosyasındaki `ReferenceCalibrationRvsUserControl` bu sistemin yapı taşlarından biridir. Diğer WinForms uygulamalarına Toolbox'tan sürükle-bırak ile de eklenebilir.
+
+## 2. Kesin kararlar
+
+| # | Karar |
+|---|---|
+| K1 | `C:\Repos` **salt-okunur**. Yazma, derleme ve `ProjectReference` yok. Geliştirme `C:\Repos`'ta devam eder |
+| K2 | Bu repodaki tüm projeler **.NET 10**: UI `net10.0-windows` + WinForms, mantık `net10.0` |
+| K3 | Repo: `github.com/cengizeken/AcousticMeasurmentsWinForms`. Claude repoya yazar, kullanıcı çekip derler |
+| K4 | İsimlerde "Aselsan" yok, önek `AcousticMeasurements.*` |
+| K5 | "Mantığı taşı, sunumu yeniden yaz": hesap `C:\Repos` DLL'lerinden gelir. Burada yalnız WinForms sunumu ve üretime özgü mantık yazılır |
+
+## 3. `C:\Repos` kütüphanelerinin tüketimi (öneri — §8 S1)
+
+**`lib/` altına sürümlü DLL kopyası:**
+
+- `tools/Sync-CoreLibs.ps1`, `C:\Repos\…\bin\Release\net10.0\` altından gerekli DLL/PDB/XML dosyalarını **okuyup** `lib/core/` altına kopyalar.
+- Aynı betik `lib/MANIFEST.md` dosyasına kaynak yolu, `Directory.Build.props` sürümü, tarih ve SHA-256 yazar.
+- Projeler `<Reference Include="…" HintPath="..\..\lib\core\X.dll" />` ile bağlanır. NuGet bağımlılıkları (Newtonsoft.Json, MathNet.Numerics, System.IO.Ports) normal `PackageReference` olarak kalır.
+- Mühendislik tarafında düzeltme olduğunda: siz `C:\Repos`'ta Release derlersiniz → betiği çalıştırırsınız → manifest farkı commit edilir. Üretim, hangi çekirdek sürümle derlendiğini her zaman bilir ve rapora da yazar.
+
+Alternatifler: `C:\LocalNuget` paketleri (`C:\Repos`'ta `pack` gerektirir) veya `C:\Repos\bin` yoluna doğrudan HintPath (kırılgan, sürüm izlenemez).
+
+## 4. Çözüm yapısı
+
+```
+AcousticMeasurmentsWinForms.sln
+├─ lib/core/                                         ← C:\Repos DLL'leri (Sync-CoreLibs.ps1)
+├─ src/
+│  ├─ AcousticMeasurements.WinForms.Common           net10.0-windows  log, tema, ortak grid/plot yardımcıları, CalibrationContext
+│  ├─ AcousticMeasurements.WinForms.Calibration      net10.0-windows  CalibrationBrowserControl (Kalibrasyon Arama/Gözlem)
+│  ├─ AcousticMeasurements.WinForms.RvsTxVp          net10.0-windows  RvsTxVpControl (RVS Tx Vp Hesaplaması)
+│  ├─ AcousticMeasurements.WinForms.ReferenceCalibrationRvs  net10.0-windows  3 sekmeli bileşik UserControl
+│  ├─ AcousticMeasurements.Production                net10.0          UI'sız: test oturumu, ürün bilgisi, istasyon, limitler, sonuç, izlenebilirlik
+│  ├─ AcousticMeasurements.Production.Reporting      net10.0          PDF / Excel rapor
+│  └─ AcousticMeasurements.Production.App            net10.0-windows  WinForms üretim uygulaması (exe)
+├─ samples/
+│  └─ AcousticMeasurements.WinForms.DevHost          net10.0-windows  Kontrolleri PropertyGrid + log ile deneme formu
+└─ tests/
+   └─ AcousticMeasurements.Production.Tests          net10.0          xUnit
+```
+
+## 5. `ReferenceCalibrationRvsUserControl` özeti
+
+Tasarım dosyası `ReferenceKalibrasyonluRvsNet48UserControlDesign.md` olduğu gibi geçerli. Yalnız hedef **net10.0-windows** oldu.
+
+- **Sekmeler:** RVS Tx Vp Hesaplaması · Kalibrasyon Arama/Gözlem · Signal Editor (PSG WinForms kontrolleri gömülür).
+- **Yöntemler:** Bilinen projektör (varsayılan) · Referans hidrofonla karşılaştırma (yerine koyma, `Rvs.Methods`).
+- **Çıktı:** `GetContext()` şunları içerir: yöntem, aktif kalibrasyonlar (TX/RX/Amfi/Filtre/RVS ref), Tx Vp noktaları + hesaplama izi, darbe planı, `ValidationReport` (Hata/Uyarı/Eksik).
+- **Hazır olma:** `Readiness` = `Ready | ReadyWithWarnings | Incomplete | Invalid`. Host, "Ölçümü başlat" düğmesini buna bağlar.
+- **Event'ler:** `MethodChanged`, `CalibrationSelectionChanged`, `CalibrationFolderScanned`, `TxVpCalculated`, `PulsePlanChanged`, `ReadinessChanged`, `LogMessage`. Opsiyonel `ICalibrationLogSink` (null-object varsayılan).
+- **Properties penceresi:** kategoriler (Kalibrasyon Klasörleri, Yöntem, Görünüm – Tx Vp, Görünüm – Kalibrasyon Arama, Görünüm – Signal Editor, Davranış, Log). Sekme ve bölge bazında Show/Hide `ExpandableObjectConverter` alt seçenekleriyle yönetilir:
+  - **Kalibrasyon Arama:** 6 bölge (özet şerit, klasör çubuğu, kategori sekmeleri + arama + dosya listesi, eğri grafiği, eğri veri tablosu, dosya ayrıntıları) + tanı satırı. Kategori bazında TX/RX/Amfi/Filtre/RVS Ref sekmeleri ayrıca açılıp kapatılabilir.
+  - **RVS Tx Vp:** giriş paneli, grafik, veri tablosu, hesaplama izi, metin rapor.
+  - Klasör yolları ayrı ayrı ayarlanabilir. `AutoScanOnLoad`, `ExpiredCalibrationPolicy` (Uyar/Engelle) property'leri olur.
+- **Responsive düzen:** `TableLayoutPanel` + `SplitContainer` + `AutoScaleMode.Dpi`. Gizlenen bölgenin satırı daralır.
+- **Designer:** .NET 10 tasarımcısı ayrı süreçte çalışır. Özel `ControlDesigner` / smart-tag kullanılmaz. Tasarım anında klasör taranmaz.
+
+## 6. Üretim yazılımı — işlevler
+
+| Alan | İçerik |
+|---|---|
+| İstasyon profili | Kayıtlı cihaz bağlantıları (DAQ, AWG, osiloskop, PA, filtre, pozisyoner), cihazların kalibrasyon durumu |
+| Reçete | Mühendislikte üretilen reçete + üretim bölümü (limitler, onay durumu/onaylayan, rapor şablonu). Tanınmayan reçete sürümü açılmaz |
+| Ürün bilgisi | Stok no, seri no, parça no, testi yapan, açıklama, (opsiyonel) iş emri |
+| Ön kontroller | Cihaz bağlantısı, kalibrasyon geçerliliği (süresi geçmiş → engelle/uyar), su sıcaklığı vb. reçete girdileri, `Readiness` |
+| Ölçüm | Mevcut `DaqSweep` / `AwgScopeSweep` motorları ile reçeteye göre otomatik ölçüm, ilerleme ve iptal |
+| Değerlendirme | Frekans başına limit bandı → nokta ve genel **Geçti/Kaldı** |
+| Kayıt | Oturum klasörü: ham veri, sonuçlar, manifest (reçete sürümü, çekirdek DLL sürümü, cihazlar + kalibrasyon dosyaları + seri no'lar, operatör, zaman) |
+| Rapor | PDF (müşteri/kalite) + Excel (veri). Kayıttan yeniden üretilebilir |
+| Roller | Operatör (ölçüm) · Mühendis (reçete onayı, istasyon ayarı, ayrıntılı görünüm) |
+
+Kapsam: **1. aşamada** RVS bilinen projektör, RVS yerine koyma, TVR ve amfi çıkışından referans. **2. aşamada** RVS/TVR yönlülük (NEOS register belgesi bekleniyor).
+
+## 7. Fazlar
+
+| Faz | İş | Çıktı |
+|---|---|---|
+| **W0** | Repo iskeleti, `.sln`, `Directory.Build.props`, `Sync-CoreLibs.ps1`, `lib/MANIFEST.md`, boş DevHost | Yeşil build |
+| **W0b** | R0-2 ayrıntılı inceleme (`R0-Envanter.md` §5) | Orkestrasyon ve bağlam kararları |
+| **W1** | `CalibrationBrowserControl` (Kalibrasyon Arama/Gözlem, 6 bölge + göster/gizle) | DevHost'ta çalışan kontrol |
+| **W2** | `RvsTxVpControl` | `TxVpCalculated` |
+| **W3** | Signal Editor (PSG WinForms gömme) | `PulsePlanChanged` |
+| **W4** | `ReferenceCalibrationRvsUserControl`: iki yöntem, `ValidationReport`, `Readiness`, log, `GetContext()` | Toolbox'tan kullanılabilir bileşik kontrol |
+| **W5** | `Production` domain: oturum, ürün bilgisi, istasyon profili, reçete üretim bölümü, limit değerlendirme + birim testleri | UI'sız çekirdek |
+| **W6** | `Production.App`: istasyon/bağlantı, reçete seçimi, ürün girişi, ön kontrol, ölçüm çalıştırma | Uçtan uca ölçüm (1. aşama yöntemleri) |
+| **W7** | Kayıt + `Reporting` (PDF/Excel) | Rapor ve izlenebilirlik |
+| **W8** | Yönlülük (pozisyoner) | 2. aşama |
+
+Her fazda: dal + PR, test önerileri (ne çalıştırılacak, beklenen sonuç), muhtemel derleme hatası noktaları, açık işler güncellemesi.
+
+## 8. Karar bekleyen sorular
+
+- **S1** DLL tüketimi: `lib/` + senkron betiği (öneri) mi, `C:\LocalNuget` mı?
+- **S2** Limitler (geçti/kaldı) nerede tanımlanacak, neye göre? Örneğin nominal eğri ± tolerans, ürün tipine bağlı limit dosyası…
+- **S3** Rapor: firma şablonu var mı? PDF kütüphanesi lisansı önemli: QuestPDF büyük şirketlerde ücretli, PDFsharp/MigraDoc MIT. Excel için ClosedXML (MIT) öneriliyor.
+- **S4** Kayıtlar nereye yazılacak? Yerel klasör, ağ paylaşımı ya da ileride bir veritabanı.
+- **S5** Operatör kimliği: basit ad seçimi/girişi mi, Windows kullanıcısı mı, parola/rol mü?
+- **S6** Üretim istasyonunda hangi zincir kullanılacak: DAQ, AWG+osiloskop ya da ikisi birden?
+- **S7** Üretimde reçeteyi kim onaylar, onay nasıl kaydedilir? (Reçete dosyasında imza/onay alanı ya da ayrı onay listesi.)
