@@ -64,8 +64,10 @@
   </ItemGroup>
 
   <Target Name="AddControlAssemblies">
+    <!-- YALNIZ joker kalıplar: tam dosya adı verilirse MSBuild dosya diskte olmasa da öğeyi ekler → NuGet "dosya yok" hatası.
+         (TvrDashboard.Core kontrollerde kullanılmadığı için bin'e kopyalanmaz.) -->
     <ItemGroup>
-      <_ControlFiles Include="$(OutDir)AcousticMeasurements.*.dll;$(OutDir)AcousticMeasurements.*.xml;$(OutDir)InstrumentDrivers.*.dll;$(OutDir)InstrumentDrivers.*.xml;$(OutDir)PulseSignalGenerator.*.dll;$(OutDir)PulseSignalGenerator.*.xml;$(OutDir)TvrDashboard.Core.dll;$(OutDir)TvrDashboard.Core.xml"
+      <_ControlFiles Include="$(OutDir)AcousticMeasurements.*.dll;$(OutDir)AcousticMeasurements.*.xml;$(OutDir)InstrumentDrivers.*.dll;$(OutDir)InstrumentDrivers.*.xml;$(OutDir)PulseSignalGenerator.*.dll;$(OutDir)PulseSignalGenerator.*.xml;$(OutDir)TvrDashboard.*.dll;$(OutDir)TvrDashboard.*.xml"
                      Exclude="$(OutDir)$(AssemblyName).*" />
       <TfmSpecificPackageFile Include="@(_ControlFiles)" PackagePath="lib\net10.0-windows7.0\" />
     </ItemGroup>
