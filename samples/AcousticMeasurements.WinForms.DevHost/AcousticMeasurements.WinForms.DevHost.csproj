@@ -30,6 +30,11 @@
     <Reference Include="AcousticMeasurements.Contracts">
       <HintPath>$(CoreLibDir)AcousticMeasurements.Contracts.dll</HintPath>
     </Reference>
+    <!-- Kalibrasyon Arama sekmesi CatalogEntry türünü doğrudan kullanır (CalibrationAppliedEventArgs.Entry).
+         lib\core HintPath referansları projeler arası geçişli DEĞİL → tüketen proje kendisi de eklemeli. -->
+    <Reference Include="AcousticMeasurements.Calibration.Catalog">
+      <HintPath>$(CoreLibDir)AcousticMeasurements.Calibration.Catalog.dll</HintPath>
+    </Reference>
   </ItemGroup>
 
 </Project>

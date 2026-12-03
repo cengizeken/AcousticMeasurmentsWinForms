@@ -57,6 +57,18 @@ Proje: `src/AcousticMeasurements.WinForms.Calibration` (net10.0-windows). Toolbo
 | `CalibrationContextChanged` | Aktif bağlam değiştiğinde |
 | `LogMessage` | Tarama, aktif yapma, süresi geçmiş veya yaklaşan kalibrasyon, hatalı dosya, geri yüklenemeyen seçim |
 
+## Kontrolü kullanan projeye not
+
+`lib\core` DLL'leri HintPath ile bağlanır ve projeler arasında **geçişli değildir**. Host proje `CalibrationAppliedEventArgs.Entry` (`CatalogEntry`) gibi katalog türlerini kullanıyorsa kendi csproj'una şu referansı eklemelidir:
+
+```xml
+<Reference Include="AcousticMeasurements.Calibration.Catalog">
+  <HintPath>$(CoreLibDir)AcousticMeasurements.Calibration.Catalog.dll</HintPath>
+</Reference>
+```
+
+Paketleme fazında (NuGet) bu bağımlılık paketle birlikte gelecek.
+
 ## Kalıcı durum
 
 Durum `%AppData%\AcousticMeasurements.Production\CalibrationBrowser.{StateKey}.json` dosyasında tutulur. Bu dosya mühendislik arayüzünün ayar dosyasından **ayrıdır**; iki uygulama birbirinin seçimini bozmaz.
