@@ -1,0 +1,26 @@
+<Project>
+
+  <!-- =====================================================================
+       AcousticMeasurmentsWinForms — ortak MSBuild ayarları.
+       KURAL: C:\Repos salt-okunurdur. Çekirdek kütüphaneler lib\core\ altından
+       DLL olarak alınır (tools\Sync-CoreLibs.ps1). ProjectReference ile
+       C:\Repos'a bağlanılmaz.
+       ===================================================================== -->
+
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Deterministic>true</Deterministic>
+
+    <Authors>Cengiz EKEN</Authors>
+    <Product>AcousticMeasurements Production</Product>
+
+    <!-- Bu reponun sürümü (C:\Repos sürümünden bağımsız). Tarih tabanlı yy.MM.dd.rev — her teslimatta BUMP. -->
+    <Version>26.12.03.1</Version>
+
+    <!-- C:\Repos'tan senkronlanan çekirdek DLL'lerin klasörü. -->
+    <CoreLibDir>$(MSBuildThisFileDirectory)lib\core\</CoreLibDir>
+  </PropertyGroup>
+
+</Project>

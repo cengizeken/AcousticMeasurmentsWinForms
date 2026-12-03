@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Ortak WinForms parçaları: log görünümü, (W1+) ortak grid/plot yardımcıları, tema. -->
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <RootNamespace>AcousticMeasurements.WinForms.Common</RootNamespace>
+    <AssemblyName>AcousticMeasurements.WinForms.Common</AssemblyName>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AcousticMeasurements.Production\AcousticMeasurements.Production.csproj" />
+  </ItemGroup>
+
+</Project>

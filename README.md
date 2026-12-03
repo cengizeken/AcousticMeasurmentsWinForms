@@ -11,6 +11,13 @@ Bu repo, mühendislik arayüzünün (`C:\Repos`, .NET 10 + Avalonia) **tüketici
 
 **`C:\Repos` salt-okunurdur.** Bu repo oraya hiçbir dosya yazmaz, oradaki projeleri derlemez ve `ProjectReference` ile bağlanmaz. Çekirdek kütüphaneler `lib/` altına **DLL olarak** alınır (bkz. `tools/Sync-CoreLibs.ps1`, `lib/MANIFEST.md`).
 
+## İlk kurulum / derleme
+
+1. `C:\Repos`'ta `AcousticMeasurements.sln`'i **Release** derleyin.
+2. Bu reponun kökünde: `powershell -ExecutionPolicy Bypass -File tools\Sync-CoreLibs.ps1`
+   → `lib\core\` dolar, `lib\MANIFEST.md` üretilir (`C:\Repos`'a yazılmaz).
+3. `AcousticMeasurmentsWinForms.sln`'i Visual Studio 2022/2026'da açıp derleyin. Başlangıç projesi: `AcousticMeasurements.WinForms.DevHost`.
+
 ## Belgeler
 
 - [docs/PLAN.md](docs/PLAN.md): mimari, fazlar, kararlar
