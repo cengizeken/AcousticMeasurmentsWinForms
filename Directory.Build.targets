@@ -7,4 +7,9 @@
            Text="lib\core boş. Repo kökünde çalıştırın:  powershell -ExecutionPolicy Bypass -File tools\Sync-CoreLibs.ps1   (C:\Repos'tan yalnız okur, derlemeyi bu repoda yapar)" />
   </Target>
 
+  <Target Name="CheckSnapshot" BeforeTargets="CoreCompile" Condition="'$(UsesSnapshotSources)' == 'true'">
+    <Error Condition="!Exists('$(SnapshotDir)AcousticMeasurements.Ui.DaqSweep\Services\DaqSweepRunner.cs')"
+           Text="_snapshot eksik (Ui.* yalnız-kaynak klasörleri yok). Repo kökünde Sync-CoreLibs.ps1'i yeniden çalıştırın." />
+  </Target>
+
 </Project>

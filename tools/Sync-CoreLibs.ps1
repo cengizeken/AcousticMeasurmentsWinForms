@@ -67,6 +67,18 @@ $rootProjects = @(
     'AcousticMeasurements.Motion.Neos\AcousticMeasurements.Motion.Neos.csproj'
 )
 
+# YALNIZ KAYNAK olarak kopyalanan klasörler (DERLENMEZ). Avalonia projelerinin içinde duran ama
+# UI'dan bağımsız servis dosyaları buradan bu reponun AcousticMeasurements.Production.Engine
+# projesine <Compile Include Link> ile bağlanır (bkz. docs/W0b-Inceleme.md).
+$sourceOnlyFolders = @(
+    'AcousticMeasurements.Ui.Shared',
+    'AcousticMeasurements.Ui.SweepCommon',
+    'AcousticMeasurements.Ui.DaqSweep',
+    'AcousticMeasurements.Ui.CalibrationBrowser',
+    'AcousticMeasurements.Ui.RvsTxCalc',
+    'TvrDashBoardAvalonia\src\TvrDashboard.App\Calibration'
+)
+
 # C:\Repos kökünden alınacak MSBuild dosyaları (varsa).
 $rootBuildFiles = @('Directory.Build.props', 'Directory.Build.targets', 'Directory.Packages.props', 'NuGet.config', 'nuget.config', 'global.json')
 
@@ -145,6 +157,14 @@ if (-not $SkipCopy) {
         & robocopy $srcDir $dstDir /MIR /XD bin obj .vs .git .idea publish /NFL /NDL /NJH /NJS /NP | Out-Null
         if ($LASTEXITCODE -ge 8) { throw "robocopy hatası ($LASTEXITCODE): $srcDir" }
     }
+    foreach ($rel in $sourceOnlyFolders) {
+        $srcDir = Join-Path $SourceRoot $rel
+        if (-not (Test-Path -LiteralPath $srcDir)) { Write-Warning "Kaynak klasör yok: $rel"; continue }
+        $dstDir = Join-Path $snapshot $rel
+        & robocopy $srcDir $dstDir /MIR /XD bin obj .vs .git .idea publish /NFL /NDL /NJH /NJS /NP | Out-Null
+        if ($LASTEXITCODE -ge 8) { throw "robocopy hatası ($LASTEXITCODE): $srcDir" }
+    }
+    Write-Host ("   {0} proje + {1} yalnız-kaynak klasör kopyalandı." -f $projects.Count, $sourceOnlyFolders.Count)
     $global:LASTEXITCODE = 0
 } else {
     Write-Host "2/4 Kopyalama atlandı (-SkipCopy)" -ForegroundColor DarkGray
@@ -225,6 +245,10 @@ $lines += ''
 $lines += '## Kopyalanan projeler'
 $lines += ''
 $lines += ($projects.Values | Sort-Object | ForEach-Object { "- ``$_``" })
+$lines += ''
+$lines += '## Yalnız kaynak olarak kopyalananlar (derlenmez; Production.Engine bağlar)'
+$lines += ''
+$lines += ($sourceOnlyFolders | ForEach-Object { "- ``$_``" })
 
 Set-Content -LiteralPath $manifest -Value $lines -Encoding UTF8
 
