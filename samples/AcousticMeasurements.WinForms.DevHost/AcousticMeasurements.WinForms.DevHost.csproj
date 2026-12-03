@@ -18,6 +18,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\AcousticMeasurements.Production\AcousticMeasurements.Production.csproj" />
     <ProjectReference Include="..\..\src\AcousticMeasurements.WinForms.Common\AcousticMeasurements.WinForms.Common.csproj" />
+    <ProjectReference Include="..\..\src\AcousticMeasurements.Production.Engine\AcousticMeasurements.Production.Engine.csproj" />
   </ItemGroup>
 
   <ItemGroup>

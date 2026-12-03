@@ -23,6 +23,8 @@ Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "AcousticMeasurements.WinFor
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "AcousticMeasurements.WinForms.DevHost", "samples\AcousticMeasurements.WinForms.DevHost\AcousticMeasurements.WinForms.DevHost.csproj", "{468BB293-2258-4414-9FF7-4A6BF371B611}"
 EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "AcousticMeasurements.Production.Engine", "src\AcousticMeasurements.Production.Engine\AcousticMeasurements.Production.Engine.csproj", "{7C0E5A21-4B9D-4F3A-9E62-1D8B3F5A9C47}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -41,11 +43,16 @@ Global
 		{468BB293-2258-4414-9FF7-4A6BF371B611}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{468BB293-2258-4414-9FF7-4A6BF371B611}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{468BB293-2258-4414-9FF7-4A6BF371B611}.Release|Any CPU.Build.0 = Release|Any CPU
+		{7C0E5A21-4B9D-4F3A-9E62-1D8B3F5A9C47}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{7C0E5A21-4B9D-4F3A-9E62-1D8B3F5A9C47}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{7C0E5A21-4B9D-4F3A-9E62-1D8B3F5A9C47}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{7C0E5A21-4B9D-4F3A-9E62-1D8B3F5A9C47}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
+		{7C0E5A21-4B9D-4F3A-9E62-1D8B3F5A9C47} = {59F22C16-BDDE-48E7-98DE-84EA936C0F76}
 		{45562E8E-B4AE-4691-87D3-393A60D4AB94} = {59F22C16-BDDE-48E7-98DE-84EA936C0F76}
 		{E1E19CDD-6687-4EA2-AB70-BD63D5C4F2A6} = {59F22C16-BDDE-48E7-98DE-84EA936C0F76}
 		{468BB293-2258-4414-9FF7-4A6BF371B611} = {379A9B67-282E-4254-B0D1-75EDA0EE1B0B}

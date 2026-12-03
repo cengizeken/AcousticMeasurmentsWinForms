@@ -4,6 +4,10 @@ using System.Windows.Forms;
 using AcousticMeasurements.Production.Diagnostics;
 using AcousticMeasurements.Production.Logging;
 using AcousticMeasurements.Rvs.Methods;
+using AcousticMeasurements.Ui.DaqSweep.Services;
+using AcousticMeasurements.Ui.Shared;
+using AcousticMeasurements.Ui.SweepCommon.Services;
+using TvrDashboard.App.Calibration;
 
 namespace AcousticMeasurements.WinForms.DevHost
 {
@@ -14,6 +18,7 @@ namespace AcousticMeasurements.WinForms.DevHost
         public MainForm()
         {
             InitializeComponent();
+            AddEngineTab();
             Text = $"AcousticMeasurements WinForms DevHost — {typeof(MainForm).Assembly.GetName().Version}";
             Load += (s, e) => RefreshAll();
         }
@@ -22,6 +27,7 @@ namespace AcousticMeasurements.WinForms.DevHost
         {
             ScanCoreLibraries();
             ListRvsMethods();
+            ProbeEngine();
         }
 
         private void ScanCoreLibraries()
@@ -47,6 +53,40 @@ namespace AcousticMeasurements.WinForms.DevHost
             {
                 logView.Error(Src, "Rvs.Methods yüklenemedi.", ex);
             }
+        }
+
+        // ── W0b: Production.Engine (C:\Repos'tan bağlanan UI'sız servisler) ──────────────
+        // Sekme kodla eklenir (deneme formu; tasarımcıda görünmesi gerekmiyor).
+        private ListBox? _listEngine;
+
+        private void AddEngineTab()
+        {
+            var tab = new TabPage("Ölçüm Motoru") { Padding = new Padding(3), UseVisualStyleBackColor = true };
+            _listEngine = new ListBox { Dock = DockStyle.Fill };
+            tab.Controls.Add(_listEngine);
+            tabs.TabPages.Add(tab);
+        }
+
+        private void ProbeEngine()
+        {
+            if (_listEngine == null) return;
+            _listEngine.Items.Clear();
+            var probes = new[]
+            {
+                typeof(DaqSweepRunner),
+                typeof(DaqRunRequest),
+                typeof(MeasurementCalibrationContext),
+                typeof(MeasurementManifestBuilder),
+                typeof(MeasurementRunStore),
+                typeof(RecipeRunSupport),
+                typeof(RvsComparisonWorkflow),
+                typeof(CalibrationFileAdapter)
+            };
+            foreach (var t in probes)
+                _listEngine.Items.Add($"{t.FullName}   [{t.Assembly.GetName().Name}]");
+
+            _listEngine.Items.Add($"DAQ TX referans noktası: {DaqSweepRunner.DaqTxMeasurementPoint} / PA çıkışı: {DaqSweepRunner.DaqTxMeasurementPointPaOutput}");
+            logView.Info(Src, $"Production.Engine yüklendi: {probes.Length} tür.");
         }
 
         private void btnRefresh_Click(object? sender, EventArgs e) => RefreshAll();
