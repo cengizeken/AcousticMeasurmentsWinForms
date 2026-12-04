@@ -353,36 +353,38 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
 
         // ═══════════════════════════════════════════════════════════════════
         //  Tasarımcı: Kalibrasyon Sekmeleri (göster / gizle · etkin / devre dışı)
+        //  Kısayollardır: değer CalibrationBrowser.{TxProjektor, RxReferansHidrofon, …}'ya yazılır ve
+        //  tasarımcı onu oradan iç içe kaydeder (aynı değer iki kez yazılmaz).
         // ═══════════════════════════════════════════════════════════════════
 
-        [Category("Kalibrasyon Sekmeleri"), DefaultValue(true), Description("Kalibrasyon Arama/Gözlem ▸ TX Projektör sekmesi görünsün.")]
+        [Category("Kalibrasyon Sekmeleri"), DefaultValue(true), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden), Description("Kalibrasyon Arama/Gözlem ▸ TX Projektör sekmesi görünsün.")]
         public bool ShowProjectorTab { get => _calibration.ShowProjectorTab; set => _calibration.ShowProjectorTab = value; }
 
-        [Category("Kalibrasyon Sekmeleri"), DefaultValue(true), Description("Kalibrasyon Arama/Gözlem ▸ TX Projektör sekmesi etkin (kapalı: görünür, katalog gezilebilir ama seçim değiştirilemez).")]
+        [Category("Kalibrasyon Sekmeleri"), DefaultValue(true), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden), Description("Kalibrasyon Arama/Gözlem ▸ TX Projektör sekmesi etkin (kapalı: görünür, katalog gezilebilir ama seçim değiştirilemez).")]
         public bool ProjectorTabEnabled { get => _calibration.ProjectorTabEnabled; set { _calibration.ProjectorTabEnabled = value; } }
 
-        [Category("Kalibrasyon Sekmeleri"), DefaultValue(true), Description("Kalibrasyon Arama/Gözlem ▸ RX Referans Hidrofon sekmesi görünsün.")]
+        [Category("Kalibrasyon Sekmeleri"), DefaultValue(true), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden), Description("Kalibrasyon Arama/Gözlem ▸ RX Referans Hidrofon sekmesi görünsün.")]
         public bool ShowHydrophoneTab { get => _calibration.ShowHydrophoneTab; set => _calibration.ShowHydrophoneTab = value; }
 
-        [Category("Kalibrasyon Sekmeleri"), DefaultValue(true), Description("Kalibrasyon Arama/Gözlem ▸ RX Referans Hidrofon sekmesi etkin (kapalı: görünür, katalog gezilebilir ama seçim değiştirilemez).")]
+        [Category("Kalibrasyon Sekmeleri"), DefaultValue(true), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden), Description("Kalibrasyon Arama/Gözlem ▸ RX Referans Hidrofon sekmesi etkin (kapalı: görünür, katalog gezilebilir ama seçim değiştirilemez).")]
         public bool HydrophoneTabEnabled { get => _calibration.HydrophoneTabEnabled; set { _calibration.HydrophoneTabEnabled = value; } }
 
-        [Category("Kalibrasyon Sekmeleri"), DefaultValue(true), Description("Kalibrasyon Arama/Gözlem ▸ Güç Amfisi sekmesi görünsün.")]
+        [Category("Kalibrasyon Sekmeleri"), DefaultValue(true), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden), Description("Kalibrasyon Arama/Gözlem ▸ Güç Amfisi sekmesi görünsün.")]
         public bool ShowPowerAmplifierTab { get => _calibration.ShowPowerAmplifierTab; set => _calibration.ShowPowerAmplifierTab = value; }
 
-        [Category("Kalibrasyon Sekmeleri"), DefaultValue(true), Description("Kalibrasyon Arama/Gözlem ▸ Güç Amfisi sekmesi etkin (kapalı: görünür, katalog gezilebilir ama seçim değiştirilemez).")]
+        [Category("Kalibrasyon Sekmeleri"), DefaultValue(true), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden), Description("Kalibrasyon Arama/Gözlem ▸ Güç Amfisi sekmesi etkin (kapalı: görünür, katalog gezilebilir ama seçim değiştirilemez).")]
         public bool PowerAmplifierTabEnabled { get => _calibration.PowerAmplifierTabEnabled; set { _calibration.PowerAmplifierTabEnabled = value; } }
 
-        [Category("Kalibrasyon Sekmeleri"), DefaultValue(true), Description("Kalibrasyon Arama/Gözlem ▸ Filtre / Ön Amfi sekmesi görünsün.")]
+        [Category("Kalibrasyon Sekmeleri"), DefaultValue(true), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden), Description("Kalibrasyon Arama/Gözlem ▸ Filtre / Ön Amfi sekmesi görünsün.")]
         public bool ShowFilterPreAmplifierTab { get => _calibration.ShowFilterPreAmplifierTab; set => _calibration.ShowFilterPreAmplifierTab = value; }
 
-        [Category("Kalibrasyon Sekmeleri"), DefaultValue(true), Description("Kalibrasyon Arama/Gözlem ▸ Filtre / Ön Amfi sekmesi etkin (kapalı: görünür, katalog gezilebilir ama seçim değiştirilemez).")]
+        [Category("Kalibrasyon Sekmeleri"), DefaultValue(true), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden), Description("Kalibrasyon Arama/Gözlem ▸ Filtre / Ön Amfi sekmesi etkin (kapalı: görünür, katalog gezilebilir ama seçim değiştirilemez).")]
         public bool FilterPreAmplifierTabEnabled { get => _calibration.FilterPreAmplifierTabEnabled; set { _calibration.FilterPreAmplifierTabEnabled = value; } }
 
-        [Category("Kalibrasyon Sekmeleri"), DefaultValue(true), Description("Kalibrasyon Arama/Gözlem ▸ RVS Karşılaştırma Referansı sekmesi görünsün.")]
+        [Category("Kalibrasyon Sekmeleri"), DefaultValue(true), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden), Description("Kalibrasyon Arama/Gözlem ▸ RVS Karşılaştırma Referansı sekmesi görünsün.")]
         public bool ShowReferenceHydrophoneTab { get => _calibration.ShowReferenceHydrophoneTab; set => _calibration.ShowReferenceHydrophoneTab = value; }
 
-        [Category("Kalibrasyon Sekmeleri"), DefaultValue(true), Description("Kalibrasyon Arama/Gözlem ▸ RVS Karşılaştırma Referansı sekmesi etkin (kapalı: görünür, katalog gezilebilir ama seçim değiştirilemez).")]
+        [Category("Kalibrasyon Sekmeleri"), DefaultValue(true), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden), Description("Kalibrasyon Arama/Gözlem ▸ RVS Karşılaştırma Referansı sekmesi etkin (kapalı: görünür, katalog gezilebilir ama seçim değiştirilemez).")]
         public bool ReferenceHydrophoneTabEnabled { get => _calibration.ReferenceHydrophoneTabEnabled; set { _calibration.ReferenceHydrophoneTabEnabled = value; } }
 
         /// <summary>Çalışma anında rol sekmesini etkinleştirir / devre dışı bırakır (ör. yönteme göre kilitleme).</summary>
