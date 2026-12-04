@@ -119,3 +119,33 @@ WinForms katmanı burada derlenemedi (NuGet erişimi yok). Derleme Visual Studio
 - PSG `PulseSegmentEditorControl`'de "TX Source" açılır listesinden Calculated Tx ↔ Pulse Amplitude değişince olay yayınlanıyor mu, belli değil. Yayınlanmıyorsa değerlendirme bir sonraki plan/kalibrasyon değişikliğinde güncellenir. Sağ tık ▸ "Yeniden değerlendir" ile anında güncellenebilir.
 - Kazanç (PA/Filtre) bant kapsamı kontrol edilmez. Signal Editor bant dışında kenara kenetler; ölçüm motorundaki davranış W6'da ele alınacak.
 - Alt kontroller `DesignerSerializationVisibility.Content` ile açılır. Tasarımcı bu yüzden alt kontrolün `Size`/`Location` gibi özelliklerini de `.Designer.cs`'e yazabilir. Bu zararsızdır, çünkü alt kontroller `Dock = Fill` olduğundan bu değerler kullanılmaz.
+
+## Tasarım sonrası gözlemler (2026-12-04) — yapılanlar
+
+Kaynak: `ReferenceKalibrasyonluRvsUserControlDesignGozlemler.md`.
+
+| Gözlem | Neden | Çözüm |
+|---|---|---|
+| RVS Tx Vp: açılışta yalnız "Metin rapor" görünüyor | Satır yükseklikleri `Control.Visible` okunarak hesaplanıyordu. Gösterilmemiş sekmede bu değer `false` döner, satırlar 0 kalırdı | Yükseklikler `Show*` alanlarından hesaplanıyor |
+| Kalibrasyon Arama: tablo/grafik ancak "Dosya ayrıntıları"na tıklayınca çıkıyor | Aynı neden (`CalibrationRoleTabPanel`) | Aynı çözüm |
+| `RootFolder` her açılışta `C:\Repos\…`'a dönüyor | Tasarımcıdaki/varsayılan değer, kalıcı durumun önüne geçiyordu | Öncelik: **kalıcı durum** > tasarımcı `RootFolder` > `DefaultRootFolder` |
+| Klasör değişince kayıtlı seçimler seçilmiyor | Geri yükleme yalnız ilk taramada yapılıyordu | Her yeniden taramada bulunamamış seçimler tekrar deneniyor. Yüklü dosya yeni klasörde yoksa da unutulmuyor |
+| Rol sekmelerini birleşik kontrolden aç/kapat | — | `Show{Rol}Tab` ve `{Rol}TabEnabled` (birleşik kontrol, "Kalibrasyon Sekmeleri" kategorisi). Çalışma anında `SetCalibrationRoleEnabled(role, bool)`. Devre dışı sekmede katalog gezilip önizlenebilir; "Seçiliyi aktif yap" ve kazanç kaynağı kilitlidir |
+| Signal Editor: "TX Gönder" ve "PA Kalibrasyon"/"Filter/PreAmplifier" olmasın | — | Varsayılan gizli: `ShowSendTxButton`, `ShowGainCalibrationButtons` (false) |
+| Signal Editor: "Hepsini Kaldır" ve "Kılavuzlar" yok | — | Sweep araç çubuğuna "Hepsini Kaldır" (onaylı), pulse araç çubuğuna "Kılavuzlar" (aç/kapa) eklendi. `ShowClearAllButton`, `ShowGuidesButton`, `ClearAll()` |
+| Önceden üretilmiş sweep + pulse'lar | Sweep tablosu kaydedilmiyordu; pulse'lar sweep satırsız kalıyordu | Sweep satırları da oturuma yazılıyor. "Üretildi" işareti yalnız pulse'ları yüklenmiş satırda korunuyor. Sahipsiz pulse varsa log'a uyarı düşüyor |
+| Tüm seçimler hatırlansın | Kısmen saklanıyordu | Ayrıntılar aşağıda |
+
+**Hatırlanan seçimler:**
+- **Kalibrasyon Arama:** kök klasör, rol başına seçili dosya ve sabit kazanç modu/değeri. Rol başına Y serisi, Y birimi, f birimi, log frekans ekseni, nokta işaretleri ve "Dosya ayrıntıları" açık/kapalı durumu. Son seçili rol sekmesi.
+- **RVS Tx Vp:** zincir parametreleri ve frekans kaynağı. Ayar kolonunun açık/kapalı durumu. Hesaplama izi ve metin rapor açık/kapalı durumu.
+- **Signal Editor:** sweep satırları ve pulse'lar. Görünüm, TX Source, Preview, Seçimde Zoom ve Kılavuzlar seçimleri. Sweep/pulse bölme oranı.
+- **Birleşik kontrol:** yöntem, adım, seçili sekme, hazır olma listesinin açık/kapalı durumu.
+
+Dosyalar: `%AppData%\AcousticMeasurements.Production\` altında `CalibrationBrowser.{StateKey}.json`, `RvsTxVp.{StateKey}.json`, `SignalEditor.{StateKey}.pulses.json` + `.session.json` ve `ReferenceCalibrationRvs.{StateKey}.json`.
+
+**PSG'ye erişim:** PSG'nin araç çubukları ve sweep satırları `private` olduğu için, C:\Repos'a dokunmadan iki yol kullanıldı:
+- Araç çubuğu kontrol ağacından bulunuyor, düğmeler görünen metinleriyle eşleniyor.
+- Sweep satırları yansıma (reflection) ile okunup yazılıyor: `PsgSweepAccess`.
+
+C:\Repos'ta adlar değişirse bu özellikler sessizce devre dışı kalır. Kalıcı çözüm önerisi Açık İşler'de.

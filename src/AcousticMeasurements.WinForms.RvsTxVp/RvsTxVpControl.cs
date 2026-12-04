@@ -374,7 +374,7 @@ namespace AcousticMeasurements.WinForms.RvsTxVp
 
             _root.SuspendLayout();
             _root.ColumnStyles[0] = new ColumnStyle(SizeType.Absolute, settingsVisible ? _settingsWidth : 0);
-            _root.ColumnStyles[1] = new ColumnStyle(SizeType.Absolute, _rail.Visible ? 18 : 0);
+            _root.ColumnStyles[1] = new ColumnStyle(SizeType.Absolute, _showSettings && _allowCollapse ? 18 : 0);
             _root.ResumeLayout(true);
 
             _cardSummary.Visible = _showSummary;
@@ -408,17 +408,19 @@ namespace AcousticMeasurements.WinForms.RvsTxVp
 
         private void UpdateRightRows()
         {
+            // DİKKAT: Control.Visible OKUNMAZ — kontrol henüz gösterilmemiş bir sekmedeyken (veya form açılmadan)
+            // false döner ve satırlar 0 yükseklikte kalırdı (gözlem: açılışta yalnız "Metin rapor" görünüyordu).
             int chartPct = _chartPercent;
-            bool chart = _plot.Visible, grid = _grid.Visible;
-            bool traceOpen = _tracePanel.Visible && _traceToggle.Checked;
-            bool reportOpen = _reportPanel.Visible && _reportToggle.Checked;
+            bool chart = _showChart, grid = _showGrid;
+            bool traceOpen = _showTrace && _traceToggle.Checked;
+            bool reportOpen = _showReport && _reportToggle.Checked;
 
             _right.SuspendLayout();
             _right.RowStyles[0] = new RowStyle(SizeType.AutoSize);
             _right.RowStyles[1] = chart ? new RowStyle(SizeType.Percent, grid ? chartPct : 100) : new RowStyle(SizeType.Absolute, 0);
             _right.RowStyles[2] = grid ? new RowStyle(SizeType.Percent, chart ? 100 - chartPct : 100) : new RowStyle(SizeType.Absolute, 0);
-            _right.RowStyles[3] = _tracePanel.Visible ? new RowStyle(SizeType.Absolute, traceOpen ? 260 : 36) : new RowStyle(SizeType.Absolute, 0);
-            _right.RowStyles[4] = _reportPanel.Visible ? new RowStyle(SizeType.Absolute, reportOpen ? 260 : 36) : new RowStyle(SizeType.Absolute, 0);
+            _right.RowStyles[3] = _showTrace ? new RowStyle(SizeType.Absolute, traceOpen ? 260 : 36) : new RowStyle(SizeType.Absolute, 0);
+            _right.RowStyles[4] = _showReport ? new RowStyle(SizeType.Absolute, reportOpen ? 260 : 36) : new RowStyle(SizeType.Absolute, 0);
             // Grafik ve tablo ikisi de gizliyse açık izler kalan alanı doldursun.
             if (!chart && !grid)
             {
@@ -453,7 +455,14 @@ namespace AcousticMeasurements.WinForms.RvsTxVp
             if (PersistState)
             {
                 var state = RvsTxState.Load(StateKey);
-                if (state != null) _calc.Batch(c => state.ApplyTo(c), recompute: false);
+                if (state != null)
+                {
+                    _calc.Batch(c => state.ApplyTo(c), recompute: false);
+                    if (state.SettingsCollapsed.HasValue) _settingsCollapsed = state.SettingsCollapsed.Value && _allowCollapse;
+                    if (state.TraceExpanded.HasValue) _traceExpanded = state.TraceExpanded.Value;
+                    if (state.ReportExpanded.HasValue) _reportExpanded = state.ReportExpanded.Value;
+                    ApplyVisibility();
+                }
             }
             LoadFieldsFromCalculator();
             if (AutoCalculateOnLoad) _calc.Calculate();
@@ -463,7 +472,11 @@ namespace AcousticMeasurements.WinForms.RvsTxVp
         private void SaveState()
         {
             if (!_initialized || !PersistState) return;
-            RvsTxState.From(_calc).Save(StateKey);
+            var st = RvsTxState.From(_calc);
+            st.SettingsCollapsed = _settingsCollapsed;
+            st.TraceExpanded = _traceExpanded;
+            st.ReportExpanded = _reportExpanded;
+            st.Save(StateKey);
         }
 
         // ═══════════════════════════════════════════════════════════════════
@@ -479,7 +492,7 @@ namespace AcousticMeasurements.WinForms.RvsTxVp
             _calc.InputsChanged += (s, e) => SaveState();
 
             _btnCalculate.Click += (s, e) => { CommitAllFields(); _calc.Calculate(); };
-            _rail.Click += (s, e) => { _settingsCollapsed = _settingsHost.Visible; ApplyVisibility(); };
+            _rail.Click += (s, e) => { _settingsCollapsed = !_settingsCollapsed; ApplyVisibility(); SaveState(); };
 
             BindNumber(_tbVrx, v => _calc.TargetVrxVp = v, positive: true);
             BindNumber(_tbDist, v => _calc.DistanceM = v, positive: true);
@@ -509,8 +522,8 @@ namespace AcousticMeasurements.WinForms.RvsTxVp
                 Redraw();
             };
 
-            _traceToggle.CheckedChanged += (s, e) => { if (!_suppress) _traceExpanded = _traceToggle.Checked; UpdateExpanders(); };
-            _reportToggle.CheckedChanged += (s, e) => { if (!_suppress) _reportExpanded = _reportToggle.Checked; UpdateExpanders(); };
+            _traceToggle.CheckedChanged += (s, e) => { if (!_suppress) { _traceExpanded = _traceToggle.Checked; SaveState(); } UpdateExpanders(); };
+            _reportToggle.CheckedChanged += (s, e) => { if (!_suppress) { _reportExpanded = _reportToggle.Checked; SaveState(); } UpdateExpanders(); };
         }
 
         private void BindNumber(TextBox tb, Action<double> apply, bool positive)

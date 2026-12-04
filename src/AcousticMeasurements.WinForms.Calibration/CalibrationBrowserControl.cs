@@ -105,16 +105,19 @@ namespace AcousticMeasurements.WinForms.Calibration
 
             // ── Rol sekmeleri ───────────────────────────────────────────────
             _tabs = new TabControl { Dock = DockStyle.Fill };
+            _tabs.SelectedIndexChanged += (s, e) => { if (!_restoring && !_applyingVisibility) SaveState(); };
             foreach (var role in AllRoles)
             {
                 var browser = new CalibrationRoleBrowser(role, new ForwardingSink(this));
                 if (role == CalibrationRole.PowerAmplifier) browser.SetConstantModeSilently(false, 40.0);
                 if (role == CalibrationRole.FilterPreAmplifier) browser.SetConstantModeSilently(false, 0.0);
                 browser.Applied += OnBrowserApplied;
+                browser.PlotPreferencesChanged += (s, e) => { if (!_restoring) SaveState(); };
                 browser.StatusChanged += OnBrowserStatusChanged;
                 _browsers[role] = browser;
 
                 var panel = new CalibrationRoleTabPanel(browser);
+                panel.DetailsExpandedChanged += (s, e) => { if (!_restoring) SaveState(); };
                 _panels[role] = panel;
                 var page = new TabPage(CalibrationRoleInfo.Header(role)) { UseVisualStyleBackColor = true };
                 page.Controls.Add(panel);
@@ -309,6 +312,35 @@ namespace AcousticMeasurements.WinForms.Calibration
         [Category("Görünüm – Kalibrasyon Arama"), DefaultValue(true), Description("3 · RVS Karşılaştırma Referansı sekmesi.")]
         public bool ShowReferenceHydrophoneTab { get => _showReferenceHydrophoneTab; set { _showReferenceHydrophoneTab = value; ApplyVisibility(); } }
 
+        // ── Rol sekmelerinin etkinliği: kapalıyken sekme görünür, içerik salt-okunur (seçim değiştirilemez) ──
+
+        [Category("Etkinlik – Kalibrasyon Arama"), DefaultValue(true), Description("TX Projektör sekmesi etkin (kapalı: görünür ama değiştirilemez).")]
+        public bool ProjectorTabEnabled { get => IsRoleEnabled(CalibrationRole.Projector); set => SetRoleEnabled(CalibrationRole.Projector, value); }
+
+        [Category("Etkinlik – Kalibrasyon Arama"), DefaultValue(true), Description("RX Referans Hidrofon sekmesi etkin.")]
+        public bool HydrophoneTabEnabled { get => IsRoleEnabled(CalibrationRole.Hydrophone); set => SetRoleEnabled(CalibrationRole.Hydrophone, value); }
+
+        [Category("Etkinlik – Kalibrasyon Arama"), DefaultValue(true), Description("Güç Amfisi sekmesi etkin.")]
+        public bool PowerAmplifierTabEnabled { get => IsRoleEnabled(CalibrationRole.PowerAmplifier); set => SetRoleEnabled(CalibrationRole.PowerAmplifier, value); }
+
+        [Category("Etkinlik – Kalibrasyon Arama"), DefaultValue(true), Description("Filtre / Ön Amfi sekmesi etkin.")]
+        public bool FilterPreAmplifierTabEnabled { get => IsRoleEnabled(CalibrationRole.FilterPreAmplifier); set => SetRoleEnabled(CalibrationRole.FilterPreAmplifier, value); }
+
+        [Category("Etkinlik – Kalibrasyon Arama"), DefaultValue(true), Description("RVS Karşılaştırma Referansı sekmesi etkin.")]
+        public bool ReferenceHydrophoneTabEnabled { get => IsRoleEnabled(CalibrationRole.ReferenceHydrophone); set => SetRoleEnabled(CalibrationRole.ReferenceHydrophone, value); }
+
+        private readonly HashSet<CalibrationRole> _disabledRoles = new HashSet<CalibrationRole>();
+
+        /// <summary>Rol sekmesi etkin mi (çalışma anında da değiştirilebilir).</summary>
+        public bool IsRoleEnabled(CalibrationRole role) => !_disabledRoles.Contains(role);
+
+        /// <summary>Rol sekmesini etkinleştirir / devre dışı bırakır. Devre dışıyken grafik ve tablo görünür, seçim yapılamaz.</summary>
+        public void SetRoleEnabled(CalibrationRole role, bool enabled)
+        {
+            if (enabled) _disabledRoles.Remove(role); else _disabledRoles.Add(role);
+            if (_panels.TryGetValue(role, out var panel)) panel.SetEditingEnabled(enabled);
+        }
+
         [Category("Görünüm – Kalibrasyon Arama"), DefaultValue(true), Description("3 · Arama satırı (Ara, sayaç, Seçiliyi aktif yap).")]
         public bool ShowSearchBar { get => _tabLayout.ShowSearchBar; set { _tabLayout.ShowSearchBar = value; ApplyVisibility(); } }
 
@@ -342,6 +374,8 @@ namespace AcousticMeasurements.WinForms.Calibration
         [Category("Görünüm – Kalibrasyon Arama"), DefaultValue(false), Description("Dosya ayrıntıları açık başlasın.")]
         public bool DetailsExpanded { get => _tabLayout.DetailsExpanded; set { _tabLayout.DetailsExpanded = value; ApplyVisibility(); } }
 
+        private bool _applyingVisibility;
+
         private void ApplyVisibility()
         {
             _summaryBar.Visible = _showSummaryBanner;
@@ -357,10 +391,15 @@ namespace AcousticMeasurements.WinForms.Calibration
 
             if (!_tabs.TabPages.Cast<TabPage>().SequenceEqual(wanted))
             {
-                var selected = _tabs.SelectedTab;
-                _tabs.TabPages.Clear();
-                _tabs.TabPages.AddRange(wanted.ToArray());
-                if (selected != null && wanted.Contains(selected)) _tabs.SelectedTab = selected;
+                _applyingVisibility = true;
+                try
+                {
+                    var selected = _tabs.SelectedTab;
+                    _tabs.TabPages.Clear();
+                    _tabs.TabPages.AddRange(wanted.ToArray());
+                    if (selected != null && wanted.Contains(selected)) _tabs.SelectedTab = selected;
+                }
+                finally { _applyingVisibility = false; }
             }
             _tabs.Visible = wanted.Count > 0;
 
@@ -390,8 +429,12 @@ namespace AcousticMeasurements.WinForms.Calibration
             if (_initialized || IsDesignTime) return;
 
             _state = PersistState ? CalibrationBrowserState.Load(StateKey) : new CalibrationBrowserState();
-            if (string.IsNullOrWhiteSpace(_rootFolder))
-                _rootFolder = string.IsNullOrWhiteSpace(_state.RootFolder) ? DefaultRootFolder : _state.RootFolder!;
+            // Öncelik: kalıcı durum (kullanıcının çalışma anında seçtiği) > tasarımcıda verilen RootFolder > DefaultRootFolder.
+            // (Gözlem: tasarımcı/varsayılan değer her açılışta kullanıcının seçtiği klasörün üzerine yazıyordu.)
+            if (PersistState && !string.IsNullOrWhiteSpace(_state.RootFolder))
+                _rootFolder = _state.RootFolder!;
+            else if (string.IsNullOrWhiteSpace(_rootFolder))
+                _rootFolder = DefaultRootFolder;
             _folderBox.Text = _rootFolder;
 
             _browsers[CalibrationRole.PowerAmplifier].SetConstantModeSilently(false, PowerAmplifierDefaultGainDb);
@@ -426,6 +469,7 @@ namespace AcousticMeasurements.WinForms.Calibration
         {
             if (!_initialized) return;
             RescanAll();
+            RetryUnrestored();
             SyncFromContext();
             SaveState();
         }
@@ -512,8 +556,49 @@ namespace AcousticMeasurements.WinForms.Calibration
                 Log(LogLevel.Error, b.StatusText, b.Role);
         }
 
+        /// <summary>
+        /// Önceki açılışta bulunamayan seçimleri (ör. klasör yoktu) yeni klasörde yeniden dener.
+        /// Gözlem: kök klasör çalışma anında değiştirilince kayıtlı seçimler seçili hâle gelmiyordu.
+        /// </summary>
+        private void RetryUnrestored()
+        {
+            if (_unrestored.Count == 0) return;
+            _restoring = true;
+            try
+            {
+                foreach (var role in _unrestored.ToList())
+                {
+                    var b = _browsers[role];
+                    if (_state.SelectedFiles.TryGetValue(role.ToString(), out string? file) && !string.IsNullOrWhiteSpace(file))
+                    {
+                        if (b.RestoreSelection(file))
+                        {
+                            _unrestored.Remove(role);
+                            Log(LogLevel.Info, $"Önceki seçim geri yüklendi: {file}", role);
+                        }
+                    }
+                    else _unrestored.Remove(role);
+                }
+            }
+            finally { _restoring = false; }
+        }
+
         private void RestoreFromState()
         {
+            // Grafik tercihleri ve sekme durumu belgeler yüklenmeden ÖNCE.
+            foreach (var b in _browsers.Values)
+            {
+                string key = b.Role.ToString();
+                if (_state.Plot.TryGetValue(key, out var plot) && plot != null)
+                    b.SetPlotPreferencesSilently(plot.SeriesKey, plot.XUnit, plot.YUnit, plot.LogX, plot.ShowMarkers);
+                if (_state.DetailsExpanded.TryGetValue(key, out bool open))
+                    _panels[b.Role].SetDetailsExpanded(open);
+            }
+            if (!string.IsNullOrWhiteSpace(_state.SelectedRole) &&
+                Enum.TryParse(_state.SelectedRole, out CalibrationRole selRole) &&
+                _pages.TryGetValue(selRole, out var selPage) && _tabs.TabPages.Contains(selPage))
+                _tabs.SelectedTab = selPage;
+
             foreach (var b in _browsers.Values)
             {
                 string key = b.Role.ToString();
@@ -645,7 +730,19 @@ namespace AcousticMeasurements.WinForms.Calibration
                 string key = b.Role.ToString();
                 var entry = b.FindEntry(b.ActiveFileName);
                 if (entry != null) _state.SelectedFiles[key] = entry.DosyaIsmi;
+                else if (!string.IsNullOrWhiteSpace(b.ActiveFileName) && !(b.IsGainRole && b.UseConstantGain))
+                    _state.SelectedFiles[key] = b.ActiveFileName!;   // yüklü, ama şu anki klasörde yok → unutma
                 else if (!_unrestored.Contains(b.Role)) _state.SelectedFiles.Remove(key);
+
+                _state.Plot[key] = new RolePlotState
+                {
+                    SeriesKey = b.PreferredSeriesKey,
+                    XUnit = b.PreferredXUnitSymbol,
+                    YUnit = b.PreferredYUnitSymbol,
+                    LogX = b.LogX,
+                    ShowMarkers = b.ShowMarkers
+                };
+                _state.DetailsExpanded[key] = _panels[b.Role].DetailsExpandedNow;
 
                 if (b.IsGainRole)
                 {
@@ -653,6 +750,8 @@ namespace AcousticMeasurements.WinForms.Calibration
                     _state.ConstantGainDb[key] = b.ConstantGainDb;
                 }
             }
+            var sel = _pages.FirstOrDefault(kv => kv.Value == _tabs.SelectedTab);
+            if (_tabs.SelectedTab != null) _state.SelectedRole = sel.Key.ToString();
             _state.Save(StateKey);
         }
 

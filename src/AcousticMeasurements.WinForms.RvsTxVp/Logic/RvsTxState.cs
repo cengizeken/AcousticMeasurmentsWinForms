@@ -25,6 +25,11 @@ namespace AcousticMeasurements.WinForms.RvsTxVp.Logic
         public string FilterMaxOutText { get; set; } = "";
         public int FrequencySourceIndex { get; set; }
 
+        // ── Görünüm seçimleri (kullanıcının açıp kapattıkları; null = tasarım değeri) ──
+        public bool? SettingsCollapsed { get; set; }
+        public bool? TraceExpanded { get; set; }
+        public bool? ReportExpanded { get; set; }
+
         private static readonly JsonSerializerOptions Opt = new JsonSerializerOptions { WriteIndented = true };
 
         public static string PathFor(string? key)
