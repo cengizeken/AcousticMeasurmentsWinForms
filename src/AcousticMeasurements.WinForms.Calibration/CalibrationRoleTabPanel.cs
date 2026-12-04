@@ -217,9 +217,15 @@ namespace AcousticMeasurements.WinForms.Calibration
             _statusBar.Visible = _layout.ShowStatusLine;
             _details.Visible = _layout.ShowDetails;
 
-            _suppress = true;
-            try { _detailsToggle.Checked = _layout.DetailsExpanded; }
-            finally { _suppress = false; }
+            // Tasarım özelliği (DetailsExpanded) yalnız ilk kez veya DEĞİŞTİĞİNDE uygulanır; aksi hâlde kullanıcının
+            // bu sekmede açıp kapattığı durum (kalıcı durumdan da gelebilir) korunur.
+            if (_lastLayoutDetailsExpanded != _layout.DetailsExpanded)
+            {
+                _lastLayoutDetailsExpanded = _layout.DetailsExpanded;
+                _suppress = true;
+                try { _detailsToggle.Checked = _layout.DetailsExpanded; }
+                finally { _suppress = false; }
+            }
             UpdateDetailsExpansion();
 
             UpdateRowStyles();
@@ -228,8 +234,10 @@ namespace AcousticMeasurements.WinForms.Calibration
         private void UpdateRowStyles()
         {
             int catalogPct = Math.Max(10, Math.Min(90, _layout.CatalogPercent));
-            bool grid = _catalogGrid.Visible;
-            bool split = _split.Visible;
+            // DİKKAT: Control.Visible OKUNMAZ — gösterilmemiş sekmede false döner, satırlar 0 kalırdı
+            // (gözlem: katalog/grafik ancak "Dosya ayrıntıları"na tıklayınca görünüyordu).
+            bool grid = _layout.ShowCatalogGrid;
+            bool split = _layout.ShowChart || _layout.ShowDataGrid;
 
             _root.SuspendLayout();
             _root.RowStyles[0] = new RowStyle(SizeType.AutoSize);
@@ -241,7 +249,7 @@ namespace AcousticMeasurements.WinForms.Calibration
                 ? new RowStyle(SizeType.Percent, grid ? 100 - catalogPct : 100)
                 : new RowStyle(SizeType.Absolute, 0);
             _root.RowStyles[4] = new RowStyle(SizeType.AutoSize);
-            _root.RowStyles[5] = _details.Visible
+            _root.RowStyles[5] = _layout.ShowDetails
                 ? new RowStyle(SizeType.Absolute, _detailsToggle.Checked ? 200 : 34)
                 : new RowStyle(SizeType.Absolute, 0);
             _root.ResumeLayout(true);
@@ -263,6 +271,7 @@ namespace AcousticMeasurements.WinForms.Calibration
             _browser.DocumentChanged += (s, e) => UiInvoke(RefreshDocumentUi);
             _browser.DataTableChanged += (s, e) => UiInvoke(RefreshDataGrid);
             _browser.PlotInvalidated += (s, e) => UiInvoke(Redraw);
+            _browser.PlotPreferencesChanged += (s, e) => UiInvoke(RefreshDocumentUi);
             _browser.StatusChanged += (s, e) => UiInvoke(RefreshStatus);
             _browser.GainModeChanged += (s, e) => UiInvoke(RefreshGainBar);
 
@@ -310,8 +319,39 @@ namespace AcousticMeasurements.WinForms.Calibration
             {
                 UpdateDetailsExpansion();
                 UpdateRowStyles();
-                if (!_suppress) _layout.DetailsExpanded = _detailsToggle.Checked;
+                // Paylaşılan _layout DEĞİŞTİRİLMEZ (tüm rol sekmeleri aynı nesneyi kullanır).
+                if (!_suppress) DetailsExpandedChanged?.Invoke(this, EventArgs.Empty);
             };
+        }
+
+        private bool? _lastLayoutDetailsExpanded;
+
+        /// <summary>Kullanıcı "Dosya ayrıntıları"nı açtı/kapattı.</summary>
+        public event EventHandler? DetailsExpandedChanged;
+
+        /// <summary>"Dosya ayrıntıları" şu an açık mı.</summary>
+        public bool DetailsExpandedNow => _detailsToggle.Checked;
+
+        /// <summary>Kalıcı durumdan: olay üretmeden aç/kapat.</summary>
+        public void SetDetailsExpanded(bool open)
+        {
+            _lastLayoutDetailsExpanded ??= _layout.DetailsExpanded;   // tasarım değeri sonradan bunu ezmesin
+            _suppress = true;
+            try { _detailsToggle.Checked = open; }
+            finally { _suppress = false; }
+            UpdateDetailsExpansion();
+            UpdateRowStyles();
+        }
+
+        /// <summary>
+        /// Seçim yapılabilir mi. Kapalıyken katalog gezilebilir ve önizlenebilir; ancak "Seçiliyi aktif yap"
+        /// ve kazanç kaynağı (dosya / sabit) değiştirilemez.
+        /// </summary>
+        public void SetEditingEnabled(bool enabled)
+        {
+            _setActive.Enabled = enabled;
+            _gainBar.Enabled = enabled;
+            _tip.SetToolTip(_setActive, enabled ? string.Empty : "Bu rol sekmesi devre dışı (salt-okunur).");
         }
 
         private void UiInvoke(Action action)

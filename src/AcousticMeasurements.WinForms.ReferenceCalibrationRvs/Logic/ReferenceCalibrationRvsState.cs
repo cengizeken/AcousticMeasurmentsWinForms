@@ -15,6 +15,9 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
         public SubstitutionStep Step { get; set; } = SubstitutionStep.Reference;
         public ReferenceCalibrationTab SelectedTab { get; set; } = ReferenceCalibrationTab.RvsTxVp;
 
+        /// <summary>Hazır olma listesi açık mı (null = tasarım değeri).</summary>
+        public bool? ReadinessExpanded { get; set; }
+
         private static readonly JsonSerializerOptions Opt = new JsonSerializerOptions { WriteIndented = true };
 
         public static string PathFor(string? key)

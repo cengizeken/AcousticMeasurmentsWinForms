@@ -443,6 +443,7 @@ namespace AcousticMeasurements.WinForms.Calibration.Logic
             _selectedDataRowIndex = -1;
             RebuildSeriesOptions();
             RebuildUnitOptions();
+            ApplyPreferredUnits();
             RebuildDataTable();
             DocumentChanged?.Invoke(this, EventArgs.Empty);
             RowsChanged?.Invoke(this, EventArgs.Empty);   // satır tanı rengi güncellendi
@@ -543,13 +544,72 @@ namespace AcousticMeasurements.WinForms.Calibration.Logic
         public bool LogX
         {
             get => _logX;
-            set { if (_logX == value) return; _logX = value; PlotInvalidated?.Invoke(this, EventArgs.Empty); }
+            set { if (_logX == value) return; _logX = value; PlotInvalidated?.Invoke(this, EventArgs.Empty); RaisePreferencesChanged(); }
         }
 
         public bool ShowMarkers
         {
             get => _showMarkers;
-            set { if (_showMarkers == value) return; _showMarkers = value; PlotInvalidated?.Invoke(this, EventArgs.Empty); }
+            set { if (_showMarkers == value) return; _showMarkers = value; PlotInvalidated?.Invoke(this, EventArgs.Empty); RaisePreferencesChanged(); }
+        }
+
+        // ── Kalıcı grafik tercihleri (gözlem: Y serisi, birimler, log eksen, nokta işaretleri hatırlansın) ──
+
+        /// <summary>Tercih edilen Y serisi sütun anahtarı; her belge yüklenişinde (varsa) seçilir.</summary>
+        public string? PreferredSeriesKey { get; set; }
+
+        /// <summary>Tercih edilen frekans birimi sembolü (ör. "kHz").</summary>
+        public string? PreferredXUnitSymbol { get; set; }
+
+        /// <summary>Tercih edilen Y birimi sembolü (yalnız <see cref="PreferredSeriesKey"/> serisi için).</summary>
+        public string? PreferredYUnitSymbol { get; set; }
+
+        /// <summary>Kullanıcı grafik tercihlerinden birini değiştirdi (seri, birim, log eksen, nokta işaretleri).</summary>
+        public event EventHandler? PlotPreferencesChanged;
+
+        private bool _applyingPreferences;
+
+        private void RaisePreferencesChanged()
+        {
+            if (!_applyingPreferences) PlotPreferencesChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        /// <summary>Tercihleri kalıcı durumdan sessizce yükler (olay yok).</summary>
+        public void SetPlotPreferencesSilently(string? seriesKey, string? xUnit, string? yUnit, bool? logX, bool? showMarkers)
+        {
+            PreferredSeriesKey = string.IsNullOrWhiteSpace(seriesKey) ? null : seriesKey;
+            PreferredXUnitSymbol = string.IsNullOrWhiteSpace(xUnit) ? null : xUnit;
+            PreferredYUnitSymbol = string.IsNullOrWhiteSpace(yUnit) ? null : yUnit;
+            if (logX.HasValue) _logX = logX.Value;
+            if (showMarkers.HasValue) _showMarkers = showMarkers.Value;
+        }
+
+        /// <summary>Belge yüklenince tercih edilen birimleri uygular (seri seçimi RebuildSeriesOptions'ta).</summary>
+        private void ApplyPreferredUnits()
+        {
+            if (Document == null) return;
+            _applyingPreferences = true;
+            try
+            {
+                int fx = Document.IndexOfQuantity(QuantityKind.Frequency);
+                if (fx >= 0 && PreferredXUnitSymbol != null)
+                {
+                    var u = _xUnits.FirstOrDefault(x => string.Equals(x.Symbol, PreferredXUnitSymbol, StringComparison.Ordinal));
+                    if (u != null) { SelectedXUnit = u; _displayUnits[fx] = u; }
+                }
+
+                if (SelectedSeries != null && PreferredYUnitSymbol != null &&
+                    string.Equals(SelectedSeries.Column.Key, PreferredSeriesKey, StringComparison.OrdinalIgnoreCase))
+                {
+                    var u = _yUnits.FirstOrDefault(x => string.Equals(x.Symbol, PreferredYUnitSymbol, StringComparison.Ordinal));
+                    if (u != null)
+                    {
+                        _displayUnits[SelectedSeries.ColumnIndex] = u;
+                        RebuildSeriesOptions();   // başlıklar yeni birimle; seçim korunur, Y birimi _displayUnits'ten eşleşir
+                    }
+                }
+            }
+            finally { _applyingPreferences = false; }
         }
 
         /// <summary>Kullanıcı Y serisini değiştirdi.</summary>
@@ -557,7 +617,10 @@ namespace AcousticMeasurements.WinForms.Calibration.Logic
         {
             if (option == null || ReferenceEquals(option, SelectedSeries)) return;
             SelectedSeries = option;
+            PreferredSeriesKey = option.Column.Key;
             RebuildYUnitOptions();
+            PreferredYUnitSymbol = SelectedYUnit?.Symbol;
+            RaisePreferencesChanged();
             DocumentChanged?.Invoke(this, EventArgs.Empty);
             PlotInvalidated?.Invoke(this, EventArgs.Empty);
         }
@@ -567,6 +630,8 @@ namespace AcousticMeasurements.WinForms.Calibration.Logic
         {
             if (unit == null || Document == null || ReferenceEquals(unit, SelectedXUnit)) return;
             SelectedXUnit = unit;
+            PreferredXUnitSymbol = unit.Symbol;
+            RaisePreferencesChanged();
             int fx = Document.IndexOfQuantity(QuantityKind.Frequency);
             if (fx < 0) return;
             _displayUnits[fx] = unit;
@@ -579,6 +644,9 @@ namespace AcousticMeasurements.WinForms.Calibration.Logic
         {
             if (unit == null || Document == null || SelectedSeries == null || ReferenceEquals(unit, SelectedYUnit)) return;
             SelectedYUnit = unit;
+            PreferredSeriesKey = SelectedSeries.Column.Key;
+            PreferredYUnitSymbol = unit.Symbol;
+            RaisePreferencesChanged();
             _displayUnits[SelectedSeries.ColumnIndex] = unit;
             RebuildDataTable();
             RebuildSeriesOptions();   // başlıklar yeni birimle
@@ -610,8 +678,9 @@ namespace AcousticMeasurements.WinForms.Calibration.Logic
             {
                 // Önce önceki seçim; yoksa rolün tercih ettiği sütun (sinyal varsa); yoksa ilk anlamlı sütun.
                 PlotSeriesOption? pick = null;
-                if (previousKey != null)
-                    pick = _seriesOptions.FirstOrDefault(o => string.Equals(o.Column.Key, previousKey, StringComparison.OrdinalIgnoreCase));
+                string? wantKey = previousKey ?? PreferredSeriesKey;   // ilk yüklemede kalıcı tercih
+                if (wantKey != null)
+                    pick = _seriesOptions.FirstOrDefault(o => string.Equals(o.Column.Key, wantKey, StringComparison.OrdinalIgnoreCase));
 
                 if (pick == null)
                 {

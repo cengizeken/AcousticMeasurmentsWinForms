@@ -267,6 +267,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
                     _method = st.Method;
                     _step = st.Step;
                     _selectedTab = st.SelectedTab;
+                    if (st.ReadinessExpanded.HasValue) _readinessExpanded = st.ReadinessExpanded.Value;
                 }
             }
             SyncSelectorsFromFields();
@@ -284,8 +285,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
         public void SaveState()
         {
             if (!_initialized || IsDesignTime) return;
-            if (PersistState)
-                new ReferenceCalibrationRvsState { Method = _method, Step = _step, SelectedTab = _selectedTab }.Save(StateKey);
+            SaveOwnState();
             _signal.SaveSession();
         }
 
@@ -350,6 +350,43 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
             get => _calibration.ExpiredCalibrationPolicy;
             set { _calibration.ExpiredCalibrationPolicy = value; RequestEvaluate(); }
         }
+
+        // ═══════════════════════════════════════════════════════════════════
+        //  Tasarımcı: Kalibrasyon Sekmeleri (göster / gizle · etkin / devre dışı)
+        // ═══════════════════════════════════════════════════════════════════
+
+        [Category("Kalibrasyon Sekmeleri"), DefaultValue(true), Description("Kalibrasyon Arama/Gözlem ▸ TX Projektör sekmesi görünsün.")]
+        public bool ShowProjectorTab { get => _calibration.ShowProjectorTab; set => _calibration.ShowProjectorTab = value; }
+
+        [Category("Kalibrasyon Sekmeleri"), DefaultValue(true), Description("Kalibrasyon Arama/Gözlem ▸ TX Projektör sekmesi etkin (kapalı: görünür, katalog gezilebilir ama seçim değiştirilemez).")]
+        public bool ProjectorTabEnabled { get => _calibration.ProjectorTabEnabled; set { _calibration.ProjectorTabEnabled = value; } }
+
+        [Category("Kalibrasyon Sekmeleri"), DefaultValue(true), Description("Kalibrasyon Arama/Gözlem ▸ RX Referans Hidrofon sekmesi görünsün.")]
+        public bool ShowHydrophoneTab { get => _calibration.ShowHydrophoneTab; set => _calibration.ShowHydrophoneTab = value; }
+
+        [Category("Kalibrasyon Sekmeleri"), DefaultValue(true), Description("Kalibrasyon Arama/Gözlem ▸ RX Referans Hidrofon sekmesi etkin (kapalı: görünür, katalog gezilebilir ama seçim değiştirilemez).")]
+        public bool HydrophoneTabEnabled { get => _calibration.HydrophoneTabEnabled; set { _calibration.HydrophoneTabEnabled = value; } }
+
+        [Category("Kalibrasyon Sekmeleri"), DefaultValue(true), Description("Kalibrasyon Arama/Gözlem ▸ Güç Amfisi sekmesi görünsün.")]
+        public bool ShowPowerAmplifierTab { get => _calibration.ShowPowerAmplifierTab; set => _calibration.ShowPowerAmplifierTab = value; }
+
+        [Category("Kalibrasyon Sekmeleri"), DefaultValue(true), Description("Kalibrasyon Arama/Gözlem ▸ Güç Amfisi sekmesi etkin (kapalı: görünür, katalog gezilebilir ama seçim değiştirilemez).")]
+        public bool PowerAmplifierTabEnabled { get => _calibration.PowerAmplifierTabEnabled; set { _calibration.PowerAmplifierTabEnabled = value; } }
+
+        [Category("Kalibrasyon Sekmeleri"), DefaultValue(true), Description("Kalibrasyon Arama/Gözlem ▸ Filtre / Ön Amfi sekmesi görünsün.")]
+        public bool ShowFilterPreAmplifierTab { get => _calibration.ShowFilterPreAmplifierTab; set => _calibration.ShowFilterPreAmplifierTab = value; }
+
+        [Category("Kalibrasyon Sekmeleri"), DefaultValue(true), Description("Kalibrasyon Arama/Gözlem ▸ Filtre / Ön Amfi sekmesi etkin (kapalı: görünür, katalog gezilebilir ama seçim değiştirilemez).")]
+        public bool FilterPreAmplifierTabEnabled { get => _calibration.FilterPreAmplifierTabEnabled; set { _calibration.FilterPreAmplifierTabEnabled = value; } }
+
+        [Category("Kalibrasyon Sekmeleri"), DefaultValue(true), Description("Kalibrasyon Arama/Gözlem ▸ RVS Karşılaştırma Referansı sekmesi görünsün.")]
+        public bool ShowReferenceHydrophoneTab { get => _calibration.ShowReferenceHydrophoneTab; set => _calibration.ShowReferenceHydrophoneTab = value; }
+
+        [Category("Kalibrasyon Sekmeleri"), DefaultValue(true), Description("Kalibrasyon Arama/Gözlem ▸ RVS Karşılaştırma Referansı sekmesi etkin (kapalı: görünür, katalog gezilebilir ama seçim değiştirilemez).")]
+        public bool ReferenceHydrophoneTabEnabled { get => _calibration.ReferenceHydrophoneTabEnabled; set { _calibration.ReferenceHydrophoneTabEnabled = value; } }
+
+        /// <summary>Çalışma anında rol sekmesini etkinleştirir / devre dışı bırakır (ör. yönteme göre kilitleme).</summary>
+        public void SetCalibrationRoleEnabled(CalibrationRole role, bool enabled) => _calibration.SetRoleEnabled(role, enabled);
 
         // ═══════════════════════════════════════════════════════════════════
         //  Tasarımcı: Görünüm
@@ -493,8 +530,9 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
                 if (_tabs.SelectedTab == _txVpPage) _selectedTab = ReferenceCalibrationTab.RvsTxVp;
                 else if (_tabs.SelectedTab == _calibrationPage) _selectedTab = ReferenceCalibrationTab.Calibration;
                 else if (_tabs.SelectedTab == _signalPage) _selectedTab = ReferenceCalibrationTab.SignalEditor;
+                SaveOwnState();
             };
-            _detailsButton.Click += (s, e) => ReadinessPanelExpanded = !ReadinessPanelExpanded;
+            _detailsButton.Click += (s, e) => { ReadinessPanelExpanded = !ReadinessPanelExpanded; SaveOwnState(); };
             _startButton.Click += (s, e) => RequestMeasurement();
         }
 
@@ -521,8 +559,19 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
             Log(LogLevel.Info, "Yöntem: " + RvsReadinessEvaluator.MethodDisplayName(_method, _step));
             MethodChanged?.Invoke(this, EventArgs.Empty);
             EvaluateNow();
-            if (PersistState)
-                new ReferenceCalibrationRvsState { Method = _method, Step = _step, SelectedTab = _selectedTab }.Save(StateKey);
+            SaveOwnState();
+        }
+
+        private void SaveOwnState()
+        {
+            if (!_initialized || IsDesignTime || !PersistState) return;
+            new ReferenceCalibrationRvsState
+            {
+                Method = _method,
+                Step = _step,
+                SelectedTab = _selectedTab,
+                ReadinessExpanded = _readinessExpanded
+            }.Save(StateKey);
         }
 
         private void SyncSelectorsFromFields()

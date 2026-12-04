@@ -13,12 +13,31 @@ namespace AcousticMeasurements.WinForms.Calibration.Logic
     /// %AppData%\AcousticMeasurements.Production\CalibrationBrowser.{anahtar}.json.
     /// Okuma/yazma hatası sessizce yutulur (ayar dosyası uygulamayı hiçbir zaman bloklamaz).
     /// </summary>
+    /// <summary>Bir rol sekmesinin grafik tercihleri.</summary>
+    public sealed class RolePlotState
+    {
+        public string? SeriesKey { get; set; }
+        public string? XUnit { get; set; }
+        public string? YUnit { get; set; }
+        public bool? LogX { get; set; }
+        public bool? ShowMarkers { get; set; }
+    }
+
     public sealed class CalibrationBrowserState
     {
         public string? RootFolder { get; set; }
         public Dictionary<string, string> SelectedFiles { get; set; } = new Dictionary<string, string>();
         public Dictionary<string, bool> UseConstantGain { get; set; } = new Dictionary<string, bool>();
         public Dictionary<string, double> ConstantGainDb { get; set; } = new Dictionary<string, double>();
+
+        /// <summary>Rol başına grafik tercihleri (Y serisi, birimler, log eksen, nokta işaretleri).</summary>
+        public Dictionary<string, RolePlotState> Plot { get; set; } = new Dictionary<string, RolePlotState>();
+
+        /// <summary>Son seçili rol sekmesi (CalibrationRole adı).</summary>
+        public string? SelectedRole { get; set; }
+
+        /// <summary>Rol başına "Dosya ayrıntıları" açık mı.</summary>
+        public Dictionary<string, bool> DetailsExpanded { get; set; } = new Dictionary<string, bool>();
 
         private static readonly JsonSerializerOptions JsonOptions = new JsonSerializerOptions { WriteIndented = true };
 
@@ -45,6 +64,8 @@ namespace AcousticMeasurements.WinForms.Calibration.Logic
                         s.SelectedFiles ??= new Dictionary<string, string>();
                         s.UseConstantGain ??= new Dictionary<string, bool>();
                         s.ConstantGainDb ??= new Dictionary<string, double>();
+                        s.Plot ??= new Dictionary<string, RolePlotState>();
+                        s.DetailsExpanded ??= new Dictionary<string, bool>();
                         return s;
                     }
                 }

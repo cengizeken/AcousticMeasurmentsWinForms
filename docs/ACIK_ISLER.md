@@ -25,8 +25,12 @@ Son güncelleme: 2026-12-03
 - [ ] Dağıtım: NuGet besleme yeri (ağ paylaşımı / Azure Artifacts / GitHub Packages) — [Dagitim-NuGet.md](Dagitim-NuGet.md)
 - [ ] Dağıtım: `DefaultRootFolder` varsayılanı (`C:\Repos\KalibrasyonDosyalari`) başka bilgisayarlarda yok — boş mu bırakılsın, kurum ortak klasörü mü olsun?
 
+- [ ] Gözlem: "Signal Editör'de daha önceden üretilen bir Sweep Segment varsa ve pulse segmentler pulse editörde yer alıyorsa;??" — sweep satırları artık kaydediliyor ve geri yükleniyor (W4 §Tasarım sonrası gözlemler). Kastedilen başka bir davranışsa netleştirilecek.
+
 ## C:\Repos tarafı için öneriler (kullanıcının kararı; biz C:\Repos'a dokunmayız)
 - [ ] PSG WinForms `PulseSweepEditorControl`: dosya yolu alan `SaveToJson(path)` / `LoadFromJson(path)` → Signal Editor sweep tablosu da oturumda geri yüklenebilir (W3)
 - [ ] PSG WinForms: araç çubuğu ve çiplerin tek tek gizlenebilmesi için `Show*` özellikleri (tasarım gereksinimi: tüm kontroller hide/show)
 - [ ] Workbench RVS Tx Vp grafiği boş görünüyor (W2 ekran görüntüsü) — sonuç olayının görünüm bağlanmadan önce yayınlanması olası neden
 - [ ] UI'sız servislerin (DaqSweepRunner, MeasurementCalibrationContext, …) Avalonia'sız bir kütüphaneye taşınması (W0b §4)
+- [ ] PSG `PulseSweepEditorControl`: public `GetSweeps()` / `SetSweeps(IEnumerable<PulseSweepSegment>, bool generated)` / `ClearAll()` — şu an yansıma ile (`PsgSweepAccess`)
+- [ ] PSG `PulseSegmentEditorControl`: `ShowSendTxButton`, `ShowGainCalibrationButtons`, `ShowGuidesButton` özellikleri — şu an araç çubuğu metinle eşleniyor (`PsgToolbar`)
