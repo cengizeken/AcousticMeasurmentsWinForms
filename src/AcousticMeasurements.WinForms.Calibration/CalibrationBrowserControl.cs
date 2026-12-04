@@ -42,6 +42,7 @@ namespace AcousticMeasurements.WinForms.Calibration
         private readonly Dictionary<CalibrationRole, CalibrationRoleBrowser> _browsers = new Dictionary<CalibrationRole, CalibrationRoleBrowser>();
         private readonly Dictionary<CalibrationRole, CalibrationRoleTabPanel> _panels = new Dictionary<CalibrationRole, CalibrationRoleTabPanel>();
         private readonly Dictionary<CalibrationRole, TabPage> _pages = new Dictionary<CalibrationRole, TabPage>();
+        private readonly Dictionary<CalibrationRole, CalibrationRoleTabOptions> _roleOptions = new Dictionary<CalibrationRole, CalibrationRoleTabOptions>();
         private readonly Dictionary<CalibrationRole, SummarySegment> _summary = new Dictionary<CalibrationRole, SummarySegment>();
         private readonly HashSet<CalibrationRole> _unrestored = new HashSet<CalibrationRole>();
         private CalibrationBrowserState _state = new CalibrationBrowserState();
@@ -115,6 +116,10 @@ namespace AcousticMeasurements.WinForms.Calibration
                 browser.PlotPreferencesChanged += (s, e) => { if (!_restoring) SaveState(); };
                 browser.StatusChanged += OnBrowserStatusChanged;
                 _browsers[role] = browser;
+
+                var options = new CalibrationRoleTabOptions(role);
+                options.Changed += (s, e) => ApplyVisibility();
+                _roleOptions[role] = options;
 
                 var panel = new CalibrationRoleTabPanel(browser);
                 panel.DetailsExpandedChanged += (s, e) => { if (!_restoring) SaveState(); };
@@ -280,10 +285,7 @@ namespace AcousticMeasurements.WinForms.Calibration
         // ═══════════════════════════════════════════════════════════════════
 
         private bool _showSummaryBanner = true, _showFolderBar = true, _showFolderStatus = true;
-        private bool _showProjectorTab = true, _showHydrophoneTab = true, _showPowerAmplifierTab = true,
-                     _showFilterTab = true, _showReferenceHydrophoneTab = true;
         private bool _hideUnloadedSummary = true;
-        private readonly RoleTabLayout _tabLayout = new RoleTabLayout();
 
         [Category("Görünüm – Kalibrasyon Arama"), DefaultValue(true), Description("1 · Özet şeridi (TX / RX / Amfi / Filtre / RVS Ref + geçerlilik).")]
         public bool ShowSummaryBanner { get => _showSummaryBanner; set { _showSummaryBanner = value; ApplyVisibility(); } }
@@ -297,82 +299,124 @@ namespace AcousticMeasurements.WinForms.Calibration
         [Category("Görünüm – Kalibrasyon Arama"), DefaultValue(true), Description("2 · Klasör çubuğunun altındaki dosya sayıları satırı.")]
         public bool ShowFolderStatus { get => _showFolderStatus; set { _showFolderStatus = value; ApplyVisibility(); } }
 
-        [Category("Görünüm – Kalibrasyon Arama"), DefaultValue(true), Description("3 · TX Projektör sekmesi.")]
-        public bool ShowProjectorTab { get => _showProjectorTab; set { _showProjectorTab = value; ApplyVisibility(); } }
+        // ── Rol sekmeleri: her sekmenin KENDİ ayarları (iç içe; tasarımcı ".TxProjektor.ShowChart" gibi yazar) ──
 
-        [Category("Görünüm – Kalibrasyon Arama"), DefaultValue(true), Description("3 · RX Referans Hidrofon sekmesi.")]
-        public bool ShowHydrophoneTab { get => _showHydrophoneTab; set { _showHydrophoneTab = value; ApplyVisibility(); } }
+        [Category("Rol Sekmeleri"), DesignerSerializationVisibility(DesignerSerializationVisibility.Content)]
+        [Description("TX Projektör sekmesi: görünürlük, etkinlik ve bölgeler (ShowChart, ShowCatalogGrid, ShowDataGrid, ShowChartOptions …).")]
+        public CalibrationRoleTabOptions TxProjektor => _roleOptions[CalibrationRole.Projector];
 
-        [Category("Görünüm – Kalibrasyon Arama"), DefaultValue(true), Description("3 · Güç Amfisi sekmesi.")]
-        public bool ShowPowerAmplifierTab { get => _showPowerAmplifierTab; set { _showPowerAmplifierTab = value; ApplyVisibility(); } }
+        [Category("Rol Sekmeleri"), DesignerSerializationVisibility(DesignerSerializationVisibility.Content)]
+        [Description("RX Referans Hidrofon sekmesi: görünürlük, etkinlik ve bölgeler (ShowChart, ShowCatalogGrid, ShowDataGrid, ShowChartOptions …).")]
+        public CalibrationRoleTabOptions RxReferansHidrofon => _roleOptions[CalibrationRole.Hydrophone];
 
-        [Category("Görünüm – Kalibrasyon Arama"), DefaultValue(true), Description("3 · Filtre / Ön Amfi sekmesi.")]
-        public bool ShowFilterPreAmplifierTab { get => _showFilterTab; set { _showFilterTab = value; ApplyVisibility(); } }
+        [Category("Rol Sekmeleri"), DesignerSerializationVisibility(DesignerSerializationVisibility.Content)]
+        [Description("Güç Amfisi sekmesi: görünürlük, etkinlik ve bölgeler (ShowChart, ShowCatalogGrid, ShowDataGrid, ShowChartOptions …).")]
+        public CalibrationRoleTabOptions GucAmfisi => _roleOptions[CalibrationRole.PowerAmplifier];
 
-        [Category("Görünüm – Kalibrasyon Arama"), DefaultValue(true), Description("3 · RVS Karşılaştırma Referansı sekmesi.")]
-        public bool ShowReferenceHydrophoneTab { get => _showReferenceHydrophoneTab; set { _showReferenceHydrophoneTab = value; ApplyVisibility(); } }
+        [Category("Rol Sekmeleri"), DesignerSerializationVisibility(DesignerSerializationVisibility.Content)]
+        [Description("Filtre / Ön Amfi sekmesi: görünürlük, etkinlik ve bölgeler (ShowChart, ShowCatalogGrid, ShowDataGrid, ShowChartOptions …).")]
+        public CalibrationRoleTabOptions FiltreOnAmfi => _roleOptions[CalibrationRole.FilterPreAmplifier];
 
-        // ── Rol sekmelerinin etkinliği: kapalıyken sekme görünür, içerik salt-okunur (seçim değiştirilemez) ──
+        [Category("Rol Sekmeleri"), DesignerSerializationVisibility(DesignerSerializationVisibility.Content)]
+        [Description("RVS Karşılaştırma Referansı sekmesi: görünürlük, etkinlik ve bölgeler (ShowChart, ShowCatalogGrid, ShowDataGrid, ShowChartOptions …).")]
+        public CalibrationRoleTabOptions RvsKarsilastirmaReferansi => _roleOptions[CalibrationRole.ReferenceHydrophone];
 
-        [Category("Etkinlik – Kalibrasyon Arama"), DefaultValue(true), Description("TX Projektör sekmesi etkin (kapalı: görünür ama değiştirilemez).")]
-        public bool ProjectorTabEnabled { get => IsRoleEnabled(CalibrationRole.Projector); set => SetRoleEnabled(CalibrationRole.Projector, value); }
+        /// <summary>Rolün sekme ayarları (kodla erişim: <c>GetTabOptions(CalibrationRole.Projector).ShowChart = false</c>).</summary>
+        public CalibrationRoleTabOptions GetTabOptions(CalibrationRole role) => _roleOptions[role];
 
-        [Category("Etkinlik – Kalibrasyon Arama"), DefaultValue(true), Description("RX Referans Hidrofon sekmesi etkin.")]
-        public bool HydrophoneTabEnabled { get => IsRoleEnabled(CalibrationRole.Hydrophone); set => SetRoleEnabled(CalibrationRole.Hydrophone, value); }
+        // ── Eski / toplu özellikler: kodla ve Properties'ten kullanılabilir, ama TASARIMCI YAZMAZ
+        //    (değer rol ayarlarına yazılır ve oradan iç içe serileştirilir → aynı değer iki kez yazılmaz). ──
 
-        [Category("Etkinlik – Kalibrasyon Arama"), DefaultValue(true), Description("Güç Amfisi sekmesi etkin.")]
-        public bool PowerAmplifierTabEnabled { get => IsRoleEnabled(CalibrationRole.PowerAmplifier); set => SetRoleEnabled(CalibrationRole.PowerAmplifier, value); }
+        [Category("Görünüm – Kalibrasyon Arama"), DefaultValue(true), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        [Description("TX Projektör sekmesi (= TxProjektor.ShowTab).")]
+        public bool ShowProjectorTab { get => TxProjektor.ShowTab; set => TxProjektor.ShowTab = value; }
 
-        [Category("Etkinlik – Kalibrasyon Arama"), DefaultValue(true), Description("Filtre / Ön Amfi sekmesi etkin.")]
-        public bool FilterPreAmplifierTabEnabled { get => IsRoleEnabled(CalibrationRole.FilterPreAmplifier); set => SetRoleEnabled(CalibrationRole.FilterPreAmplifier, value); }
+        [Category("Görünüm – Kalibrasyon Arama"), DefaultValue(true), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        [Description("RX Referans Hidrofon sekmesi (= RxReferansHidrofon.ShowTab).")]
+        public bool ShowHydrophoneTab { get => RxReferansHidrofon.ShowTab; set => RxReferansHidrofon.ShowTab = value; }
 
-        [Category("Etkinlik – Kalibrasyon Arama"), DefaultValue(true), Description("RVS Karşılaştırma Referansı sekmesi etkin.")]
-        public bool ReferenceHydrophoneTabEnabled { get => IsRoleEnabled(CalibrationRole.ReferenceHydrophone); set => SetRoleEnabled(CalibrationRole.ReferenceHydrophone, value); }
+        [Category("Görünüm – Kalibrasyon Arama"), DefaultValue(true), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        [Description("Güç Amfisi sekmesi (= GucAmfisi.ShowTab).")]
+        public bool ShowPowerAmplifierTab { get => GucAmfisi.ShowTab; set => GucAmfisi.ShowTab = value; }
 
-        private readonly HashSet<CalibrationRole> _disabledRoles = new HashSet<CalibrationRole>();
+        [Category("Görünüm – Kalibrasyon Arama"), DefaultValue(true), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        [Description("Filtre / Ön Amfi sekmesi (= FiltreOnAmfi.ShowTab).")]
+        public bool ShowFilterPreAmplifierTab { get => FiltreOnAmfi.ShowTab; set => FiltreOnAmfi.ShowTab = value; }
+
+        [Category("Görünüm – Kalibrasyon Arama"), DefaultValue(true), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        [Description("RVS Karşılaştırma Referansı sekmesi (= RvsKarsilastirmaReferansi.ShowTab).")]
+        public bool ShowReferenceHydrophoneTab { get => RvsKarsilastirmaReferansi.ShowTab; set => RvsKarsilastirmaReferansi.ShowTab = value; }
+
+        [Category("Etkinlik – Kalibrasyon Arama"), DefaultValue(true), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        [Description("TX Projektör sekmesi etkin (= TxProjektor.Enabled).")]
+        public bool ProjectorTabEnabled { get => TxProjektor.Enabled; set => TxProjektor.Enabled = value; }
+
+        [Category("Etkinlik – Kalibrasyon Arama"), DefaultValue(true), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        [Description("RX Referans Hidrofon sekmesi etkin (= RxReferansHidrofon.Enabled).")]
+        public bool HydrophoneTabEnabled { get => RxReferansHidrofon.Enabled; set => RxReferansHidrofon.Enabled = value; }
+
+        [Category("Etkinlik – Kalibrasyon Arama"), DefaultValue(true), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        [Description("Güç Amfisi sekmesi etkin (= GucAmfisi.Enabled).")]
+        public bool PowerAmplifierTabEnabled { get => GucAmfisi.Enabled; set => GucAmfisi.Enabled = value; }
+
+        [Category("Etkinlik – Kalibrasyon Arama"), DefaultValue(true), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        [Description("Filtre / Ön Amfi sekmesi etkin (= FiltreOnAmfi.Enabled).")]
+        public bool FilterPreAmplifierTabEnabled { get => FiltreOnAmfi.Enabled; set => FiltreOnAmfi.Enabled = value; }
+
+        [Category("Etkinlik – Kalibrasyon Arama"), DefaultValue(true), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        [Description("RVS Karşılaştırma Referansı sekmesi etkin (= RvsKarsilastirmaReferansi.Enabled).")]
+        public bool ReferenceHydrophoneTabEnabled { get => RvsKarsilastirmaReferansi.Enabled; set => RvsKarsilastirmaReferansi.Enabled = value; }
 
         /// <summary>Rol sekmesi etkin mi (çalışma anında da değiştirilebilir).</summary>
-        public bool IsRoleEnabled(CalibrationRole role) => !_disabledRoles.Contains(role);
+        public bool IsRoleEnabled(CalibrationRole role) => _roleOptions[role].Enabled;
 
         /// <summary>Rol sekmesini etkinleştirir / devre dışı bırakır. Devre dışıyken grafik ve tablo görünür, seçim yapılamaz.</summary>
-        public void SetRoleEnabled(CalibrationRole role, bool enabled)
+        public void SetRoleEnabled(CalibrationRole role, bool enabled) => _roleOptions[role].Enabled = enabled;
+
+        private bool AllRolesHave(Func<CalibrationRoleTabOptions, bool> get) => _roleOptions.Values.All(get);
+
+        private void ForAllRoles(Action<CalibrationRoleTabOptions> set)
         {
-            if (enabled) _disabledRoles.Remove(role); else _disabledRoles.Add(role);
-            if (_panels.TryGetValue(role, out var panel)) panel.SetEditingEnabled(enabled);
+            _bulkUpdate = true;
+            try { foreach (var o in _roleOptions.Values) set(o); }
+            finally { _bulkUpdate = false; }
+            ApplyVisibility();
         }
 
-        [Category("Görünüm – Kalibrasyon Arama"), DefaultValue(true), Description("3 · Arama satırı (Ara, sayaç, Seçiliyi aktif yap).")]
-        public bool ShowSearchBar { get => _tabLayout.ShowSearchBar; set { _tabLayout.ShowSearchBar = value; ApplyVisibility(); } }
+        private bool _bulkUpdate;
 
-        [Category("Görünüm – Kalibrasyon Arama"), DefaultValue(true), Description("3 · \"Seçiliyi aktif yap\" düğmesi.")]
-        public bool ShowSetActiveButton { get => _tabLayout.ShowSetActiveButton; set { _tabLayout.ShowSetActiveButton = value; ApplyVisibility(); } }
+        [Category("Görünüm – Kalibrasyon Arama"), DefaultValue(true), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden), Description("TÜM rol sekmeleri: 3 · Arama satırı (Ara, sayaç, Seçiliyi aktif yap).")]
+        public bool ShowSearchBar { get => AllRolesHave(o => o.ShowSearchBar); set => ForAllRoles(o => o.ShowSearchBar = value); }
 
-        [Category("Görünüm – Kalibrasyon Arama"), DefaultValue(true), Description("3 · Kazanç kaynağı satırı (Amfi / Filtre: dosyadan / sabit kazanç).")]
-        public bool ShowGainModeBar { get => _tabLayout.ShowGainModeBar; set { _tabLayout.ShowGainModeBar = value; ApplyVisibility(); } }
+        [Category("Görünüm – Kalibrasyon Arama"), DefaultValue(true), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden), Description("TÜM rol sekmeleri: 3 · \"Seçiliyi aktif yap\" düğmesi.")]
+        public bool ShowSetActiveButton { get => AllRolesHave(o => o.ShowSetActiveButton); set => ForAllRoles(o => o.ShowSetActiveButton = value); }
 
-        [Category("Görünüm – Kalibrasyon Arama"), DefaultValue(true), Description("3 · Kalibrasyon dosyaları tablosu.")]
-        public bool ShowCatalogGrid { get => _tabLayout.ShowCatalogGrid; set { _tabLayout.ShowCatalogGrid = value; ApplyVisibility(); } }
+        [Category("Görünüm – Kalibrasyon Arama"), DefaultValue(true), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden), Description("TÜM rol sekmeleri: 3 · Kazanç kaynağı satırı (Amfi / Filtre: dosyadan / sabit kazanç).")]
+        public bool ShowGainModeBar { get => AllRolesHave(o => o.ShowGainModeBar); set => ForAllRoles(o => o.ShowGainModeBar = value); }
 
-        [Category("Görünüm – Kalibrasyon Arama"), DefaultValue(40), Description("Dosya tablosunun dikey pay yüzdesi (10–90).")]
-        public int CatalogGridPercent { get => _tabLayout.CatalogPercent; set { _tabLayout.CatalogPercent = Math.Max(10, Math.Min(90, value)); ApplyVisibility(); } }
+        [Category("Görünüm – Kalibrasyon Arama"), DefaultValue(true), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden), Description("TÜM rol sekmeleri: 3 · Kalibrasyon dosyaları tablosu.")]
+        public bool ShowCatalogGrid { get => AllRolesHave(o => o.ShowCatalogGrid); set => ForAllRoles(o => o.ShowCatalogGrid = value); }
 
-        [Category("Görünüm – Kalibrasyon Arama"), DefaultValue(true), Description("4 · Kalibrasyon eğrisi grafiği.")]
-        public bool ShowChart { get => _tabLayout.ShowChart; set { _tabLayout.ShowChart = value; ApplyVisibility(); } }
+        [Category("Görünüm – Kalibrasyon Arama"), DefaultValue(40), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden), Description("TÜM rol sekmeleri: Dosya tablosunun dikey pay yüzdesi (10–90).")]
+        public int CatalogGridPercent { get => TxProjektor.CatalogGridPercent; set => ForAllRoles(o => o.CatalogGridPercent = value); }
 
-        [Category("Görünüm – Kalibrasyon Arama"), DefaultValue(true), Description("4 · Grafik seçenekleri (Y serisi, birimler, log eksen, nokta işaretleri).")]
-        public bool ShowChartOptions { get => _tabLayout.ShowChartOptions; set { _tabLayout.ShowChartOptions = value; ApplyVisibility(); } }
+        [Category("Görünüm – Kalibrasyon Arama"), DefaultValue(true), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden), Description("TÜM rol sekmeleri: 4 · Kalibrasyon eğrisi grafiği.")]
+        public bool ShowChart { get => AllRolesHave(o => o.ShowChart); set => ForAllRoles(o => o.ShowChart = value); }
 
-        [Category("Görünüm – Kalibrasyon Arama"), DefaultValue(true), Description("5 · Eğri veri tablosu.")]
-        public bool ShowDataGrid { get => _tabLayout.ShowDataGrid; set { _tabLayout.ShowDataGrid = value; ApplyVisibility(); } }
+        [Category("Görünüm – Kalibrasyon Arama"), DefaultValue(true), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden), Description("TÜM rol sekmeleri: 4 · Grafik seçenekleri (Y serisi, birimler, log eksen, nokta işaretleri).")]
+        public bool ShowChartOptions { get => AllRolesHave(o => o.ShowChartOptions); set => ForAllRoles(o => o.ShowChartOptions = value); }
 
-        [Category("Görünüm – Kalibrasyon Arama"), DefaultValue(true), Description("Durum / tanı satırı (\"Aktif (uyarılı): …\").")]
-        public bool ShowStatusLine { get => _tabLayout.ShowStatusLine; set { _tabLayout.ShowStatusLine = value; ApplyVisibility(); } }
+        [Category("Görünüm – Kalibrasyon Arama"), DefaultValue(true), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden), Description("TÜM rol sekmeleri: 5 · Eğri veri tablosu.")]
+        public bool ShowDataGrid { get => AllRolesHave(o => o.ShowDataGrid); set => ForAllRoles(o => o.ShowDataGrid = value); }
 
-        [Category("Görünüm – Kalibrasyon Arama"), DefaultValue(true), Description("6 · Dosya ayrıntıları (üst veri ve tüm tanılar).")]
-        public bool ShowDetails { get => _tabLayout.ShowDetails; set { _tabLayout.ShowDetails = value; ApplyVisibility(); } }
+        [Category("Görünüm – Kalibrasyon Arama"), DefaultValue(true), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden), Description("TÜM rol sekmeleri: Durum / tanı satırı (\"Aktif (uyarılı): …\").")]
+        public bool ShowStatusLine { get => AllRolesHave(o => o.ShowStatusLine); set => ForAllRoles(o => o.ShowStatusLine = value); }
 
-        [Category("Görünüm – Kalibrasyon Arama"), DefaultValue(false), Description("Dosya ayrıntıları açık başlasın.")]
-        public bool DetailsExpanded { get => _tabLayout.DetailsExpanded; set { _tabLayout.DetailsExpanded = value; ApplyVisibility(); } }
+        [Category("Görünüm – Kalibrasyon Arama"), DefaultValue(true), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden), Description("TÜM rol sekmeleri: 6 · Dosya ayrıntıları (üst veri ve tüm tanılar).")]
+        public bool ShowDetails { get => AllRolesHave(o => o.ShowDetails); set => ForAllRoles(o => o.ShowDetails = value); }
+
+        [Category("Görünüm – Kalibrasyon Arama"), DefaultValue(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden), Description("TÜM rol sekmeleri: Dosya ayrıntıları açık başlasın.")]
+        public bool DetailsExpanded { get => AllRolesHave(o => o.DetailsExpanded); set => ForAllRoles(o => o.DetailsExpanded = value); }
 
         private bool _applyingVisibility;
 
@@ -382,12 +426,8 @@ namespace AcousticMeasurements.WinForms.Calibration
             _folderBar.Visible = _showFolderBar;
             _folderStatus.Visible = _showFolderStatus;
 
-            var wanted = new List<TabPage>();
-            if (_showProjectorTab) wanted.Add(_pages[CalibrationRole.Projector]);
-            if (_showHydrophoneTab) wanted.Add(_pages[CalibrationRole.Hydrophone]);
-            if (_showPowerAmplifierTab) wanted.Add(_pages[CalibrationRole.PowerAmplifier]);
-            if (_showFilterTab) wanted.Add(_pages[CalibrationRole.FilterPreAmplifier]);
-            if (_showReferenceHydrophoneTab) wanted.Add(_pages[CalibrationRole.ReferenceHydrophone]);
+            if (_bulkUpdate || _roleOptions.Count == 0) return;
+            var wanted = AllRoles.Where(r => _roleOptions[r].ShowTab).Select(r => _pages[r]).ToList();
 
             if (!_tabs.TabPages.Cast<TabPage>().SequenceEqual(wanted))
             {
@@ -403,7 +443,12 @@ namespace AcousticMeasurements.WinForms.Calibration
             }
             _tabs.Visible = wanted.Count > 0;
 
-            foreach (var p in _panels.Values) p.ApplyLayout(_tabLayout);
+            foreach (var kv in _panels)
+            {
+                var o = _roleOptions[kv.Key];
+                kv.Value.ApplyLayout(o.ToLayout());
+                kv.Value.SetEditingEnabled(o.Enabled);
+            }
         }
 
         // ═══════════════════════════════════════════════════════════════════

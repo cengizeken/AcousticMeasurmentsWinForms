@@ -149,3 +149,33 @@ Dosyalar: `%AppData%\AcousticMeasurements.Production\` altında `CalibrationBrow
 - Sweep satırları yansıma (reflection) ile okunup yazılıyor: `PsgSweepAccess`.
 
 C:\Repos'ta adlar değişirse bu özellikler sessizce devre dışı kalır. Kalıcı çözüm önerisi Açık İşler'de.
+
+## Rol sekmesi başına ayarlar (Kalibrasyon Arama/Gözlem)
+
+Her rol sekmesinin kendi ayar grubu vardır. Properties penceresinde **Alt Kontroller ▸ CalibrationBrowser ▸ Rol Sekmeleri** altında açılır:
+
+| Özellik | Sekme |
+|---|---|
+| `TxProjektor` | TX Projektör |
+| `RxReferansHidrofon` | RX Referans Hidrofon |
+| `GucAmfisi` | Güç Amfisi |
+| `FiltreOnAmfi` | Filtre / Ön Amfi |
+| `RvsKarsilastirmaReferansi` | RVS Karşılaştırma Referansı |
+
+Her grupta şu ayarlar var:
+- **Sekme:** `ShowTab`, `Enabled`
+- **Bölgeler:**
+  - `ShowSearchBar`, `ShowSetActiveButton`
+  - `ShowGainModeBar` (yalnız Güç Amfisi ve Filtre sekmelerinde)
+  - `ShowCatalogGrid`, `CatalogGridPercent`
+  - `ShowChart`, `ShowChartOptions`, `ShowDataGrid`
+  - `ShowStatusLine`, `ShowDetails`, `DetailsExpanded`
+
+Tasarımcı bu ayarları şöyle yazar:
+```csharp
+this.referenceCalibrationRvsUserControl1.CalibrationBrowser.TxProjektor.ShowChart = false;
+this.referenceCalibrationRvsUserControl1.CalibrationBrowser.RxReferansHidrofon.ShowChartOptions = false;
+```
+Kodla: `calibrationBrowser.GetTabOptions(CalibrationRole.Projector).ShowDataGrid = false;`
+
+Önceki toplu özellikler (`CalibrationBrowser.ShowChart`, `ShowProjectorTab`, `ProjectorTabEnabled` …) ve birleşik kontroldeki `ShowProjectorTab` / `ProjectorTabEnabled` kısayolları çalışmaya devam ediyor. Bunlar değeri ilgili rol ayarına yazar. Tasarımcı bu kısayolları `.Designer.cs` dosyasına yazmaz; böylece aynı değer iki kez yazılmaz. Eski `.Designer.cs` dosyaları değişmeden derlenir.
