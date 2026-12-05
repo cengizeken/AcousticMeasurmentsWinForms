@@ -24,6 +24,10 @@ ve Türkçe metinler C:\Repos ile aynıdır.
 
 Koordinat: **X = boy, Y = derinlik (0 = yüzey), Z = en** (tank-mutlak, metre).
 
+**Robot orijini** yalnız kayda/rapora yazılır, hesaplara girmez: TX/RX tank-mutlak girildiği için mesafe, yankısız süre
+ve yansımalar orijinden bağımsızdır (8 köşenin hepsiyle doğrulandı; C:\Repos'ta da böyle). Physics'teki
+`RobotToTank` / `TankToRobot` dönüşümü, konumların NEOS robotundan okunacağı W8'de kullanılacak.
+
 ## Ekran
 
 - **KONUMLAR (m)**: Tank (m), TX · projektör (m), RX · hidrofon (m) × X / boy, Y / derinlik, Z / en
