@@ -38,6 +38,7 @@ namespace AcousticMeasurements.WinForms.PoolGeometry
         private readonly TextBox _tbL, _tbD, _tbW, _tbTxX, _tbTxY, _tbTxZ, _tbRxX, _tbRxY, _tbRxZ, _tbC, _tbT, _tbS, _tbPh;
         private readonly ComboBox _cbOrigin;
         private readonly TableLayoutPanel _left;
+        private readonly ToolTip _originTip = new ToolTip { AutoPopDelay = 15000 };
         private const int GridRowHeight = 30;
         private readonly Label _summary;
         private readonly TabControl _tabs;
@@ -90,6 +91,12 @@ namespace AcousticMeasurements.WinForms.PoolGeometry
             foreach (var oc in Enum.GetValues(typeof(TankOriginCorner))) _cbOrigin.Items.Add(oc);
             _waterGrid.Controls.Add(_cbOrigin, 1, 0);
             _waterGrid.SetColumnSpan(_cbOrigin, 3);
+            // Robot orijini yalnız kayda/rapora yazılır; TX/RX tank-mutlak girildiği için mesafe, yankısız süre ve
+            // yansımalar ondan bağımsızdır (C:\Repos ile aynı). Robot koordinatı dönüşümü W8'de (NEOS) kullanılacak.
+            _originTip.SetToolTip(_cbOrigin,
+                "Robot koordinat sisteminin sıfır noktasının bulunduğu tank köşesi.\n" +
+                "Yalnız kayda ve rapora yazılır; hesaplara girmez.\n" +
+                "TX/RX konumları tank-mutlak girilir (X = boy, Y = derinlik, 0 = yüzey, Z = en).");
             AddCell(_waterGrid, "c (m/s)", 0, 1); _tbC = Num(_waterGrid, 1, 1);
             AddCell(_waterGrid, "T (°C)", 2, 1); _tbT = Num(_waterGrid, 3, 1);
             AddCell(_waterGrid, "Tuzluluk (ppt)", 0, 2); _tbS = Num(_waterGrid, 1, 2);
