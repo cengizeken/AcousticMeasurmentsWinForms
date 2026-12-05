@@ -54,6 +54,12 @@ namespace AcousticMeasurements.Measurement
 
         public List<string> Warnings { get; } = new List<string>();
         public int ValidCount => Points.Count(p => p.IsValid);
+
+        /// <summary>Kullanılan analiz yöntemi: reçete "Id@Sürüm" ya da "default/matched-filter".</summary>
+        public string MethodKey { get; set; } = AcousticMeasurements.Recipes.RecipeCatalog.DefaultKey;
+        public string? RecipeName { get; set; }
+        public string? RecipeFile { get; set; }
+        public string? RecipeSha256 { get; set; }
     }
 
     /// <summary>
@@ -84,7 +90,15 @@ namespace AcousticMeasurements.Measurement
             double c = ac.SoundSpeedMps;
             double d = ac.TxRxDistanceM;
 
-            var result = new DigitalMeasurementResult { Kind = setup.Kind };
+            var result = new DigitalMeasurementResult
+            {
+                Kind = setup.Kind,
+                MethodKey = setup.MethodKey,
+                RecipeName = setup.Recipe?.Name,
+                RecipeFile = setup.RecipeFile,
+                RecipeSha256 = setup.RecipeSha256
+            };
+            result.Warnings.AddRange(RecipeWarnings(setup));
             var located = RxPulseLocator.Locate(plan, capture, options);
             result.Located.AddRange(located);
 
@@ -134,7 +148,7 @@ namespace AcousticMeasurements.Measurement
 
             if (double.IsNaN(ac.EchoFreeTimeSec))
                 result.Warnings.Add("Yansımasız süre bilinmiyor (havuz geometrisi verilmedi) — yansıma denetimi yapılamadı.");
-            else
+            else if (setup.Recipe == null)
             {
                 foreach (var s in plan.Slots.Where(s => s.Shape.PulseWidthSec > ac.EchoFreeTimeSec))
                     result.Warnings.Add($"{s.FrequencyHz / 1000:0.###} kHz: PW ({s.Shape.PulseWidthSec * 1e3:0.###} ms) yansımasız süreden " +
@@ -162,6 +176,26 @@ namespace AcousticMeasurements.Measurement
                 foreach (var s in setup.Plan.Slots.Where(s => s.FrequencyHz * 2.0 >= capture.SampleRateHz))
                     p.Add($"{s.FrequencyHz / 1000:0.###} kHz sensör örnekleme hızının yarısının üzerinde (Nyquist).");
             return p;
+        }
+
+        /// <summary>
+        /// Reçete ile bu yolun uyumu (C:\Repos RecipeRunSupport.Warnings ile aynı kurallar):
+        /// profili olmayan frekanslar ve TX ölçüm noktası. Bu yolda TX, plandan SENTEZLENEN komut dalgasıdır
+        /// (CommandReference: PA kazancı uygulanır) — reçete başka nokta söylese de bu kullanılır.
+        /// </summary>
+        public static List<string> RecipeWarnings(MeasurementSetup setup)
+        {
+            var list = new List<string>();
+            var r = setup?.Recipe;
+            if (r == null || setup!.Plan == null) return list;
+            var miss = setup.Plan.Slots.Select(s => s.FrequencyHz).Distinct().Where(f => r.FindProfileOrDefault(f) == null).ToList();
+            if (miss.Count > 0)
+                list.Add($"Reçete {r.Key}: {miss.Count} frekansın profili yok (" +
+                         string.Join(", ", miss.Take(5).Select(f => (f / 1000).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) + " kHz")) +
+                         (miss.Count > 5 ? $" … +{miss.Count - 5}" : "") + ") → bu pulse'lar geçersiz.");
+            if (r.TxMeasurementPoint != PsaTxPoint.CommandReference)
+                list.Add($"Reçete TX ölçüm noktası '{r.TxMeasurementPoint}', bu yolda 'CommandReference' (sentez komut dalgası × PA kazancı) kullanılır.");
+            return list;
         }
 
         private static string Join(string? a, string b) => string.IsNullOrEmpty(a) ? b : a + " " + b;
@@ -315,7 +349,9 @@ namespace AcousticMeasurements.Measurement
                 Tx = tx,
                 Rx = rx,
                 Dt = dt,
-                T0 = 0.0,
+                // Zaman ekseni DAQ kayıtlarıyla aynı: t = 0 → TX başlangıcı (DaqBlockSweepEngine'de dilim = TX yuvası, T0 = 0).
+                // Reçetenin ManualTime "Kayıt zamanı" referansı ve grafik ekseni buna dayanır.
+                T0 = -txStartSec,
                 Shape = shape,
                 SegmentIndex = slot.SegmentIndex,
                 CaptureOffsetSamples = start,

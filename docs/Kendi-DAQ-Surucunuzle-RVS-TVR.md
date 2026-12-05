@@ -1,6 +1,6 @@
 # Kendi DAQ sürücünüzle RVS / TVR ölçümü — adım adım
 
-Sürüm 26.12.05.7 · kontroller: `ReferenceCalibrationMeasurementControl` · analiz: `AcousticMeasurements.Measurement.RxMeasurement`
+Sürüm 26.12.05.9 · kontroller: `ReferenceCalibrationMeasurementControl` · analiz: `AcousticMeasurements.Measurement.RxMeasurement`
 
 Bu rehber, DAQ sürücüsünü **kendisi yazan** bir geliştirici içindir: AO'ya dalga yazabiliyor ve AI'dan örnek okuyabiliyorsanız
 gerisi hazırdır. TX ile RX arasında ortak saat / tetik **gerekmez** (RX içindeki pulse'lar sinyalden bulunur).
@@ -9,7 +9,7 @@ gerisi hazırdır. TX ile RX arasında ortak saat / tetik **gerekmez** (RX için
 
 | Sekme | Ne yapılır |
 |---|---|
-| Başlık | **Ölçüm**: RVS ya da TVR · RVS'de **Yöntem** |
+| Başlık | **Ölçüm**: RVS ya da TVR · RVS'de **Yöntem** · **Analiz**: reçete (önerilir) ya da Varsayılan (matched-filter) |
 | Kalibrasyon Arama/Gözlem | RVS: TX Projektör (bilinen) · TVR: RX Referans Hidrofon (bilinen) · Güç Amfisi · **Filtre / Ön Amfi** (hidrofon DAQ'a doğrudan bağlıysa **0 dB sabit kazanç**; boş bırakılırsa 20 dB varsayılır ve sonuç 20 dB kayar) |
 | Signal Editor | Pulse'lar (frekans, PW, PRI, pencere) · **TX Source**: Pulse Amplitude ya da Calculated Tx |
 | Tx Vp Hesaplaması | Calculated Tx kullanılıyorsa hedef RX gerilimi; mesafe/sıcaklık/derinlik Havuz / Konum'dan gelir |
@@ -21,10 +21,15 @@ Hazır olma listesi yeşilse (ya da yalnız uyarılar varsa) ölçüme geçilebi
 - `DAQ_LIMIT` — dalganın tepesi `DaqMaxOutputVp`'yi aşarsa **Hata**, %95'ini aşarsa Uyarı (Pulse Amp ve Calculated Tx'in ikisinde de).
 - `PA_LIMIT` — beklenen PA çıkışı (dilim tepesi × PA kazancı(f)) PA kalibrasyon dosyasındaki `MaxOutputVp`'yi aşarsa **Hata**.
 
+**Reçete** kaynaklı kalemler: seçili reçete bulunamazsa **Hata** (`RECIPE_MISSING`); reçetenin uygunluk kontrolü
+(periyot sayısı, profili olmayan frekans, tüm-darbe penceresinde yansıma) **Uyarı**. Reçete seçiliyken "PW > yankısız süre" hata değil
+uyarıdır (pencere yansımadan önce kesilebilir). Ayrıntı: [Receteli-Analiz.md](Receteli-Analiz.md).
+
 ## 1. Bağlamı al — dalga donmuş hâlde gelir
 
 ```csharp
 using AcousticMeasurements.Measurement;
+using AcousticMeasurements.Recipes;                       // yalnız reçeteyi elle yüklerseniz
 using AcousticMeasurements.WinForms.ReferenceCalibrationRvs;
 
 var ctx = measurementControl.GetContext();
@@ -69,12 +74,26 @@ var result = RxMeasurement.Analyze(setup, new RxCapture
     SensorName     = "DAQ ai0"
 });
 
+Console.WriteLine($"Analiz yöntemi: {result.MethodKey}");          // "Id@Sürüm" ya da "default/matched-filter"
 foreach (var p in result.Points)
-    Console.WriteLine($"{p.FrequencyHz,8:F0} Hz  {(p.Valid ? $"{p.Value:F2} {result.Unit}" : "GEÇERSİZ: " + p.Reason)}");
+    Console.WriteLine($"{p.FrequencyHz,8:F0} Hz  {(p.IsValid ? $"{p.ValueDb:F2} {result.Unit}  [{p.Quality}]" : "GEÇERSİZ: " + p.Problem)}");
 foreach (var w in result.Warnings) Console.WriteLine("Uyarı: " + w);
 ```
 
 `result.Unit`: RVS → dB re 1 V/µPa · TVR → dB re 1 µPa·m/V. Analiz C:\Repos analizörleriyle (`PulseAnalyzerFactory`) aynı matematiktir.
+
+### Reçeteli analiz (genlik kestiricisi, ölçüm penceresi, kalite)
+
+Kontrolün başlığındaki **Analiz** seçicisinden bir reçete seçildiyse `ToMeasurementSetup()` onu kendiliğinden taşır
+(`setup.Recipe`, dosya ve SHA-256 dahil) ve analiz C:\Repos **RecipePulseAnalyzer** ile yapılır — Offline / Workbench ile aynı çekirdek.
+Reçete kontrol olmadan da verilebilir:
+
+```csharp
+setup.Recipe = MeasurementRecipeRepository.Load(@"C:\Reçeteler\d11-d140h-rvs-tank3m-1m@1.mrecipe");
+// ya da kütüphaneden: new RecipeCatalog().Find("d11-d140h-rvs-tank3m-1m@1").Recipe
+```
+
+Ayrıntılar ve doğrulama sonuçları: [Receteli-Analiz.md](Receteli-Analiz.md).
 
 Analiz öncesi kontrol için `RxMeasurement.Check(setup, capture)` eksikleri liste olarak döner (istisna atmaz).
 
@@ -86,6 +105,8 @@ Analiz öncesi kontrol için `RxMeasurement.Check(setup, capture)` eksikleri lis
 3. **Filtre / Ön Amfi**: `digitalRx: false` iken RX zinciri kazancı bu kalibrasyondan gelir (`RxCapture.InputGainDb` kullanılmaz);
    seçilmemişse 20 dB varsayılır. `digitalRx: true` (sayısal sensör) iken tersine `InputGainDb` kullanılır.
 4. `RxMeasurement` ile `DigitalRxMeasurement` aynı şeydir; ilki genel addır.
+5. **Reçetesiz** (varsayılan) analiz darbenin tamamını kullanır: PW yankısız süreden uzunsa nokta geçersiz sayılır. Uzun pulse'lar için
+   pencereyi yansımadan önce kesen bir reçete kullanın.
 
 ## Sık hatalar
 
@@ -96,3 +117,8 @@ Analiz öncesi kontrol için `RxMeasurement.Check(setup, capture)` eksikleri lis
 | "PW > yankısız süre" | Pulse çok uzun ya da TX/RX yüzeye/tabana yakın — Havuz / Konum ▸ Zamanlama |
 | İlk pulse bulunamadı | AI, AO'dan sonra başladı (ön kayıt yok) ya da SNR düşük |
 | `DAQ_LIMIT` hatası | Pulse genliği / hedef RX gerilimi DAQ sınırını aşıyor |
+| Reçeteyle düşük frekanslar geçersiz ("usable cycles below minimum", "steady-state window not found") | Pencereye yeterli periyot sığmıyor — PW'yi uzatın ya da profilde `MinUsableCycles` / `MeasureCycles`'ı düşürün |
+| Reçeteyle "Manual-cycle window exceeds pulse" / ManualTime noktaları geçersiz | Pencere (atlanan + ölçülen periyot ya da başlangıç + süre) PW'yi aşıyor — reçete daha uzun PW için yazılmış |
+| Reçeteyle "reflection-free criterion failed" | Pencere yansımaya taşıyor — ReflectionFreeAuto / ManualTime kullanın ya da PW'yi kısaltın |
+| "recipe … için profil yok" | Reçetede o frekansın profili ve varsayılan profil yok |
+| Tüm noktalar geçersiz, `RECIPE_MISSING` | Seçili reçete kütüphanede yok — `RecipeFolder` / dosyayı kontrol edin |

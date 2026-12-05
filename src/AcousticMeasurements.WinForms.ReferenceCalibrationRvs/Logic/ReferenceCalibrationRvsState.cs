@@ -15,6 +15,9 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
         /// <summary>Ölçüm türü (null = tasarım değeri; eski dosyalarda yok).</summary>
         public AcousticMeasurementKind? Kind { get; set; }
         public RvsCalibrationMethod Method { get; set; } = RvsCalibrationMethod.KnownProjector;
+
+        /// <summary>Seçili reçete anahtarı (null = tasarım değeri; "default/matched-filter" = varsayılan).</summary>
+        public string? RecipeKey { get; set; }
         public SubstitutionStep Step { get; set; } = SubstitutionStep.Reference;
         public ReferenceCalibrationTab SelectedTab { get; set; } = ReferenceCalibrationTab.RvsTxVp;
 

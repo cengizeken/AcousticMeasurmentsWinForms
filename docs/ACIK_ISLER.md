@@ -33,6 +33,9 @@ Son güncelleme: 2026-12-05
 - [x] Havuz / Konum sekmesi + `GetContext().ToMeasurementSetup()` köprüsü (3. madde) — [Havuz-Konum.md](Havuz-Konum.md)
 - [x] RVS / TVR seçimi + `ReferenceCalibrationMeasurementControl` adı (4. madde) — [Olcum-Turu-RVS-TVR.md](Olcum-Turu-RVS-TVR.md)
 - [x] `GetContext()` TX paketini dondurur (`TxPackage`, `DaqPlan`); `DAQ_LIMIT` / `PA_LIMIT`; `RxMeasurement`; rehber [Kendi-DAQ-Surucunuzle-RVS-TVR.md](Kendi-DAQ-Surucunuzle-RVS-TVR.md)
+- [x] Reçeteli analiz (W5.1): Analiz seçicisi, hazır olma kalemleri, `ToMeasurementSetup` reçeteyi taşır, simülasyonla doğrulandı — [Receteli-Analiz.md](Receteli-Analiz.md)
+- [ ] Reçete: ManualTime penceresi (başlangıç + süre) > PW denetimi (C:\Repos RecipeSuitability'de de yok)
+- [ ] W5.2–5.4 (GUI'li): DUT bilgisi, limitler / geçti-kaldı, ürün tanımı — ayrı UserControl
 - [ ] PA çıkışının monitör kanalıyla ölçülmesi (AO/AI senkron, C:\Repos DaqSweepRunner yolu) — W6
 - [ ] TVR için yerine koyma (referans projektör ile karşılaştırma) yöntemi yok — C:\Repos'ta da yok; gerekirse eklenir
 - [ ] Ad temizliği: proje/ad alanı (`…WinForms.ReferenceCalibrationRvs`) ve `Rvs*` mantık türleri (`RvsCalibrationContext`, `RvsReadinessEvaluator`…) uyumluluk için eski adlarıyla duruyor; büyük sürüm geçişinde yeniden adlandırılabilir
