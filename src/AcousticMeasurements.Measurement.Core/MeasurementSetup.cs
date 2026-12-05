@@ -82,8 +82,20 @@ namespace AcousticMeasurements.Measurement
 
         public AcousticSetup Acoustics { get; set; } = new AcousticSetup();
 
-        /// <summary>Reçete (null = C:\Repos varsayılan matched-filter analizörleri).</summary>
+        /// <summary>
+        /// Reçete (null = C:\Repos varsayılan matched-filter analizörleri). Verilirse her pulse frekansı için reçetenin
+        /// profili (ya da varsayılan profili) kullanılır: genlik kestiricisi, ölçüm penceresi, kararlı rejim, kapı,
+        /// kalite kuralları, mesafe kuralı, yansıma kaynağı, emilim — C:\Repos RecipePulseAnalyzer (Offline ile aynı çekirdek).
+        /// Yükleme: <c>MeasurementRecipeRepository.Load(path)</c> ya da <c>new RecipeCatalog().Find(key).Recipe</c>.
+        /// </summary>
         public MeasurementRecipe? Recipe { get; set; }
+
+        /// <summary>İzlenebilirlik: reçete dosyası ve SHA-256 (RecipeCatalogEntry'den; isteğe bağlı).</summary>
+        public string? RecipeFile { get; set; }
+        public string? RecipeSha256 { get; set; }
+
+        /// <summary>Yöntem damgası: reçete "Id@Sürüm" ya da "default/matched-filter" (C:\Repos manifest ile aynı).</summary>
+        public string MethodKey => Recipe?.Key ?? RecipeCatalog.DefaultKey;
 
         /// <summary>TVR/RVS normalizasyon mesafesi (m).</summary>
         public double ReferenceDistanceM { get; set; } = 1.0;

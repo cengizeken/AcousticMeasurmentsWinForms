@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using AcousticMeasurements.Calibration.Catalog.FileNaming;
 using AcousticMeasurements.Measurement;
+using AcousticMeasurements.Recipes;
 using AcousticMeasurements.Ui.CalibrationBrowser.Models;
 using AcousticMeasurements.Ui.Shared;
 using AcousticMeasurements.Ui.SweepCommon.ViewModels;
@@ -77,6 +78,8 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
         public int EfzErrorCount { get; set; }
         public int EfzWarningCount { get; set; }
         public string? EfzWorstReason { get; set; }
+        /// <summary>Yankısız süre (s); NaN = bilinmiyor. Reçetenin tüm-darbe pencereleri için kullanılır.</summary>
+        public double EchoFreeTimeSec { get; set; } = double.NaN;
 
         // ── TX çıkışı (DAQ / PA sınırları) ──
         /// <summary>TX dalgasının tepe değerleri; null = dalga üretilemedi (Signal Editor hatası / Tx Vp hazır değil).</summary>
@@ -85,6 +88,12 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
         public double DaqMaxOutputVp { get; set; } = 10.0;
         /// <summary>PA kalibrasyon dosyasındaki en büyük çıkış (Vp); null = dosyada yok.</summary>
         public double? PaMaxOutputVp { get; set; }
+
+        // ── Analiz yöntemi (reçete) ──
+        /// <summary>null = reçete kalemi eklenmez (eski kullanım). <see cref="RecipeChoice.Default"/> = varsayılan matched-filter.</summary>
+        public RecipeChoice? Recipe { get; set; }
+        /// <summary>Reçete uygunluk kontrolüne giren pulse'lar (frekans, PW, Tukey oranı, Fs).</summary>
+        public IReadOnlyList<SegmentSpec> SegmentSpecs { get; set; } = Array.Empty<SegmentSpec>();
     }
 
     /// <summary>
@@ -100,6 +109,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
         public const string SrcSignal = "Signal Editor";
         public const string SrcPool = "Havuz / Konum";
         public const string SrcTx = "TX çıkışı";
+        public const string SrcRecipe = "Reçete";
 
         /// <summary>DAQ / PA sınırına bu oranın üstü uyarıdır.</summary>
         public const double LimitWarnFraction = 0.95;
@@ -183,6 +193,9 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
 
             // ── 4) Havuz / Konum: mesafe ve yankısız süre ──
             AddGeometry(items, input);
+
+            // ── 4b) Analiz yöntemi: reçete / varsayılan ──
+            AddRecipe(items, input);
 
             // ── 5) Tx Vp ──
             AddTxVp(items, input);
@@ -285,9 +298,17 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
             }
             items.Add(new ValidationItem("GEOMETRY", ValidationSeverity.Info, SrcPool, "Havuz geometrisi", input.GeometryText));
             string why = string.IsNullOrWhiteSpace(input.EfzWorstReason) ? string.Empty : " — " + input.EfzWorstReason;
-            if (input.EfzErrorCount > 0)
+            bool recipe = input.Recipe?.Recipe != null;
+            if (input.EfzErrorCount > 0 && recipe)
+                // Reçeteli analiz ölçüm penceresini yansımadan önce kesebilir (ReflectionFreeAuto, ManualTime, kapı…);
+                // pencere yansımaya taşarsa reçetenin RequireReflectionFreeForValid kuralı noktayı geçersiz sayar.
+                items.Add(new ValidationItem("EFZ_ERROR", ValidationSeverity.Warning, SrcPool, "Pulse zamanlaması",
+                    $"{input.EfzErrorCount} pulse yankısız süreden uzun{why}. Reçeteli analiz ölçüm penceresini yansımadan önce " +
+                    "sınırlayabilir — reçetenin pencere kuralına bakın (WholePulse yansımayı içerir)."));
+            else if (input.EfzErrorCount > 0)
                 items.Add(new ValidationItem("EFZ_ERROR", ValidationSeverity.Error, SrcPool, "Pulse zamanlaması",
-                    $"{input.EfzErrorCount} pulse yankısız süreye sığmıyor; yansıma ölçüme karışır{why}."));
+                    $"{input.EfzErrorCount} pulse yankısız süreye sığmıyor; yansıma ölçüme karışır{why}. " +
+                    "Pulse'u kısaltın ya da ölçüm penceresini kesen bir reçete seçin."));
             else if (input.EfzWarningCount > 0)
                 items.Add(new ValidationItem("EFZ_WARN", ValidationSeverity.Warning, SrcPool, "Pulse zamanlaması",
                     $"{input.EfzWarningCount} pulse yankısız süre sınırında{why}."));
@@ -330,6 +351,76 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
                     "Çıkış genliği pulse genliğinden (Pulse Amplitude); Tx Vp hesabı yalnız bilgi." +
                     (input.TxVpReady ? string.Empty : warn)));
             }
+        }
+
+        private static void AddRecipe(List<ValidationItem> items, RvsReadinessInputs input)
+        {
+            var choice = input.Recipe;
+            if (choice == null) return;
+            if (choice.Error != null)
+            {
+                items.Add(new ValidationItem("RECIPE_MISSING", ValidationSeverity.Error, SrcRecipe, "Analiz yöntemi",
+                    choice.Error + " Reçeteyi kütüphaneye ekleyin ya da başka bir yöntem seçin."));
+                return;
+            }
+            var r = choice.Recipe;
+            if (r == null)
+            {
+                items.Add(new ValidationItem("RECIPE_DEFAULT", ValidationSeverity.Info, SrcRecipe, "Analiz yöntemi",
+                    "Reçete yok — varsayılan (matched-filter), darbenin tamamı kullanılır. Pencere / kestirici / kalite kuralları için reçete seçin."));
+                return;
+            }
+
+            int profiles = r.Pulses?.Count ?? 0;
+            items.Add(new ValidationItem("RECIPE", ValidationSeverity.Info, SrcRecipe, "Analiz yöntemi",
+                $"Reçete {r.Name} v{r.Version} [{r.Key}] · {profiles} frekans profili" +
+                (r.DefaultProfile != null ? " + varsayılan profil" : "") +
+                (choice.Entry?.FileName != null ? " · " + choice.Entry.FileName : "")));
+
+            if (r.TxMeasurementPoint != AcousticMeasurements.PulseSweep.Analysis.TxMeasurementPoint.CommandReference)
+                items.Add(new ValidationItem("RECIPE_TXPOINT", ValidationSeverity.Warning, SrcRecipe, "Reçete TX ölçüm noktası",
+                    $"Reçetede '{r.TxMeasurementPoint}'; bu zincirde 'CommandReference' (komut dalgası × PA kazancı) kullanılır."));
+
+            // C:\Repos RecipeSuitability: ölçümü ENGELLEMEZ, uyarı üretir. Aynı nedenli sorunlar tek kalemde.
+            IReadOnlyList<SuitabilityIssue> issues;
+            try { issues = RecipeSuitability.Check(r, input.SegmentSpecs ?? Array.Empty<SegmentSpec>()); }
+            catch (Exception ex)
+            {
+                items.Add(new ValidationItem("RECIPE_SUIT", ValidationSeverity.Warning, SrcRecipe, "Reçete uygunluğu", "Kontrol yapılamadı: " + ex.Message));
+                return;
+            }
+            foreach (var g in issues.GroupBy(i => (i.IsCertain, i.Reason ?? i.Message)))
+            {
+                var freqs = g.Select(i => i.FrequencyHz).Distinct().OrderBy(f => f).ToList();
+                string list = string.Join(", ", freqs.Take(6).Select(Khz)) + (freqs.Count > 6 ? $" (+{freqs.Count - 6})" : "");
+                items.Add(new ValidationItem(g.Key.IsCertain ? "RECIPE_SUIT_INVALID" : "RECIPE_SUIT_WARN", ValidationSeverity.Warning, SrcRecipe,
+                    g.Key.IsCertain ? "Reçete uygunluğu — kesin geçersiz" : "Reçete uygunluğu",
+                    $"{freqs.Count} frekans ({list} kHz): {g.Key.Item2}"));
+            }
+            // Tüm darbeyi kullanan pencereler (WholePulse, ReferenceWindowAware) yansımayı keserek ölçemez.
+            if (input.EchoFreeTimeSec > 0)
+            {
+                var whole = (input.SegmentSpecs ?? Array.Empty<SegmentSpec>())
+                    .Where(sp => sp.PulseWidthSec > input.EchoFreeTimeSec)
+                    .Select(sp => (sp, prof: r.FindProfileOrDefault(sp.FrequencyHz)))
+                    .Where(x => x.prof != null && (x.prof.WindowPolicy == AcousticMeasurements.PulseSweep.Analysis.MeasurementWindowPolicy.WholePulse ||
+                                                   x.prof.WindowPolicy == AcousticMeasurements.PulseSweep.Analysis.MeasurementWindowPolicy.ReferenceWindowAware))
+                    .ToList();
+                if (whole.Count > 0)
+                {
+                    var freqs = whole.Select(x => x.sp.FrequencyHz).Distinct().OrderBy(f => f).ToList();
+                    bool strict = whole.Any(x => x.prof!.RequireReflectionFreeForValid);
+                    items.Add(new ValidationItem("RECIPE_EFZ", ValidationSeverity.Warning, SrcRecipe, "Reçete penceresi ↔ yankısız süre",
+                        $"{freqs.Count} frekans ({string.Join(", ", freqs.Take(6).Select(Khz))} kHz): reçete penceresi darbenin tamamı " +
+                        $"(WholePulse / ReferenceWindowAware) ama PW yankısız süreden ({input.EchoFreeTimeSec * 1e3:0.###} ms) uzun → " +
+                        (strict ? "yansıma pencereye girer, RequireReflectionFreeForValid nedeniyle noktalar GEÇERSİZ olur."
+                                : "yansıma sonuca karışır.")));
+                }
+            }
+
+            if (issues.Count == 0 && (input.SegmentSpecs?.Count ?? 0) > 0)
+                items.Add(new ValidationItem("RECIPE_SUIT_OK", ValidationSeverity.Info, SrcRecipe, "Reçete uygunluğu",
+                    "Tüm pulse'lar reçetenin periyot gereksinimlerini karşılıyor."));
         }
 
         private static void AddTxLimits(List<ValidationItem> items, RvsReadinessInputs input)

@@ -202,7 +202,7 @@ namespace AcousticMeasurements.WinForms.DevHost
             _refRvs.MeasurementRequested += (s, e) =>
             {
                 var c = e.Context;
-                logView.Info(W4, $"MeasurementRequested: {c.MethodDisplayName} · kod {c.MeasurementCode} · {c.Segments.Count} pulse · " +
+                logView.Info(W4, $"MeasurementRequested: {c.MethodDisplayName} · kod {c.MeasurementCode} · analiz {c.MethodKey} · {c.Segments.Count} pulse · " +
                                  $"{c.TxVpRows.Count} Tx Vp satırı · TX='{c.ProjectorSource}' · RefHyd='{c.ReferenceHydrophoneSource}' · {c.Validation.Summary}");
                 var setup = c.ToMeasurementSetup();
                 logView.Info(W4, c.GeometryValid

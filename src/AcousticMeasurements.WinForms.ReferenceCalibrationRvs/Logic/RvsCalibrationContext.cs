@@ -92,6 +92,12 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
         /// </summary>
         public TxSignalPackage? TxPackage { get; internal set; }
 
+        /// <summary>Analiz yöntemi: reçete (dosya, SHA-256 dahil) ya da varsayılan matched-filter.</summary>
+        public RecipeChoice Recipe { get; internal set; } = RecipeChoice.Default;
+
+        /// <summary>Yöntem damgası: reçete "Id@Sürüm" ya da "default/matched-filter" (kayıt / rapor için).</summary>
+        public string MethodKey => Recipe.MethodKey;
+
         /// <summary>TX paketinin pulse yerleşimi (dilim başlangıcı / uzunluğu / frekans) + örnekler (C:\Repos PsgDaqPlanMapper.Map).</summary>
         public DaqPulsePlan? DaqPlan { get; internal set; }
 
@@ -132,6 +138,9 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
             return new MeasurementSetup
             {
                 Kind = kind ?? this.Kind,
+                Recipe = Recipe.Recipe,
+                RecipeFile = Recipe.Entry?.Path,
+                RecipeSha256 = Recipe.Entry?.Sha256,
                 Plan = plan,
                 Calibrations = new CalibrationSet
                 {

@@ -6,6 +6,7 @@ using System.Linq;
 using System.Windows.Forms;
 using AcousticMeasurements.Measurement;
 using AcousticMeasurements.Production.Logging;
+using AcousticMeasurements.Recipes;
 using AcousticMeasurements.Ui.CalibrationBrowser.Models;
 using AcousticMeasurements.Ui.Shared;
 using AcousticMeasurements.Ui.Shared.Signals;
@@ -44,6 +45,11 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
 
         private readonly TableLayoutPanel _root;
         private readonly TableLayoutPanel _header;
+        private readonly Label _recipeLabel;
+        private readonly ComboBox _recipeCombo;
+        private string _recipeKey = "", _recipeFolder = "";
+        private bool _showRecipeSelector = true, _recipeDirty = true;
+        private RecipeChoice _recipe = RecipeChoice.Default;
         private readonly Label _kindLabel;
         private readonly ComboBox _kindCombo;
         private readonly Label _methodLabel;
@@ -117,6 +123,10 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
             _stepCombo = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 150, Anchor = AnchorStyles.Left };
             _stepCombo.Items.AddRange(new object[] { "Referans koşusu", "Test koşusu" });
             _stepCombo.SelectedIndex = 0;
+            _recipeLabel = new Label { Text = "Analiz:", AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(12, 8, 3, 3) };
+            _recipeCombo = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 260, Anchor = AnchorStyles.Left, DropDownWidth = 420 };
+            _recipeCombo.Items.Add(new RecipeListItem(RecipeCatalog.DefaultKey, RecipeChoice.DefaultDisplayText));
+            _recipeCombo.SelectedIndex = 0;
             _badge = new Label
             {
                 AutoSize = false, Width = 150, Height = 26, TextAlign = ContentAlignment.MiddleCenter,
@@ -127,19 +137,21 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
             _detailsButton = new Button { Text = "Ayrıntılar ▾", AutoSize = true, Anchor = AnchorStyles.Right };
             _startButton = new Button { Text = "Ölçümü Başlat ▶", AutoSize = true, Anchor = AnchorStyles.Right, Enabled = false };
 
-            _header = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 10, RowCount = 1, Padding = new Padding(3) };
-            for (int c = 0; c < 10; c++) _header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            _header.ColumnStyles[7] = new ColumnStyle(SizeType.Percent, 100);
+            _header = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 12, RowCount = 1, Padding = new Padding(3) };
+            for (int c = 0; c < 12; c++) _header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            _header.ColumnStyles[9] = new ColumnStyle(SizeType.Percent, 100);
             _header.Controls.Add(_kindLabel, 0, 0);
             _header.Controls.Add(_kindCombo, 1, 0);
             _header.Controls.Add(_methodLabel, 2, 0);
             _header.Controls.Add(_methodCombo, 3, 0);
             _header.Controls.Add(_stepLabel, 4, 0);
             _header.Controls.Add(_stepCombo, 5, 0);
-            _header.Controls.Add(_badge, 6, 0);
-            _header.Controls.Add(_summary, 7, 0);
-            _header.Controls.Add(_detailsButton, 8, 0);
-            _header.Controls.Add(_startButton, 9, 0);
+            _header.Controls.Add(_recipeLabel, 6, 0);
+            _header.Controls.Add(_recipeCombo, 7, 0);
+            _header.Controls.Add(_badge, 8, 0);
+            _header.Controls.Add(_summary, 9, 0);
+            _header.Controls.Add(_detailsButton, 10, 0);
+            _header.Controls.Add(_startButton, 11, 0);
 
             // ── Hazır olma listesi ──
             _readinessList = new ListView
@@ -255,6 +267,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
         /// <summary>Ölçüm için gereken her şeyin anlık görüntüsü (değerlendirme o an yenilenir).</summary>
         public RvsCalibrationContext GetContext()
         {
+            _recipeDirty = true;        // reçete dosyası şimdi yeniden okunsun (bağlamdaki = doğrulanan)
             _txDirty = true;            // TX paketi şimdi üretilsin: bağlamdaki dalga = doğrulanan dalga
             var report = EvaluateNow();
             var calc = _txVp.Calculator;
@@ -264,6 +277,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
                 _signal.Segments, _signal.SampleRate, _signal.OutputAmplitudeSource,
                 _signalPlan, report, DateTime.Now);
             ctx.Kind = _kind;
+            ctx.Recipe = _recipe;
             ctx.TxPackage = _txPackage;
             ctx.DaqPlan = _txPlan;
             if (_usePoolGeometry)
@@ -309,6 +323,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
                     _step = st.Step;
                     _selectedTab = st.SelectedTab;
                     if (st.ReadinessExpanded.HasValue) _readinessExpanded = st.ReadinessExpanded.Value;
+                    if (st.RecipeKey != null) { _recipeKey = RecipeCatalog.IsDefaultKey(st.RecipeKey) ? "" : st.RecipeKey; _recipeDirty = true; }
                 }
             }
             SyncSelectorsFromFields();
@@ -323,6 +338,9 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
             ApplyGeometryToTxVp();
 
             Log(LogLevel.Info, "Yöntem: " + RvsReadinessEvaluator.MethodDisplayName(_kind, _method, _step));
+            ResolveRecipe();
+            SyncRecipeCombo();
+            Log(LogLevel.Info, "Analiz yöntemi: " + _recipe.DisplayText);
             EvaluateNow();
         }
 
@@ -461,6 +479,37 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
 
         [Category("Görünüm"), DefaultValue(true), Description("Ölçüm türü seçicisi RVS / TVR (gizliyken Kind özelliğiyle belirlenir).")]
         public bool ShowKindSelector { get => _showKindSelector; set { _showKindSelector = value; ApplyVisibility(); } }
+
+        [Category("Görünüm"), DefaultValue(true), Description("Analiz yöntemi (reçete) seçicisi (gizliyken RecipeKey özelliğiyle belirlenir).")]
+        public bool ShowRecipeSelector { get => _showRecipeSelector; set { _showRecipeSelector = value; ApplyVisibility(); } }
+
+        [Category("Ölçüm"), DefaultValue("")]
+        [Description("Analiz reçetesi anahtarı \"Id@Sürüm\" (C:\\Repos reçete kütüphanesi). Boş = varsayılan (matched-filter). " +
+                     "Reçete: frekans başına genlik kestiricisi, ölçüm penceresi, kararlı rejim, kapı ve kalite kuralları.")]
+        public string RecipeKey
+        {
+            get => _recipeKey;
+            set
+            {
+                string v = string.IsNullOrWhiteSpace(value) || RecipeCatalog.IsDefaultKey(value) ? "" : value.Trim();
+                if (v == _recipeKey) return;
+                _recipeKey = v; _recipeDirty = true;
+                SyncRecipeCombo();
+                if (_initialized) { ResolveRecipe(); Log(LogLevel.Info, "Analiz yöntemi: " + _recipe.DisplayText); SaveOwnState(); RequestEvaluate(); }
+            }
+        }
+
+        [Category("Ölçüm"), DefaultValue("")]
+        [Description("Reçete kütüphanesi klasörü. Boş = C:\\Repos varsayılanı (%AppData%\\AcousticMeasurements\\Recipes).")]
+        public string RecipeFolder
+        {
+            get => _recipeFolder;
+            set { _recipeFolder = value?.Trim() ?? ""; _recipeDirty = true; if (_initialized) RequestEvaluate(); }
+        }
+
+        /// <summary>Çözülmüş analiz yöntemi (son değerlendirmedeki).</summary>
+        [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public RecipeChoice Recipe => _recipe;
 
         [Category("Havuz / Konum"), DefaultValue(true),
          Description("Havuz / Konum'daki TX/RX satır etiketleri ölçüm türüne göre kendiliğinden yazılsın " +
@@ -621,6 +670,12 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
                 if (_suppressUi) return;
                 Step = _stepCombo.SelectedIndex == 1 ? SubstitutionStep.Test : SubstitutionStep.Reference;
             };
+            _recipeCombo.DropDown += (s, e) => ReloadRecipeList();
+            _recipeCombo.SelectedIndexChanged += (s, e) =>
+            {
+                if (_suppressUi || !(_recipeCombo.SelectedItem is RecipeListItem it)) return;
+                RecipeKey = it.Key;
+            };
             _tabs.SelectedIndexChanged += (s, e) =>
             {
                 if (_suppressUi) return;
@@ -694,7 +749,8 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
                 Method = _method,
                 Step = _step,
                 SelectedTab = _selectedTab,
-                ReadinessExpanded = _readinessExpanded
+                ReadinessExpanded = _readinessExpanded,
+                RecipeKey = string.IsNullOrWhiteSpace(_recipeKey) ? RecipeCatalog.DefaultKey : _recipeKey
             }.Save(StateKey);
         }
 
@@ -727,9 +783,19 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
             var calc = _txVp.Calculator;
             var segments = _signal.Segments;
             RefreshTxPackage();
+            if (_recipeDirty) ResolveRecipe();
             return new RvsReadinessInputs
             {
                 TxLimits = _txLimits,
+                EchoFreeTimeSec = _usePoolGeometry ? _pool.EchoFreeTimeSec : double.NaN,
+                Recipe = _recipe,
+                SegmentSpecs = segments.Select(s => new SegmentSpec
+                {
+                    FrequencyHz = s.Frequency,
+                    PulseWidthSec = s.PulseWidth / 1000.0,
+                    TaperFraction = s.WindowType == PulseSignalGenerator.Domain.Enums.WindowTypes.Tukey ? s.TaperPercent / 100.0 : 0.0,
+                    SampleRateHz = s.SampleRate
+                }).ToList(),
                 DaqMaxOutputVp = _daqMaxOutputVp,
                 PaMaxOutputVp = _calibration.Context.PowerAmplifierMaxOutputVp,
                 Kind = _kind,
@@ -871,6 +937,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
         {
             _header.Visible = _showHeader;
             _kindLabel.Visible = _kindCombo.Visible = _showKindSelector;
+            _recipeLabel.Visible = _recipeCombo.Visible = _showRecipeSelector;
             _methodLabel.Visible = _methodCombo.Visible = _showMethodSelector;
             _stepLabel.Visible = _stepCombo.Visible = _showMethodSelector && _kind == AcousticMeasurementKind.Rvs
                                                       && _method == RvsCalibrationMethod.ReferenceSubstitution;
@@ -918,6 +985,64 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
             }
         }
 
+        // ── Reçete seçici ──
+
+        private sealed class RecipeListItem
+        {
+            public RecipeListItem(string key, string text) { Key = key; Text = text; }
+            public string Key { get; }
+            public string Text { get; }
+            public override string ToString() => Text;
+        }
+
+        private void ResolveRecipe()
+        {
+            _recipeDirty = false;
+            _recipe = RecipeChoice.Resolve(_recipeKey, _recipeFolder);
+        }
+
+        /// <summary>Kütüphaneyi yeniden tarar (açılır liste açılırken) — sonradan eklenen reçeteler görünür.</summary>
+        private void ReloadRecipeList()
+        {
+            if (IsDesignTime) return;
+            _suppressUi = true;
+            try
+            {
+                _recipeCombo.BeginUpdate();
+                _recipeCombo.Items.Clear();
+                _recipeCombo.Items.Add(new RecipeListItem(RecipeCatalog.DefaultKey, RecipeChoice.DefaultDisplayText));
+                foreach (var e in RecipeChoice.List(_recipeFolder))
+                    _recipeCombo.Items.Add(new RecipeListItem(e.Key ?? e.FileName,
+                        e.IsValid ? $"{e.Name} v{e.Version}  [{e.Key}]" : $"⚠ {e.FileName} — okunamıyor"));
+                SelectRecipeItem();
+            }
+            finally { _recipeCombo.EndUpdate(); _suppressUi = false; }
+        }
+
+        private void SyncRecipeCombo()
+        {
+            _suppressUi = true;
+            try
+            {
+                if (!SelectRecipeItem() && !string.IsNullOrEmpty(_recipeKey))
+                {
+                    // Listede yok (henüz taranmadı ya da kütüphanede yok): anahtarı göster; hazır olma listesi hatayı söyler.
+                    _recipeCombo.Items.Add(new RecipeListItem(_recipeKey, _recipeKey));
+                    SelectRecipeItem();
+                }
+            }
+            finally { _suppressUi = false; }
+        }
+
+        private bool SelectRecipeItem()
+        {
+            string key = string.IsNullOrEmpty(_recipeKey) ? RecipeCatalog.DefaultKey : _recipeKey;
+            for (int i = 0; i < _recipeCombo.Items.Count; i++)
+                if (_recipeCombo.Items[i] is RecipeListItem it && string.Equals(it.Key, key, StringComparison.OrdinalIgnoreCase))
+                { _recipeCombo.SelectedIndex = i; return true; }
+            return false;
+        }
+
         private void GoToSourceOfSelected()
         {
             if (_readinessList.SelectedItems.Count == 0 || !(_readinessList.SelectedItems[0].Tag is ValidationItem item)) return;
@@ -926,6 +1051,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
             else if (item.Source == RvsReadinessEvaluator.SrcTxVp) SelectedTab = ReferenceCalibrationTab.RvsTxVp;
             else if (item.Source == RvsReadinessEvaluator.SrcPool) SelectedTab = ReferenceCalibrationTab.PoolGeometry;
             else if (item.Source == RvsReadinessEvaluator.SrcTx) SelectedTab = ReferenceCalibrationTab.SignalEditor;
+            else if (item.Source == RvsReadinessEvaluator.SrcRecipe && _recipeCombo.Visible) { _recipeCombo.Focus(); _recipeCombo.DroppedDown = true; }
         }
 
         private void RequestMeasurement()
@@ -947,7 +1073,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
                     return;
                 }
             }
-            Log(LogLevel.Info, $"Ölçüm istendi: {ctx.MethodDisplayName}, {ctx.Segments.Count} pulse, {ctx.TxVpRows.Count} Tx Vp satırı — {ctx.Validation.Summary}");
+            Log(LogLevel.Info, $"Ölçüm istendi: {ctx.MethodDisplayName} · analiz {ctx.MethodKey}, {ctx.Segments.Count} pulse, {ctx.TxVpRows.Count} Tx Vp satırı — {ctx.Validation.Summary}");
             MeasurementRequested?.Invoke(this, new MeasurementRequestedEventArgs(ctx));
         }
 
