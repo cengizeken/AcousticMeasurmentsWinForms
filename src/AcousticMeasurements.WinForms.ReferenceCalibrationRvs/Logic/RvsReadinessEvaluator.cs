@@ -65,6 +65,15 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
         public int TxVpSummaryLevel { get; set; } = 2;
         public string? TxVpWarning { get; set; }
         public int TxVpResultCount { get; set; }
+
+        // ── Havuz / Konum ──
+        /// <summary>Havuz geometrisi geçerli mi. null = Havuz / Konum bağlı değil (kalem eklenmez).</summary>
+        public bool? GeometryValid { get; set; }
+        public string GeometryText { get; set; } = "";
+        /// <summary>Yankısız süreye sığmayan (Hata) ve sınırda (Uyarı) pulse sayıları (C:\Repos EfzTimeline).</summary>
+        public int EfzErrorCount { get; set; }
+        public int EfzWarningCount { get; set; }
+        public string? EfzWorstReason { get; set; }
     }
 
     /// <summary>
@@ -78,6 +87,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
         public const string SrcCalibration = "Kalibrasyon";
         public const string SrcTxVp = "RVS Tx Vp";
         public const string SrcSignal = "Signal Editor";
+        public const string SrcPool = "Havuz / Konum";
 
         public static string MethodDisplayName(RvsCalibrationMethod method, SubstitutionStep step) =>
             method == RvsCalibrationMethod.KnownProjector
@@ -137,7 +147,10 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
             // ── 3) Bant kapsamı: bilinen tarafın kalibrasyon bandı pulse frekanslarını kapsamalı ──
             AddBandCoverage(items, input, cal);
 
-            // ── 4) RVS Tx Vp ──
+            // ── 4) Havuz / Konum: mesafe ve yankısız süre ──
+            AddGeometry(items, input);
+
+            // ── 5) RVS Tx Vp ──
             AddTxVp(items, input);
 
             return new ValidationReport(items, now);
@@ -216,6 +229,25 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
             string list = string.Join(", ", outside.Take(5).Select(Khz)) + (outside.Count > 5 ? $" (+{outside.Count - 5} tane daha)" : "");
             items.Add(new ValidationItem("BAND_OUTSIDE", ValidationSeverity.Error, SrcCalibration, what + " bandı",
                 $"{outside.Count} pulse frekansı kalibrasyon bandı ({Khz(min)} – {Khz(max)} kHz) dışında: {list} kHz."));
+        }
+
+        private static void AddGeometry(List<ValidationItem> items, RvsReadinessInputs input)
+        {
+            if (!input.GeometryValid.HasValue) return;
+            if (!input.GeometryValid.Value)
+            {
+                items.Add(new ValidationItem("GEOMETRY", ValidationSeverity.Missing, SrcPool, "Havuz geometrisi",
+                    "Geçersiz: " + input.GeometryText + " — TX–RX mesafesi ve yankısız süre hesaplanamıyor."));
+                return;
+            }
+            items.Add(new ValidationItem("GEOMETRY", ValidationSeverity.Info, SrcPool, "Havuz geometrisi", input.GeometryText));
+            string why = string.IsNullOrWhiteSpace(input.EfzWorstReason) ? string.Empty : " — " + input.EfzWorstReason;
+            if (input.EfzErrorCount > 0)
+                items.Add(new ValidationItem("EFZ_ERROR", ValidationSeverity.Error, SrcPool, "Pulse zamanlaması",
+                    $"{input.EfzErrorCount} pulse yankısız süreye sığmıyor; yansıma ölçüme karışır{why}."));
+            else if (input.EfzWarningCount > 0)
+                items.Add(new ValidationItem("EFZ_WARN", ValidationSeverity.Warning, SrcPool, "Pulse zamanlaması",
+                    $"{input.EfzWarningCount} pulse yankısız süre sınırında{why}."));
         }
 
         private static void AddTxVp(List<ValidationItem> items, RvsReadinessInputs input)

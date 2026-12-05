@@ -1,7 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using AcousticMeasurements.Measurement;
+using AcousticMeasurements.Physics;
 using AcousticMeasurements.Ui.CalibrationBrowser.Models;
+using AcousticMeasurements.Ui.DaqSweep.Services;
 using AcousticMeasurements.Ui.RvsTxCalc.ViewModels;
 using AcousticMeasurements.Ui.Shared;
 using AcousticMeasurements.Ui.Shared.Signals;
@@ -77,10 +80,59 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
         public TxAmplitudeSource OutputAmplitudeSource { get; }
         public SignalPlanContext? SignalPlan { get; }
 
+        // ── Havuz / Konum ──
+        /// <summary>Havuz geometrisi (TX/RX konumları dahil). Havuz / Konum bağlı değilse null.</summary>
+        public TankGeometry? Tank { get; internal set; }
+        public bool GeometryValid { get; internal set; }
+        public double TxRxDistanceM { get; internal set; } = double.NaN;
+        public double EchoFreeTimeSec { get; internal set; } = double.NaN;
+        public WaterConditions? Water { get; internal set; }
+
         // ── Doğrulama ──
         public ValidationReport Validation { get; }
         public ReadinessState State => Validation.State;
         public bool CanMeasure => Validation.CanMeasure;
         public DateTime CreatedAt { get; }
+
+        /// <summary>C:\Repos CalibrationReadiness ile aynı varsayılanlar (kalibrasyon seçilmemişse).</summary>
+        public const double DefaultPowerAmpGainDb = 40.0;
+        public const double DefaultPreAmpGainDb = 20.0;
+
+        /// <summary>
+        /// Ölçüm çekirdeğinin (Measurement.Core) kurulumu: pulse planı (C:\Repos PsgDaqPlanMapper), kalibrasyonlar,
+        /// havuz geometrisinden mesafe / ses hızı / yankısız süre / su. Analog DAQ ve sayısal sensör yolu ORTAK.
+        /// </summary>
+        /// <param name="kind">RVS (bilinen projektör) ya da TVR.</param>
+        /// <param name="digitalRx">
+        /// true: RX sayısal sensörden (RxCapture.InputGainDb kullanılır, Filtre/Ön Amfi kalibrasyonu zincire girmez).
+        /// false: analog DAQ zinciri (Filtre/Ön Amfi; seçilmemişse sabit 20 dB).
+        /// </param>
+        public MeasurementSetup ToMeasurementSetup(AcousticMeasurementKind kind = AcousticMeasurementKind.Rvs, bool digitalRx = false)
+        {
+            var cal = Calibration;
+            var plan = Segments.Count > 0
+                ? PsgDaqPlanMapper.Describe(Segments, SampleRate, OutputAmplitudeSource)
+                : null;
+            double c = Water != null && Water.SoundSpeedMps > 0 ? Water.SoundSpeedMps : (Tank?.SoundSpeed ?? double.NaN);
+            return new MeasurementSetup
+            {
+                Kind = kind,
+                Plan = plan,
+                Calibrations = new CalibrationSet
+                {
+                    Projector = cal.ProjectorResponse,
+                    Hydrophone = cal.HydrophoneSensitivity,
+                    PowerAmplifier = cal.PowerAmplifierGain ?? new ConstantGain(DefaultPowerAmpGainDb),
+                    RxChain = digitalRx ? null : (cal.FilterPreAmplifierGain ?? new ConstantGain(DefaultPreAmpGainDb))
+                },
+                Acoustics = new AcousticSetup
+                {
+                    TxRxDistanceM = GeometryValid ? TxRxDistanceM : double.NaN,
+                    SoundSpeedMps = c,
+                    EchoFreeTimeSec = GeometryValid ? EchoFreeTimeSec : double.NaN,
+                    Water = Water
+                }
+            };
+        }
     }
 }

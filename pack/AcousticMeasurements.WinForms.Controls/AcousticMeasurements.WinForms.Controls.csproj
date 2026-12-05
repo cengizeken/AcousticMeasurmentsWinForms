@@ -6,7 +6,7 @@
        bilgisayarında GEREKMEZ.
 
        Paket içeriği (lib\net10.0-windows7.0\):
-         • Kontroller: WinForms.Calibration / RvsTxVp / SignalEditor / ReferenceCalibrationRvs / Common
+         • Kontroller: WinForms.Calibration / RvsTxVp / SignalEditor / PoolGeometry / ReferenceCalibrationRvs / Common
          • Yardımcılar: Production, Production.Engine
          • lib\core'dan gelen çekirdek DLL'ler: AcousticMeasurements.*, InstrumentDrivers.*,
            PulseSignalGenerator.*, TvrDashboard.Core
@@ -48,6 +48,7 @@
     <ProjectReference Include="..\..\src\AcousticMeasurements.WinForms.Psg\AcousticMeasurements.WinForms.Psg.csproj" PrivateAssets="all" />
     <ProjectReference Include="..\..\src\AcousticMeasurements.WinForms.SignalEditor\AcousticMeasurements.WinForms.SignalEditor.csproj" PrivateAssets="all" />
     <ProjectReference Include="..\..\src\AcousticMeasurements.WinForms.ReferenceCalibrationRvs\AcousticMeasurements.WinForms.ReferenceCalibrationRvs.csproj" PrivateAssets="all" />
+    <ProjectReference Include="..\..\src\AcousticMeasurements.WinForms.PoolGeometry\AcousticMeasurements.WinForms.PoolGeometry.csproj" PrivateAssets="all" />
   </ItemGroup>
 
   <!-- Paket bağımlılıkları: kontrol projelerinin kullandığı sürümlerin AYNISI olmalı. -->

@@ -50,6 +50,9 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
     {
         RvsTxVp,
         Calibration,
-        SignalEditor
+        SignalEditor,
+
+        /// <summary>Havuz / Konum (sonradan eklendi; kayıtlı sayısal değerler değişmesin diye sonda).</summary>
+        PoolGeometry
     }
 }
