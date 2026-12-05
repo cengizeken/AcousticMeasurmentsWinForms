@@ -38,3 +38,10 @@ Fork'taki varsayılanlar PSG ile aynı: düğmelerin hepsi görünür. `SignalEd
   3. İstenen değişiklikleri elle taşıyın, yukarıdaki tabloyu güncelleyin.
 
 `Sync-CoreLibs` hâlâ `lib\core\PulseSignalGenerator.WinForms.dll` üretir, ama bu repoda hiçbir proje onu kullanmaz ve NuGet paketine girmez.
+
+## 26.12.05.8 — `TryPeekTxSignal(source)` [AM]
+
+`PulseSegmentEditorControl.TryPeekTxSignal(TxAmplitudeSource)`: `BuildTxSignal`'ın **yan etkisiz** karşılığı. Doğrulama / çizim
+yapmaz, `ValidationChanged` / `WaveformChanged` yaymaz; segmentlerin güncel örneklerinden ve son doğrulama sonucundan paket üretir
+(geçersizse `null`). Neden: `BuildTxSignal` her çağrıda `ValidateAndRender()` çalıştırıp olay yayıyor; hazır olma değerlendirmesi
+onu çağırınca olay → PlanChanged → değerlendirme → `BuildTxSignal` sonsuz döngüsü kuruluyordu (Tx Vp tablosu sürekli yenileniyordu).

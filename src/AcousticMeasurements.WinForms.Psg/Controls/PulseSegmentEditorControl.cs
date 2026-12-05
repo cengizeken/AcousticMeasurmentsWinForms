@@ -500,6 +500,40 @@ namespace AcousticMeasurements.WinForms.Psg.Controls
             return result;
         }
 
+        /// <summary>
+        /// [AM] YAN ETKİSİZ paket: doğrulama / çizim yapmaz, olay (ValidationChanged, WaveformChanged) yaymaz.
+        /// Segmentlerin güncel örneklerinden ve SON doğrulama sonucundan üretilir. Liste boş, son doğrulama geçersiz,
+        /// Fs tutarsız ya da (Calculated Tx'te) Calculated Tx eksikse null.
+        /// Hazır olma değerlendirmesi gibi sık çağrılan yerler içindir: BuildTxSignal() her çağrıda doğrulama
+        /// olayları yaydığı için onu dinleyen bir değerlendirmeden çağrılırsa sonsuz döngü kurar.
+        /// </summary>
+        public TxSignalPackage TryPeekTxSignal(TxAmplitudeSource source)
+        {
+            if (_entries.Count == 0 || _validationResult == null || !_validationResult.IsValid) return null;
+            try
+            {
+                ValidateCurrentSampleRates();
+                ValidateTxSource(source);
+            }
+            catch (InvalidOperationException) { return null; }
+
+            int total = 0;
+            foreach (var entry in _entries)
+                total = checked(total + SamplesFor(entry, source).Length);
+            if (total == 0) return null;
+
+            var result = new double[total];
+            int pos = 0;
+            foreach (var entry in _entries)
+            {
+                var samples = SamplesFor(entry, source);
+                if (samples.Length == 0) continue;
+                Array.Copy(samples, 0, result, pos, samples.Length);
+                pos += samples.Length;
+            }
+            return new TxSignalPackage(source, _commonSampleRate, result, Segments);
+        }
+
         /// <summary>Seçili TX kaynağı, Fs, segmentler ve örnekleri tek pakette oluşturur.</summary>
         public TxSignalPackage BuildTxSignal()
         {

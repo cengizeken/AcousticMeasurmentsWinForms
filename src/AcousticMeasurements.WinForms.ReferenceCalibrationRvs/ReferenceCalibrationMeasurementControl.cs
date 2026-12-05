@@ -659,7 +659,10 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
             if (_signal.Segments.Count == 0) return;
             try
             {
-                _txPackage = _signal.TxSource.BuildTxSignal();
+                // YAN ETKİSİZ: BuildTxSignal() doğrulama olayı yayar → PlanChanged → yeniden değerlendirme → döngü
+                // (Tx Vp tablosu her 150 ms'de yeniden kuruluyordu).
+                _txPackage = _signal.TryPeekTxSignal();
+                if (_txPackage == null) return;
                 _txPlan = AcousticMeasurements.Ui.DaqSweep.Services.PsgDaqPlanMapper.Map(_txPackage);
                 _txLimits = TxLimitCheck.Compute(_txPlan, _calibration.Context.PowerAmplifierGain, RvsCalibrationContext.DefaultPowerAmpGainDb);
             }

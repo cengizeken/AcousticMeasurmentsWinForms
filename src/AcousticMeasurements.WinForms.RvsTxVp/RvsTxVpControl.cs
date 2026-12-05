@@ -673,28 +673,54 @@ namespace AcousticMeasurements.WinForms.RvsTxVp
             _warning.Visible = _showWarning && _calc.HasWarning;
 
             _suppress = true;
+            // Kaydırma konumu korunur; satır sayısı aynıysa hücreler YERİNDE güncellenir (Rows.Clear kaydırma
+            // çubuğunu kaldırıp geri getiriyor, Fill kolonları sağa sola oynatıyordu).
+            int firstRow = _grid.FirstDisplayedScrollingRowIndex;
+            int hOffset = _grid.HorizontalScrollingOffset;
+            _grid.SuspendLayout();
             try
             {
-                _grid.Rows.Clear();
-                foreach (var r in _calc.Results)
+                var results = _calc.Results;
+                if (_grid.Rows.Count != results.Count)
                 {
-                    int i = _grid.Rows.Add(
+                    _grid.Rows.Clear();
+                    if (results.Count > 0) _grid.Rows.Add(results.Count);
+                }
+                for (int i = 0; i < results.Count; i++)
+                {
+                    var r = results[i];
+                    var row = _grid.Rows[i];
+                    SetCells(row,
                         r.FrequencyKHz.ToString("F3", Ci), r.CalculatedTxVp.ToString("F4", Ci), r.AmplifierOutputVp.ToString("F2", Ci),
                         r.ActualVrxVp.ToString("F4", Ci), r.DeviationDb.ToString("F2", Ci), r.TvrDb.ToString("F1", Ci),
                         r.RvsDb.ToString("F1", Ci), r.TotalLossDb.ToString("F1", Ci), r.DaqOutputMargin, r.AmplifierMargin, r.Status);
-                    var row = _grid.Rows[i];
-                    if (!r.Status.StartsWith("Uygun", StringComparison.Ordinal)) row.DefaultCellStyle.BackColor = RowError;
-                    else if (r.Status.Contains("[")) row.DefaultCellStyle.BackColor = RowWarn;
+                    var back = !r.Status.StartsWith("Uygun", StringComparison.Ordinal) ? RowError
+                             : r.Status.Contains("[") ? RowWarn : Color.Empty;
+                    if (row.DefaultCellStyle.BackColor != back) row.DefaultCellStyle.BackColor = back;
                 }
                 int sel = _calc.SelectedResultIndex;
-                if (sel >= 0 && sel < _grid.Rows.Count) _grid.CurrentCell = _grid.Rows[sel].Cells[0];
+                if (sel >= 0 && sel < _grid.Rows.Count)
+                {
+                    if (_grid.CurrentCell == null || _grid.CurrentCell.RowIndex != sel) _grid.CurrentCell = _grid.Rows[sel].Cells[0];
+                }
                 else _grid.ClearSelection();
+
+                if (firstRow >= 0 && _grid.Rows.Count > 0)
+                    _grid.FirstDisplayedScrollingRowIndex = Math.Min(firstRow, _grid.Rows.Count - 1);
+                if (hOffset > 0) _grid.HorizontalScrollingOffset = hOffset;
             }
-            finally { _suppress = false; }
+            catch (InvalidOperationException) { /* kaydırma konumu geri yüklenemedi (görünmeyen ızgara) */ }
+            finally { _grid.ResumeLayout(); _suppress = false; }
 
             _reportText.Text = _calc.ReportText;
             Redraw();
             UpdateRightRows();
+        }
+
+        private static void SetCells(DataGridViewRow row, params string[] values)
+        {
+            for (int c = 0; c < values.Length && c < row.Cells.Count; c++)
+                if (!Equals(row.Cells[c].Value, values[c])) row.Cells[c].Value = values[c];
         }
 
         private void RefreshTrace()
