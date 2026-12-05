@@ -37,6 +37,8 @@ namespace AcousticMeasurements.WinForms.PoolGeometry
         private readonly Label _txLabel, _rxLabel;
         private readonly TextBox _tbL, _tbD, _tbW, _tbTxX, _tbTxY, _tbTxZ, _tbRxX, _tbRxY, _tbRxZ, _tbC, _tbT, _tbS, _tbPh;
         private readonly ComboBox _cbOrigin;
+        private readonly TableLayoutPanel _left;
+        private const int GridRowHeight = 30;
         private readonly Label _summary;
         private readonly TabControl _tabs;
         private readonly TabPage _pageSection, _pageTiming, _pageReflections;
@@ -61,7 +63,7 @@ namespace AcousticMeasurements.WinForms.PoolGeometry
             };
 
             // ── KONUMLAR (m) ──
-            _positionsGrid = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 4 };
+            _positionsGrid = FixedGrid(4, 4);   // [AM] sabit satır yükseklikleri: AutoSize GroupBox tasarımcıda/çalışmada çöküyordu
             _positionsGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 34));
             for (int i = 0; i < 3; i++) _positionsGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 22));
             _positionsGrid.Controls.Add(new Label(), 0, 0);
@@ -78,7 +80,7 @@ namespace AcousticMeasurements.WinForms.PoolGeometry
             _positionsCard = Card("KONUMLAR (m)", _positionsGrid);
 
             // ── ORİJİN + SU ──
-            _waterGrid = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 4 };
+            _waterGrid = FixedGrid(4, 3);
             _waterGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 30));
             _waterGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 20));
             _waterGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 30));
@@ -124,10 +126,15 @@ namespace AcousticMeasurements.WinForms.PoolGeometry
             _tabs = new TabControl { Dock = DockStyle.Fill };
             _tabs.TabPages.AddRange(new[] { _pageSection, _pageTiming, _pageReflections });
 
-            var left = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true };
-            left.Controls.Add(_positionsCard);
-            left.Controls.Add(_waterCard);
-            left.Resize += (s, e) => { foreach (Control c in left.Controls) c.Width = Math.Max(200, left.ClientSize.Width - 8); };
+            // Sol kolon: kartlar sabit yükseklikli satırlarda (gizlenince satır 0'a iner).
+            _left = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, AutoScroll = true };
+            _left.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            _left.RowStyles.Add(new RowStyle(SizeType.Absolute, CardHeight(4)));
+            _left.RowStyles.Add(new RowStyle(SizeType.Absolute, CardHeight(3)));
+            _left.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            _left.Controls.Add(_positionsCard, 0, 0);
+            _left.Controls.Add(_waterCard, 0, 1);
+            var left = _left;
 
             _root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 3 };
             _root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, _inputsWidth));
@@ -433,6 +440,8 @@ namespace AcousticMeasurements.WinForms.PoolGeometry
             _summary.Visible = _showSummary;
             _positionsCard.Visible = _showPositions;
             _waterCard.Visible = _showWater;
+            _left.RowStyles[0] = new RowStyle(SizeType.Absolute, _showPositions ? CardHeight(4) : 0);
+            _left.RowStyles[1] = new RowStyle(SizeType.Absolute, _showWater ? CardHeight(3) : 0);
             bool left = _showPositions || _showWater;
             _root.ColumnStyles[0] = new ColumnStyle(SizeType.Absolute, left ? _inputsWidth : 0);
 
@@ -493,8 +502,19 @@ namespace AcousticMeasurements.WinForms.PoolGeometry
 
         private static GroupBox Card(string title, Control content)
         {
-            var g = new GroupBox { Text = title, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(6), Width = 400 };
+            var g = new GroupBox { Text = title, Dock = DockStyle.Fill, Padding = new Padding(6, 4, 6, 4) };
+            content.Dock = DockStyle.Fill;
             g.Controls.Add(content);
+            return g;
+        }
+
+        /// <summary>Kart yüksekliği: başlık + satırlar + kenar boşlukları.</summary>
+        private int CardHeight(int rows) => rows * GridRowHeight + Font.Height + 22;
+
+        private static TableLayoutPanel FixedGrid(int columns, int rows)
+        {
+            var g = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = columns, RowCount = rows };
+            for (int i = 0; i < rows; i++) g.RowStyles.Add(new RowStyle(SizeType.Absolute, GridRowHeight));
             return g;
         }
 
@@ -503,13 +523,13 @@ namespace AcousticMeasurements.WinForms.PoolGeometry
 
         private static Label AddRowLabel(TableLayoutPanel grid, string text, int row)
         {
-            var l = new Label { Text = text, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 7, 3, 3) };
+            var l = new Label { Text = text, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3) };
             grid.Controls.Add(l, 0, row);
             return l;
         }
 
         private static void AddCell(TableLayoutPanel grid, string text, int col, int row) =>
-            grid.Controls.Add(new Label { Text = text, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 7, 3, 3) }, col, row);
+            grid.Controls.Add(new Label { Text = text, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3) }, col, row);
 
         private static TextBox Num(TableLayoutPanel grid, int col, int row)
         {
