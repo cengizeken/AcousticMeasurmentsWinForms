@@ -33,6 +33,8 @@ Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "AcousticMeasurements.WinFor
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "AcousticMeasurements.WinForms.Psg", "src\AcousticMeasurements.WinForms.Psg\AcousticMeasurements.WinForms.Psg.csproj", "{F7A5B6C8-9E0D-4C1F-8A3B-4E5F6A7B8C93}"
 EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "AcousticMeasurements.Measurement.Core", "src\AcousticMeasurements.Measurement.Core\AcousticMeasurements.Measurement.Core.csproj", "{A8B6C7D9-0F1E-4D2A-9B4C-5F6A7B8C9DA4}"
+EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "AcousticMeasurements.WinForms.ReferenceCalibrationRvs", "src\AcousticMeasurements.WinForms.ReferenceCalibrationRvs\AcousticMeasurements.WinForms.ReferenceCalibrationRvs.csproj", "{E6F4A5B7-8D9C-4B0E-9F2A-3D4E5F6A7B82}"
 EndProject
 Global
@@ -73,6 +75,10 @@ Global
 		{F7A5B6C8-9E0D-4C1F-8A3B-4E5F6A7B8C93}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{F7A5B6C8-9E0D-4C1F-8A3B-4E5F6A7B8C93}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{F7A5B6C8-9E0D-4C1F-8A3B-4E5F6A7B8C93}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A8B6C7D9-0F1E-4D2A-9B4C-5F6A7B8C9DA4}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A8B6C7D9-0F1E-4D2A-9B4C-5F6A7B8C9DA4}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A8B6C7D9-0F1E-4D2A-9B4C-5F6A7B8C9DA4}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A8B6C7D9-0F1E-4D2A-9B4C-5F6A7B8C9DA4}.Release|Any CPU.Build.0 = Release|Any CPU
 		{E6F4A5B7-8D9C-4B0E-9F2A-3D4E5F6A7B82}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{E6F4A5B7-8D9C-4B0E-9F2A-3D4E5F6A7B82}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{E6F4A5B7-8D9C-4B0E-9F2A-3D4E5F6A7B82}.Release|Any CPU.ActiveCfg = Release|Any CPU
@@ -84,6 +90,7 @@ Global
 	GlobalSection(NestedProjects) = preSolution
 		{D5E3F4A6-7C8B-4A9D-8E1F-2C3D4E5F6A71} = {59F22C16-BDDE-48E7-98DE-84EA936C0F76}
 		{F7A5B6C8-9E0D-4C1F-8A3B-4E5F6A7B8C93} = {59F22C16-BDDE-48E7-98DE-84EA936C0F76}
+		{A8B6C7D9-0F1E-4D2A-9B4C-5F6A7B8C9DA4} = {59F22C16-BDDE-48E7-98DE-84EA936C0F76}
 		{E6F4A5B7-8D9C-4B0E-9F2A-3D4E5F6A7B82} = {59F22C16-BDDE-48E7-98DE-84EA936C0F76}
 		{C4D2E3F5-6B7A-4F8C-9D0E-1B2C3D4E5F60} = {59F22C16-BDDE-48E7-98DE-84EA936C0F76}
 		{B3E1C2D4-5A6F-4E7B-8C9D-0A1B2C3D4E5F} = {59F22C16-BDDE-48E7-98DE-84EA936C0F76}

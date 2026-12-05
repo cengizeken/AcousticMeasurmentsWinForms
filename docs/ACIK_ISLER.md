@@ -29,6 +29,10 @@ Son güncelleme: 2026-12-03
 
 - [x] PSG WinForms editörleri bu repoya alındı (C seçeneği, 2026-12-05) — [PSG-Fork.md](PSG-Fork.md). Sweep kaydet/yükle, Hepsini Kaldır ve düğme göster/gizle artık fork'ta public API; C:\Repos için PSG önerileri kapandı.
 
+- [x] Sayısal sensör ile RVS/TVR: `Measurement.Core` + `RxCapture` sözleşmesi — [Sayisal-Sensor-Sozlesmesi.md](Sayisal-Sensor-Sozlesmesi.md) (benzetimle doğrulandı)
+- [ ] `ReferenceCalibrationMeasurementControl.GetContext()` → `MeasurementSetup` köprüsü (havuz geometrisi sekmesiyle birlikte, 3. madde)
+- [ ] Sayısal sensör: gerçek cihaz verisiyle ilk deneme (bir RxCapture örneği + aynı anda DAQ ile alınmış analog karşılaştırma idealdir)
+
 ## C:\Repos tarafı için öneriler (kullanıcının kararı; biz C:\Repos'a dokunmayız)
 - [ ] Workbench RVS Tx Vp grafiği boş görünüyor (W2 ekran görüntüsü) — sonuç olayının görünüm bağlanmadan önce yayınlanması olası neden
 - [ ] UI'sız servislerin (DaqSweepRunner, MeasurementCalibrationContext, …) Avalonia'sız bir kütüphaneye taşınması (W0b §4)
