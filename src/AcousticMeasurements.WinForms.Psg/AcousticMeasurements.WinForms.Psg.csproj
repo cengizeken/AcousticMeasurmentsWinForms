@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- ─────────────────────────────────────────────────────────────────────
+       PSG WinForms FORK (C seçeneği, 2026-12-05): PulseSweepEditorControl + PulseSegmentEditorControl
+       ve yardımcıları. C:\Repos PulseSignalGenerator.WinForms'tan BİR KEZ kopyalandı (docs/PSG-Fork.md);
+       artık bu repoda geliştirilir. C:\Repos'a hiçbir şey yazılmaz.
+       Domain / Application / Infrastructure katmanları eskisi gibi lib\core'dan (C:\Repos ile ortak).
+       Fork sonrası değişiklikler kodda "[AM]" ile işaretli.
+       ───────────────────────────────────────────────────────────────────── -->
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <RootNamespace>AcousticMeasurements.WinForms.Psg</RootNamespace>
+    <AssemblyName>AcousticMeasurements.WinForms.Psg</AssemblyName>
+    <!-- Kaynak kod nullable açıklamasız yazıldı (C:\Repos ile aynı). -->
+    <Nullable>disable</Nullable>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591;CS1573;CS1572;CS1587</NoWarn>
+    <UsesCoreLibs>true</UsesCoreLibs>
+  </PropertyGroup>
+
+  <!-- C:\Repos PulseSignalGenerator.WinForms.csproj ile aynı sürümler. -->
+  <ItemGroup>
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+    <PackageReference Include="ScottPlot" Version="5.1.58" />
+    <PackageReference Include="ScottPlot.WinForms" Version="5.1.58" />
+    <PackageReference Include="SkiaSharp" Version="4.153.1" />
+    <PackageReference Include="SkiaSharp.Views.WindowsForms" Version="3.119.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="AcousticMeasurements.Contracts"><HintPath>$(CoreLibDir)AcousticMeasurements.Contracts.dll</HintPath></Reference>
+    <Reference Include="AcousticMeasurements.Calibration"><HintPath>$(CoreLibDir)AcousticMeasurements.Calibration.dll</HintPath></Reference>
+    <Reference Include="PulseSignalGenerator.Domain"><HintPath>$(CoreLibDir)PulseSignalGenerator.Domain.dll</HintPath></Reference>
+    <Reference Include="PulseSignalGenerator.Application"><HintPath>$(CoreLibDir)PulseSignalGenerator.Application.dll</HintPath></Reference>
+    <Reference Include="PulseSignalGenerator.Infrastructure"><HintPath>$(CoreLibDir)PulseSignalGenerator.Infrastructure.dll</HintPath></Reference>
+  </ItemGroup>
+
+</Project>

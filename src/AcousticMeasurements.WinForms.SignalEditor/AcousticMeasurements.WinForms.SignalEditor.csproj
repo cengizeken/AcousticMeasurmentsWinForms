@@ -2,8 +2,8 @@
 
   <!-- ─────────────────────────────────────────────────────────────────────
        W3 · Signal Editor — WinForms (Toolbox'tan sürükle-bırak).
-       C:\Repos PSG WinForms kontrolleri (PulseSweepEditorControl + PulseSegmentEditorControl)
-       lib\core'daki PulseSignalGenerator.WinForms.dll'den BİREBİR kullanılır (yeniden yazılmaz).
+       PSG WinForms kontrolleri (PulseSweepEditorControl + PulseSegmentEditorControl) bu repodaki
+       FORK'tan gelir: AcousticMeasurements.WinForms.Psg (docs/PSG-Fork.md).
        Bu proje yalnız bağlantıları kurar (C:\Repos Avalonia SignalEditorViewModel ile aynı):
          • MeasurementCalibrationContext PA/Filtre → PSG FrequencyGainProfile (Logic\GainProfileBridge)
          • PulseSegmentEditorControl → ITxSignalSource / SignalPlanContext (Logic\PsgTxSignalSource)
@@ -21,7 +21,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- PSG WinForms'un NuGet bağımlılıkları (C:\Repos PulseSignalGenerator.WinForms.csproj ile aynı sürümler). -->
+    <!-- PSG WinForms'un NuGet bağımlılıkları (PSG fork projesiyle aynı sürümler). -->
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
     <PackageReference Include="ScottPlot.WinForms" Version="5.1.58" />
     <PackageReference Include="SkiaSharp" Version="4.153.1" />
@@ -32,6 +32,7 @@
     <ProjectReference Include="..\AcousticMeasurements.Production\AcousticMeasurements.Production.csproj" />
     <ProjectReference Include="..\AcousticMeasurements.Production.Engine\AcousticMeasurements.Production.Engine.csproj" />
     <ProjectReference Include="..\AcousticMeasurements.WinForms.Common\AcousticMeasurements.WinForms.Common.csproj" />
+    <ProjectReference Include="..\AcousticMeasurements.WinForms.Psg\AcousticMeasurements.WinForms.Psg.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -40,8 +41,6 @@
     <Reference Include="PulseSignalGenerator.Domain"><HintPath>$(CoreLibDir)PulseSignalGenerator.Domain.dll</HintPath></Reference>
     <Reference Include="PulseSignalGenerator.Application"><HintPath>$(CoreLibDir)PulseSignalGenerator.Application.dll</HintPath></Reference>
     <Reference Include="PulseSignalGenerator.Infrastructure"><HintPath>$(CoreLibDir)PulseSignalGenerator.Infrastructure.dll</HintPath></Reference>
-    <Reference Include="PulseSignalGenerator.WinForms"><HintPath>$(CoreLibDir)PulseSignalGenerator.WinForms.dll</HintPath></Reference>
-    <Reference Include="TvrDashboard.Core"><HintPath>$(CoreLibDir)TvrDashboard.Core.dll</HintPath></Reference>
   </ItemGroup>
 
 </Project>

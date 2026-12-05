@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using AcousticMeasurements.Ui.Shared.Signals;
 using PulseSignalGenerator.Domain.Enums;
 using PulseSignalGenerator.Domain.Models;
-using PulseSignalGenerator.WinForms.Controls;
+using AcousticMeasurements.WinForms.Psg.Controls;
 
 namespace AcousticMeasurements.WinForms.SignalEditor.Logic
 {

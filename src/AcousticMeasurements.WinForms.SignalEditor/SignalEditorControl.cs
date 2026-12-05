@@ -16,7 +16,7 @@ using PulseSignalGenerator.Domain.Enums;
 using PulseSignalGenerator.Domain.Interfaces;
 using PulseSignalGenerator.Domain.Models;
 using PulseSignalGenerator.Infrastructure.Integration;
-using PulseSignalGenerator.WinForms.Controls;
+using AcousticMeasurements.WinForms.Psg.Controls;
 
 namespace AcousticMeasurements.WinForms.SignalEditor
 {
@@ -103,7 +103,9 @@ namespace AcousticMeasurements.WinForms.SignalEditor
             Size = new Size(1200, 820);
 
             WireEvents();
-            CustomizeToolbars();
+            // PSG fork'unda (AcousticMeasurements.WinForms.Psg) bu düğmeler artık public özellik.
+            _pulse.ShowSendTxButton = false;
+            _pulse.ShowGainCalibrationButtons = false;
             ApplyGainProfiles();
             UpdateCounters();
             UpdateValidationBadge();
@@ -233,86 +235,35 @@ namespace AcousticMeasurements.WinForms.SignalEditor
         public bool ShowPulseGuides
         {
             get => _pulse.ShowPulseGuides;
-            set
-            {
-                _pulse.ShowPulseGuides = value;
-                if (_btnGuides != null && _btnGuides.Checked != value) _btnGuides.Checked = value;
-            }
+            set => _pulse.ShowPulseGuides = value;   // fork'taki "Kılavuzlar" düğmesi kendini eşler
         }
 
         // ═══════════════════════════════════════════════════════════════════
         //  Properties: Araç çubuğu (PSG düğmeleri)
         // ═══════════════════════════════════════════════════════════════════
 
-        private ToolStrip? _pulseTools, _sweepTools;
-        private ToolStripButton? _btnGuides, _btnClearAll;
-        private bool _showSendTx, _showGainButtons, _showGuidesButton = true, _showClearAll = true;
-
         [Category("Görünüm – Signal Editor"), DefaultValue(false),
          Description("PSG \"TX Gönder\" düğmesi. Signal Editor yalnız plan üretir; TX ölçüm modülünden gider (varsayılan: gizli).")]
-        public bool ShowSendTxButton { get => _showSendTx; set { _showSendTx = value; ApplyToolbarVisibility(); } }
+        public bool ShowSendTxButton { get => _pulse.ShowSendTxButton; set => _pulse.ShowSendTxButton = value; }
 
         [Category("Görünüm – Signal Editor"), DefaultValue(false),
          Description("PSG \"PA Kalibrasyon\" ve \"Filter/PreAmplifier\" düğmeleri. Kazançlar Kalibrasyon Arama'dan gelir (varsayılan: gizli).")]
-        public bool ShowGainCalibrationButtons { get => _showGainButtons; set { _showGainButtons = value; ApplyToolbarVisibility(); } }
+        public bool ShowGainCalibrationButtons { get => _pulse.ShowGainCalibrationButtons; set => _pulse.ShowGainCalibrationButtons = value; }
 
         [Category("Görünüm – Signal Editor"), DefaultValue(true), Description("\"Kılavuzlar\" (Start / PW End / PRI End) aç-kapa düğmesi.")]
-        public bool ShowGuidesButton { get => _showGuidesButton; set { _showGuidesButton = value; ApplyToolbarVisibility(); } }
+        public bool ShowGuidesButton { get => _pulse.ShowGuidesButton; set => _pulse.ShowGuidesButton = value; }
 
         [Category("Görünüm – Signal Editor"), DefaultValue(true), Description("\"Hepsini Kaldır\" düğmesi (tüm sweep satırları ve pulse'lar).")]
-        public bool ShowClearAllButton { get => _showClearAll; set { _showClearAll = value; ApplyToolbarVisibility(); } }
+        public bool ShowClearAllButton { get => _sweep.ShowClearAllButton; set => _sweep.ShowClearAllButton = value; }
 
         /// <summary>Tüm sweep satırlarını ve pulse'ları kaldırır (onay sormaz). Kaldırılan pulse sayısını döner.</summary>
         public int ClearAll()
         {
-            int n = PsgSweepAccess.ClearAll(_sweep, _pulse);
+            int n = _sweep.ClearAll();
             UpdateCounters();
-            Log(LogLevel.Info, $"Hepsi kaldırıldı — {n} pulse silindi" +
-                (PsgSweepAccess.IsSupported ? ", sweep tablosu sıfırlandı." : " (sweep tablosu bu PSG sürümünde sıfırlanamadı)."));
+            Log(LogLevel.Info, $"Hepsi kaldırıldı — {n} pulse silindi, sweep tablosu sıfırlandı.");
             PlanChanged?.Invoke(this, EventArgs.Empty);
             return n;
-        }
-
-        private void CustomizeToolbars()
-        {
-            _pulseTools = PsgToolbar.Find(_pulse);
-            _sweepTools = PsgToolbar.Find(_sweep);
-
-            _btnGuides = new ToolStripButton("Kılavuzlar")
-            {
-                CheckOnClick = true,
-                Checked = _pulse.ShowPulseGuides,
-                ToolTipText = "Seçili pulse için Start / PW End / PRI End kılavuzlarını göster / gizle"
-            };
-            _btnGuides.CheckedChanged += (s, e) => { if (_pulse.ShowPulseGuides != _btnGuides.Checked) _pulse.ShowPulseGuides = _btnGuides.Checked; };
-            PsgToolbar.Append(_pulseTools, _btnGuides);
-
-            _btnClearAll = new ToolStripButton("Hepsini Kaldır")
-            {
-                ToolTipText = "Tüm sweep satırlarını ve üretilmiş pulse'ları kaldır"
-            };
-            _btnClearAll.Click += (s, e) =>
-            {
-                if (_pulse.Segments.Count == 0 && !PsgSweepAccess.IsSupported) return;
-                if (MessageBox.Show(FindForm(), $"Tüm sweep satırları ve {_pulse.Segments.Count} pulse kaldırılacak. Devam edilsin mi?",
-                        "Hepsini Kaldır", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
-                    ClearAll();
-            };
-            PsgToolbar.Append(_sweepTools ?? _pulseTools, _btnClearAll);
-
-            ApplyToolbarVisibility();
-        }
-
-        private void ApplyToolbarVisibility()
-        {
-            if (_btnGuides == null) return;   // kurucu henüz bitmedi
-            PsgToolbar.SetAvailable(_pulseTools, "TX Gönder", _showSendTx);
-            PsgToolbar.SetAvailable(_pulseTools, "PA Kalibrasyon", _showGainButtons);
-            PsgToolbar.SetAvailable(_pulseTools, "Filter/PreAmplifier", _showGainButtons);
-            _btnGuides.Available = _showGuidesButton;
-            if (_btnClearAll != null) _btnClearAll.Available = _showClearAll;
-            if (_pulseTools != null) PsgToolbar.TidySeparators(_pulseTools);
-            if (_sweepTools != null) PsgToolbar.TidySeparators(_sweepTools);
         }
 
         // ═══════════════════════════════════════════════════════════════════
@@ -397,7 +348,7 @@ namespace AcousticMeasurements.WinForms.SignalEditor
         /// <summary>Pulse dışındaki oturum: sweep satırları + kullanıcı seçimleri.</summary>
         internal sealed class SessionState
         {
-            public List<PsgSweepAccess.SweepRow>? Sweeps { get; set; }
+            public List<PulseSweepEditorControl.SweepRowState>? Sweeps { get; set; }
             public double SweepSampleRate { get; set; }
             public bool? ShowPulseGuides { get; set; }
             public PulsePlotViewMode? PlotViewMode { get; set; }
@@ -475,7 +426,7 @@ namespace AcousticMeasurements.WinForms.SignalEditor
             {
                 if (st != null)
                 {
-                    if (st.Sweeps != null && st.Sweeps.Count > 0 && PsgSweepAccess.IsSupported)
+                    if (st.Sweeps != null && st.Sweeps.Count > 0)
                     {
                         // "Üretildi" işareti yalnız o satırın pulse'ları gerçekten yüklendiyse korunur;
                         // aksi hâlde satır yeniden "Üret"ilebilir (gözlem: sweep yokken pulse'lar sahipsiz kalıyordu).
@@ -484,7 +435,7 @@ namespace AcousticMeasurements.WinForms.SignalEditor
                         {
                             if (row.IsGenerated && !ids.Contains(row.Segment.Id)) { row.IsGenerated = false; row.IsDirty = false; }
                         }
-                        PsgSweepAccess.Write(_sweep, st.Sweeps, st.SweepSampleRate);
+                        _sweep.SetSweepRows(st.Sweeps, st.SweepSampleRate);
                         sweepCount = st.Sweeps.Count;
                     }
                     if (st.PlotViewMode.HasValue) _pulse.PlotViewMode = st.PlotViewMode.Value;
@@ -496,10 +447,8 @@ namespace AcousticMeasurements.WinForms.SignalEditor
                 }
 
                 // Sweep tablosunda karşılığı olmayan pulse grupları (eski oturumdan) — kullanıcıyı uyar.
-                if (PsgSweepAccess.IsSupported)
                 {
-                    var rows = PsgSweepAccess.Read(_sweep, out _) ?? new List<PsgSweepAccess.SweepRow>();
-                    var known = new HashSet<Guid>(rows.Select(r => r.Segment.Id));
+                    var known = new HashSet<Guid>(_sweep.GetSweepRows().Select(r => r.Segment.Id));
                     int orphan = _pulse.Segments.Count(p => !known.Contains(p.SourceSweepId));
                     if (orphan > 0)
                         Log(LogLevel.Warning, $"{orphan} pulse'un sweep satırı yok (eski oturum). \"Hepsini Kaldır\" ile temizleyip yeniden üretebilirsiniz.");
@@ -524,8 +473,8 @@ namespace AcousticMeasurements.WinForms.SignalEditor
 
                 var st = new SessionState
                 {
-                    Sweeps = PsgSweepAccess.Read(_sweep, out double fs),
-                    SweepSampleRate = fs,
+                    Sweeps = _sweep.GetSweepRows().ToList(),
+                    SweepSampleRate = _sweep.SampleRate,
                     ShowPulseGuides = _pulse.ShowPulseGuides,
                     PlotViewMode = _pulse.PlotViewMode,
                     PreviewSource = _pulse.PreviewSource,
