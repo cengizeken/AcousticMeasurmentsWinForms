@@ -31,6 +31,8 @@
     <ProjectReference Include="..\AcousticMeasurements.WinForms.RvsTxVp\AcousticMeasurements.WinForms.RvsTxVp.csproj" />
     <ProjectReference Include="..\AcousticMeasurements.WinForms.SignalEditor\AcousticMeasurements.WinForms.SignalEditor.csproj" />
     <ProjectReference Include="..\AcousticMeasurements.WinForms.Psg\AcousticMeasurements.WinForms.Psg.csproj" />
+    <ProjectReference Include="..\AcousticMeasurements.WinForms.PoolGeometry\AcousticMeasurements.WinForms.PoolGeometry.csproj" />
+    <ProjectReference Include="..\AcousticMeasurements.Measurement.Core\AcousticMeasurements.Measurement.Core.csproj" />
   </ItemGroup>
 
   <!-- HintPath referansları geçişli DEĞİL: bu projede doğrudan kullanılan tipler. -->
@@ -40,6 +42,9 @@
     <Reference Include="AcousticMeasurements.Calibration.Catalog"><HintPath>$(CoreLibDir)AcousticMeasurements.Calibration.Catalog.dll</HintPath></Reference>
     <Reference Include="AcousticMeasurements.SignalChain"><HintPath>$(CoreLibDir)AcousticMeasurements.SignalChain.dll</HintPath></Reference>
     <Reference Include="AcousticMeasurements.AwgScopeSweep"><HintPath>$(CoreLibDir)AcousticMeasurements.AwgScopeSweep.dll</HintPath></Reference>
+    <Reference Include="AcousticMeasurements.Physics"><HintPath>$(CoreLibDir)AcousticMeasurements.Physics.dll</HintPath></Reference>
+    <Reference Include="AcousticMeasurements.DaqSweep"><HintPath>$(CoreLibDir)AcousticMeasurements.DaqSweep.dll</HintPath></Reference>
+    <Reference Include="AcousticMeasurements.Recipes"><HintPath>$(CoreLibDir)AcousticMeasurements.Recipes.dll</HintPath></Reference>
     <Reference Include="PulseSignalGenerator.Domain"><HintPath>$(CoreLibDir)PulseSignalGenerator.Domain.dll</HintPath></Reference>
     <Reference Include="PulseSignalGenerator.Application"><HintPath>$(CoreLibDir)PulseSignalGenerator.Application.dll</HintPath></Reference>
   </ItemGroup>

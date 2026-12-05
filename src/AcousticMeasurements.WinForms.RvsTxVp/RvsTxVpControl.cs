@@ -246,6 +246,44 @@ namespace AcousticMeasurements.WinForms.RvsTxVp
         [Browsable(false)]
         public bool IsReady => _calc.IsReady;
 
+        // ── Havuz / Konum bağlantısı: mesafe, su sıcaklığı ve ortalama derinlik geometriden gelir ──
+
+        private readonly ToolTip _geomTip = new ToolTip();
+        private bool _geometryLocked;
+
+        /// <summary>Mesafe / sıcaklık / derinlik Havuz / Konum'dan mı geliyor (alanlar salt-okunur).</summary>
+        [Browsable(false)]
+        public bool GeometryFromPool => _geometryLocked;
+
+        /// <summary>
+        /// Havuz geometrisinden gelen değerleri uygular ve üç alanı kilitler (elle değiştirilemez).
+        /// Değer değişmediyse yeniden hesaplamaz.
+        /// </summary>
+        public void ApplyGeometry(double distanceM, double temperatureC, double meanDepthM, string source = "Havuz / Konum")
+        {
+            if (!(distanceM > 0) || double.IsNaN(temperatureC) || double.IsNaN(meanDepthM)) { ReleaseGeometry(); return; }
+            bool changed = !_calc.DistanceM.Equals(distanceM) || !_calc.TemperatureC.Equals(temperatureC) || !_calc.DepthM.Equals(meanDepthM);
+            if (changed)
+                _calc.Batch(c => { c.DistanceM = distanceM; c.TemperatureC = temperatureC; c.DepthM = meanDepthM; });
+            SetGeometryLock(true, source);
+            if (changed) LoadFieldsFromCalculator();
+        }
+
+        /// <summary>Kilidi kaldırır (geometri geçersiz / bağlantı yok): alanlar yeniden elle girilebilir.</summary>
+        public void ReleaseGeometry() => SetGeometryLock(false, null);
+
+        private void SetGeometryLock(bool locked, string? source)
+        {
+            if (_tbDist == null) return;
+            _geometryLocked = locked;
+            foreach (var tb in new[] { _tbDist, _tbTemp, _tbDepth })
+            {
+                tb.ReadOnly = locked;
+                tb.BackColor = locked ? Color.FromArgb(232, 240, 254) : SystemColors.Window;
+                _geomTip.SetToolTip(tb, locked ? $"{source}'dan (havuz geometrisi ve su). Değiştirmek için o sekmeyi kullanın." : string.Empty);
+            }
+        }
+
         [Browsable(false)]
         public System.Collections.Generic.IReadOnlyList<RvsTxResultRow> Results => _calc.Results;
 

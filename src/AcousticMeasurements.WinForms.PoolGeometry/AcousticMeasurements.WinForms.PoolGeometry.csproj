@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- ─────────────────────────────────────────────────────────────────────
+       Havuz / Konum — WinForms (Toolbox'tan sürükle-bırak).
+       C:\Repos TankGeometryCard + EfzPanel mantığı (TankGeometryViewModel) UI'sız modele BİREBİR taşındı
+       (Logic\TankGeometryModel); hesaplar C:\Repos Physics'te (TankGeometry, EchoFreeZoneCalculator, EfzTimeline).
+       ───────────────────────────────────────────────────────────────────── -->
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <RootNamespace>AcousticMeasurements.WinForms.PoolGeometry</RootNamespace>
+    <AssemblyName>AcousticMeasurements.WinForms.PoolGeometry</AssemblyName>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <UsesCoreLibs>true</UsesCoreLibs>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="ScottPlot.WinForms" Version="5.1.58" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AcousticMeasurements.Production\AcousticMeasurements.Production.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="AcousticMeasurements.Physics"><HintPath>$(CoreLibDir)AcousticMeasurements.Physics.dll</HintPath></Reference>
+  </ItemGroup>
+
+</Project>

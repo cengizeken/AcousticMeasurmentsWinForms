@@ -24,6 +24,8 @@
     <ProjectReference Include="..\..\src\AcousticMeasurements.WinForms.SignalEditor\AcousticMeasurements.WinForms.SignalEditor.csproj" />
     <ProjectReference Include="..\..\src\AcousticMeasurements.WinForms.Psg\AcousticMeasurements.WinForms.Psg.csproj" />
     <ProjectReference Include="..\..\src\AcousticMeasurements.WinForms.ReferenceCalibrationRvs\AcousticMeasurements.WinForms.ReferenceCalibrationRvs.csproj" />
+    <ProjectReference Include="..\..\src\AcousticMeasurements.WinForms.PoolGeometry\AcousticMeasurements.WinForms.PoolGeometry.csproj" />
+    <ProjectReference Include="..\..\src\AcousticMeasurements.Measurement.Core\AcousticMeasurements.Measurement.Core.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -46,6 +48,13 @@
     </Reference>
     <Reference Include="AcousticMeasurements.Calibration.Catalog">
       <HintPath>$(CoreLibDir)AcousticMeasurements.Calibration.Catalog.dll</HintPath>
+    </Reference>
+    <!-- Havuz / Konum + GetContext().ToMeasurementSetup(): TankGeometry / WaterConditions, DaqPulsePlan. -->
+    <Reference Include="AcousticMeasurements.Physics">
+      <HintPath>$(CoreLibDir)AcousticMeasurements.Physics.dll</HintPath>
+    </Reference>
+    <Reference Include="AcousticMeasurements.DaqSweep">
+      <HintPath>$(CoreLibDir)AcousticMeasurements.DaqSweep.dll</HintPath>
     </Reference>
   </ItemGroup>
 

@@ -204,6 +204,11 @@ namespace AcousticMeasurements.WinForms.DevHost
                 var c = e.Context;
                 logView.Info(W4, $"MeasurementRequested: {c.MethodDisplayName} · kod {c.MeasurementCode} · {c.Segments.Count} pulse · " +
                                  $"{c.TxVpRows.Count} Tx Vp satırı · TX='{c.ProjectorSource}' · RefHyd='{c.ReferenceHydrophoneSource}' · {c.Validation.Summary}");
+                var setup = c.ToMeasurementSetup();
+                logView.Info(W4, c.GeometryValid
+                    ? $"Havuz / Konum: d={c.TxRxDistanceM:F3} m · yankısız süre {c.EchoFreeTimeSec * 1e6:F0} µs · " +
+                      $"MeasurementSetup: c={setup.Acoustics.SoundSpeedMps:F1} m/s, doğrudan gecikme {setup.Acoustics.DirectDelaySec * 1e6:F1} µs, plan {(setup.Plan != null ? "var" : "yok")}"
+                    : "Havuz / Konum: geometri geçersiz ya da bağlı değil (UsePoolGeometry).");
                 MessageBox.Show(this, c.Validation.ToText(), "GetContext() — W6'da ölçüm motoru buradan başlayacak",
                                 MessageBoxButtons.OK, MessageBoxIcon.Information);
             };

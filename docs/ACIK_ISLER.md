@@ -1,6 +1,6 @@
 # Açık İşler
 
-Son güncelleme: 2026-12-03
+Son güncelleme: 2026-12-05
 
 ## Karar bekleyen (kullanıcı)
 - [x] S1 – S7 yanıtlandı (2026-12-03, bkz. [PLAN.md §8](PLAN.md))
@@ -30,7 +30,10 @@ Son güncelleme: 2026-12-03
 - [x] PSG WinForms editörleri bu repoya alındı (C seçeneği, 2026-12-05) — [PSG-Fork.md](PSG-Fork.md). Sweep kaydet/yükle, Hepsini Kaldır ve düğme göster/gizle artık fork'ta public API; C:\Repos için PSG önerileri kapandı.
 
 - [x] Sayısal sensör ile RVS/TVR: `Measurement.Core` + `RxCapture` sözleşmesi — [Sayisal-Sensor-Sozlesmesi.md](Sayisal-Sensor-Sozlesmesi.md) (benzetimle doğrulandı)
-- [ ] `ReferenceCalibrationMeasurementControl.GetContext()` → `MeasurementSetup` köprüsü (havuz geometrisi sekmesiyle birlikte, 3. madde)
+- [x] Havuz / Konum sekmesi + `GetContext().ToMeasurementSetup()` köprüsü (3. madde) — [Havuz-Konum.md](Havuz-Konum.md)
+- [ ] Havuz / Konum: C:\Repos EFZ "Konum haritası" (EfzReceiverMap — RX'in yankısız bölge haritası) henüz taşınmadı
+- [ ] Havuz / Konum: robot (NEOS) konumundan TX/RX'in otomatik okunması — W8 (yönlülük) ile birlikte
+- [ ] Havuz / Konum: tek StateKey altında tek geometri saklanır; birden çok havuz/düzen profili gerekirse (ör. "Havuz A – 1 m", "Havuz A – 2 m") seçici eklenebilir
 - [ ] Sayısal sensör: gerçek cihaz verisiyle ilk deneme (bir RxCapture örneği + aynı anda DAQ ile alınmış analog karşılaştırma idealdir)
 
 ## C:\Repos tarafı için öneriler (kullanıcının kararı; biz C:\Repos'a dokunmayız)
