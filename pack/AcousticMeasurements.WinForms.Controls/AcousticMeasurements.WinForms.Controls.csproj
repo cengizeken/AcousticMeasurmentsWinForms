@@ -44,6 +44,7 @@
     <ProjectReference Include="..\..\src\AcousticMeasurements.WinForms.Common\AcousticMeasurements.WinForms.Common.csproj" PrivateAssets="all" />
     <ProjectReference Include="..\..\src\AcousticMeasurements.WinForms.Calibration\AcousticMeasurements.WinForms.Calibration.csproj" PrivateAssets="all" />
     <ProjectReference Include="..\..\src\AcousticMeasurements.WinForms.RvsTxVp\AcousticMeasurements.WinForms.RvsTxVp.csproj" PrivateAssets="all" />
+    <ProjectReference Include="..\..\src\AcousticMeasurements.Measurement.Core\AcousticMeasurements.Measurement.Core.csproj" PrivateAssets="all" />
     <ProjectReference Include="..\..\src\AcousticMeasurements.WinForms.Psg\AcousticMeasurements.WinForms.Psg.csproj" PrivateAssets="all" />
     <ProjectReference Include="..\..\src\AcousticMeasurements.WinForms.SignalEditor\AcousticMeasurements.WinForms.SignalEditor.csproj" PrivateAssets="all" />
     <ProjectReference Include="..\..\src\AcousticMeasurements.WinForms.ReferenceCalibrationRvs\AcousticMeasurements.WinForms.ReferenceCalibrationRvs.csproj" PrivateAssets="all" />

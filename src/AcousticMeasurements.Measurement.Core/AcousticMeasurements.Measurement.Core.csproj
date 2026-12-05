@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- ─────────────────────────────────────────────────────────────────────
+       Ölçüm çekirdeği — UI YOK, WinForms YOK (net10.0; başka geliştiriciler doğrudan kullanır).
+         • RxCapture: sayısal sensör veri sözleşmesi (tek kayıt, volt, örnekleme hızı)
+         • RxPulseLocator: ortak zaman tabanı olmadan pulse'ları RX kaydında bulur
+         • DigitalRxMeasurement: PulseRecord kurar → C:\Repos PulseAnalyzerFactory (RVS/TVR) — DAQ ile AYNI matematik
+       Ayrıntı: docs/Sayisal-Sensor-Sozlesmesi.md
+       ───────────────────────────────────────────────────────────────────── -->
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>AcousticMeasurements.Measurement</RootNamespace>
+    <AssemblyName>AcousticMeasurements.Measurement.Core</AssemblyName>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <UsesCoreLibs>true</UsesCoreLibs>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="AcousticMeasurements.Contracts"><HintPath>$(CoreLibDir)AcousticMeasurements.Contracts.dll</HintPath></Reference>
+    <Reference Include="AcousticMeasurements.Calibration"><HintPath>$(CoreLibDir)AcousticMeasurements.Calibration.dll</HintPath></Reference>
+    <Reference Include="AcousticMeasurements.Physics"><HintPath>$(CoreLibDir)AcousticMeasurements.Physics.dll</HintPath></Reference>
+    <Reference Include="AcousticMeasurements.Recipes"><HintPath>$(CoreLibDir)AcousticMeasurements.Recipes.dll</HintPath></Reference>
+    <Reference Include="AcousticMeasurements.SignalAnalysis.Core"><HintPath>$(CoreLibDir)AcousticMeasurements.SignalAnalysis.Core.dll</HintPath></Reference>
+    <Reference Include="AcousticMeasurements.SignalAnalysis.Acoustics"><HintPath>$(CoreLibDir)AcousticMeasurements.SignalAnalysis.Acoustics.dll</HintPath></Reference>
+    <Reference Include="AcousticMeasurements.PulseSweep.Analysis"><HintPath>$(CoreLibDir)AcousticMeasurements.PulseSweep.Analysis.dll</HintPath></Reference>
+    <Reference Include="AcousticMeasurements.AwgScopeSweep"><HintPath>$(CoreLibDir)AcousticMeasurements.AwgScopeSweep.dll</HintPath></Reference>
+    <Reference Include="AcousticMeasurements.DaqSweep"><HintPath>$(CoreLibDir)AcousticMeasurements.DaqSweep.dll</HintPath></Reference>
+    <Reference Include="InstrumentDrivers.Core"><HintPath>$(CoreLibDir)InstrumentDrivers.Core.dll</HintPath></Reference>
+    <Reference Include="InstrumentDrivers.Core.Daq"><HintPath>$(CoreLibDir)InstrumentDrivers.Core.Daq.dll</HintPath></Reference>
+  </ItemGroup>
+
+</Project>
