@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using AcousticMeasurements.DaqSweep;
 using AcousticMeasurements.Measurement;
 using AcousticMeasurements.Physics;
 using AcousticMeasurements.Ui.CalibrationBrowser.Models;
@@ -84,6 +85,16 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
         public TxAmplitudeSource OutputAmplitudeSource { get; }
         public SignalPlanContext? SignalPlan { get; }
 
+        /// <summary>
+        /// <c>GetContext()</c> anında DONDURULMUŞ TX paketi: DAQ'a (AO) yazılacak örnekler (volt, DAQ çıkışı = PA girişi),
+        /// örnekleme hızı, segmentler. Hazır olma değerlendirmesi (DAQ/PA sınırları) bu paketle yapıldı.
+        /// null = üretilemedi (Signal Editor doğrulama hatası ya da Calculated Tx hazır değil).
+        /// </summary>
+        public TxSignalPackage? TxPackage { get; internal set; }
+
+        /// <summary>TX paketinin pulse yerleşimi (dilim başlangıcı / uzunluğu / frekans) + örnekler (C:\Repos PsgDaqPlanMapper.Map).</summary>
+        public DaqPulsePlan? DaqPlan { get; internal set; }
+
         // ── Havuz / Konum ──
         /// <summary>Havuz geometrisi (TX/RX konumları dahil). Havuz / Konum bağlı değilse null.</summary>
         public TankGeometry? Tank { get; internal set; }
@@ -114,9 +125,9 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
         public MeasurementSetup ToMeasurementSetup(AcousticMeasurementKind? kind = null, bool digitalRx = false)
         {
             var cal = Calibration;
-            var plan = Segments.Count > 0
+            var plan = DaqPlan ?? (Segments.Count > 0
                 ? PsgDaqPlanMapper.Describe(Segments, SampleRate, OutputAmplitudeSource)
-                : null;
+                : null);
             double c = Water != null && Water.SoundSpeedMps > 0 ? Water.SoundSpeedMps : (Tank?.SoundSpeed ?? double.NaN);
             return new MeasurementSetup
             {

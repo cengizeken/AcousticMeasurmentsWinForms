@@ -77,6 +77,14 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
         public int EfzErrorCount { get; set; }
         public int EfzWarningCount { get; set; }
         public string? EfzWorstReason { get; set; }
+
+        // ── TX çıkışı (DAQ / PA sınırları) ──
+        /// <summary>TX dalgasının tepe değerleri; null = dalga üretilemedi (Signal Editor hatası / Tx Vp hazır değil).</summary>
+        public TxLimitResult? TxLimits { get; set; }
+        /// <summary>DAQ analog çıkış sınırı (Vp). NaN ya da ≤ 0 = denetlenmez.</summary>
+        public double DaqMaxOutputVp { get; set; } = 10.0;
+        /// <summary>PA kalibrasyon dosyasındaki en büyük çıkış (Vp); null = dosyada yok.</summary>
+        public double? PaMaxOutputVp { get; set; }
     }
 
     /// <summary>
@@ -91,6 +99,10 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
         public const string SrcTxVp = "Tx Vp";
         public const string SrcSignal = "Signal Editor";
         public const string SrcPool = "Havuz / Konum";
+        public const string SrcTx = "TX çıkışı";
+
+        /// <summary>DAQ / PA sınırına bu oranın üstü uyarıdır.</summary>
+        public const double LimitWarnFraction = 0.95;
 
         /// <summary>Ekranda ve kayıtta görünen yöntem adı (ölçüm türüyle).</summary>
         public static string MethodDisplayName(AcousticMeasurementKind kind, RvsCalibrationMethod method, SubstitutionStep step) =>
@@ -146,7 +158,9 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
             AddCalibrationItem(items, input, "CAL_HYDROPHONE", hyd, hydRole, usedInResult: hyd.IsRequired);
             AddCalibrationItem(items, input, "CAL_PROJECTOR", proj, CalibrationRole.Projector, usedInResult: proj.IsRequired);
             AddCalibrationItem(items, input, "CAL_POWER_AMP", pa, CalibrationRole.PowerAmplifier, usedInResult: true);
-            AddCalibrationItem(items, input, "CAL_FILTER", flt, CalibrationRole.FilterPreAmplifier, usedInResult: true);
+            AddCalibrationItem(items, input, "CAL_FILTER", flt, CalibrationRole.FilterPreAmplifier, usedInResult: true,
+                hint: "Hidrofon DAQ girişine doğrudan bağlıysa (filtre / ön amfi yok) Filtre / Ön Amfi sekmesinde 0 dB sabit kazanç seçin; " +
+                      "aksi hâlde sonuç 20 dB kayar.");
             AddTvrDriveEstimate(items, input, cal);
 
             // ── 2) Signal Editor ──
@@ -170,14 +184,18 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
             // ── 4) Havuz / Konum: mesafe ve yankısız süre ──
             AddGeometry(items, input);
 
-            // ── 5) RVS Tx Vp ──
+            // ── 5) Tx Vp ──
             AddTxVp(items, input);
+
+            // ── 6) TX çıkışı: DAQ ve PA sınırları ──
+            AddTxLimits(items, input);
 
             return new ValidationReport(items, now);
         }
 
-        private static void AddCalibrationItem(List<ValidationItem> items, RvsReadinessInputs input, string code, ReadinessItem item, CalibrationRole role, bool usedInResult)
+        private static void AddCalibrationItem(List<ValidationItem> items, RvsReadinessInputs input, string code, ReadinessItem item, CalibrationRole role, bool usedInResult, string? hint = null)
         {
+            string extra = string.IsNullOrEmpty(hint) ? string.Empty : " " + hint;
             if (item.IsNotApplicable)
             {
                 items.Add(new ValidationItem(code, ValidationSeverity.Info, SrcCalibration, item.Title, "– " + item.Detail));
@@ -190,7 +208,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
             }
             if (item.IsMissingOptional)
             {
-                items.Add(new ValidationItem(code, ValidationSeverity.Warning, SrcCalibration, item.Title, item.Detail));
+                items.Add(new ValidationItem(code, ValidationSeverity.Warning, SrcCalibration, item.Title, item.Detail + extra));
                 return;
             }
 
@@ -313,6 +331,46 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
                     (input.TxVpReady ? string.Empty : warn)));
             }
         }
+
+        private static void AddTxLimits(List<ValidationItem> items, RvsReadinessInputs input)
+        {
+            var t = input.TxLimits;
+            if (t == null) return;
+
+            double daqMax = input.DaqMaxOutputVp;
+            if (daqMax > 0 && !double.IsNaN(daqMax))
+            {
+                string txt = $"DAQ çıkış tepesi {Vp(t.DaqPeakVp)} Vp ({Khz(t.DaqPeakFrequencyHz)} kHz) · sınır {Vp(daqMax)} Vp";
+                if (t.DaqPeakVp > daqMax * (1 + 1e-9))
+                    items.Add(new ValidationItem("DAQ_LIMIT", ValidationSeverity.Error, SrcTx, "DAQ çıkış sınırı",
+                        txt + " — AŞILIYOR. Pulse genliğini ya da hedef RX gerilimini düşürün."));
+                else if (t.DaqPeakVp > daqMax * LimitWarnFraction)
+                    items.Add(new ValidationItem("DAQ_LIMIT", ValidationSeverity.Warning, SrcTx, "DAQ çıkış sınırı",
+                        txt + $" — sınırın %{LimitWarnFraction * 100:F0}'inden fazla."));
+                else
+                    items.Add(new ValidationItem("DAQ_LIMIT", ValidationSeverity.Info, SrcTx, "DAQ çıkış sınırı", txt + "."));
+            }
+
+            string assumed = t.PaGainAssumed ? " (PA kalibrasyonu yok — varsayılan sabit kazançla)" : string.Empty;
+            string paTxt = $"Beklenen PA çıkış tepesi {Vp(t.PaPeakVp)} Vp ({Khz(t.PaPeakFrequencyHz)} kHz){assumed}";
+            if (input.PaMaxOutputVp is double paMax && paMax > 0)
+            {
+                paTxt += $" · PA sınırı {Vp(paMax)} Vp";
+                if (t.PaPeakVp > paMax * (1 + 1e-9))
+                    items.Add(new ValidationItem("PA_LIMIT", ValidationSeverity.Error, SrcTx, "Güç amfisi çıkış sınırı",
+                        paTxt + " — AŞILIYOR (PA kırpar, projektör zarar görebilir)."));
+                else if (t.PaPeakVp > paMax * LimitWarnFraction)
+                    items.Add(new ValidationItem("PA_LIMIT", ValidationSeverity.Warning, SrcTx, "Güç amfisi çıkış sınırı",
+                        paTxt + $" — sınırın %{LimitWarnFraction * 100:F0}'inden fazla."));
+                else
+                    items.Add(new ValidationItem("PA_LIMIT", ValidationSeverity.Info, SrcTx, "Güç amfisi çıkış sınırı", paTxt + "."));
+            }
+            else
+                items.Add(new ValidationItem("PA_LIMIT", ValidationSeverity.Info, SrcTx, "Güç amfisi çıkış sınırı",
+                    paTxt + " — PA kalibrasyon dosyasında en büyük çıkış (MaxOutputVp) yok; denetlenmedi."));
+        }
+
+        private static string Vp(double v) => v.ToString("0.###", CultureInfo.InvariantCulture);
 
         private static string FrequencySpan(IReadOnlyList<double>? freqs)
         {

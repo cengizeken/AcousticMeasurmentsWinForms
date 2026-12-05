@@ -52,7 +52,8 @@ referenceCalibrationMeasurementControl1.ShowKindSelector = false;
 var ctx = referenceCalibrationMeasurementControl1.GetContext();
 // ctx.Kind == Tvr, ctx.MeasurementCode == "TVR", ctx.MethodDisplayName == "TVR — referans hidrofon ile (doğrudan)"
 MeasurementSetup setup = ctx.ToMeasurementSetup();          // Kind bağlamdan
-var result = DigitalRxMeasurement.Analyze(ctx.ToMeasurementSetup(digitalRx: true), capture);   // sayısal sensör
+var result = RxMeasurement.Analyze(ctx.ToMeasurementSetup(digitalRx: true), capture);   // sayısal sensör
+// Kendi DAQ sürücünüzle: Kendi-DAQ-Surucunuzle-RVS-TVR.md
 ```
 
 `ToMeasurementSetup(kind)` parametresi artık isteğe bağlıdır (`null` = bağlamdaki tür). Eskiden `Rvs` varsayılıyordu.

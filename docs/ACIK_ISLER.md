@@ -32,6 +32,8 @@ Son güncelleme: 2026-12-05
 - [x] Sayısal sensör ile RVS/TVR: `Measurement.Core` + `RxCapture` sözleşmesi — [Sayisal-Sensor-Sozlesmesi.md](Sayisal-Sensor-Sozlesmesi.md) (benzetimle doğrulandı)
 - [x] Havuz / Konum sekmesi + `GetContext().ToMeasurementSetup()` köprüsü (3. madde) — [Havuz-Konum.md](Havuz-Konum.md)
 - [x] RVS / TVR seçimi + `ReferenceCalibrationMeasurementControl` adı (4. madde) — [Olcum-Turu-RVS-TVR.md](Olcum-Turu-RVS-TVR.md)
+- [x] `GetContext()` TX paketini dondurur (`TxPackage`, `DaqPlan`); `DAQ_LIMIT` / `PA_LIMIT`; `RxMeasurement`; rehber [Kendi-DAQ-Surucunuzle-RVS-TVR.md](Kendi-DAQ-Surucunuzle-RVS-TVR.md)
+- [ ] PA çıkışının monitör kanalıyla ölçülmesi (AO/AI senkron, C:\Repos DaqSweepRunner yolu) — W6
 - [ ] TVR için yerine koyma (referans projektör ile karşılaştırma) yöntemi yok — C:\Repos'ta da yok; gerekirse eklenir
 - [ ] Ad temizliği: proje/ad alanı (`…WinForms.ReferenceCalibrationRvs`) ve `Rvs*` mantık türleri (`RvsCalibrationContext`, `RvsReadinessEvaluator`…) uyumluluk için eski adlarıyla duruyor; büyük sürüm geçişinde yeniden adlandırılabilir
 - [ ] Havuz / Konum: C:\Repos EFZ "Konum haritası" (EfzReceiverMap — RX'in yankısız bölge haritası) henüz taşınmadı

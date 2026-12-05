@@ -65,6 +65,11 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
         private readonly Timer _evalTimer;
 
         private AcousticMeasurementKind _kind = AcousticMeasurementKind.Rvs;
+        private double _daqMaxOutputVp = 10.0;
+        private bool _txDirty = true;
+        private PulseSignalGenerator.Domain.Models.TxSignalPackage? _txPackage;
+        private AcousticMeasurements.DaqSweep.DaqPulsePlan? _txPlan;
+        private TxLimitResult? _txLimits;
         private bool _showKindSelector = true, _autoPositionLabels = true;
         private RvsCalibrationMethod _method = RvsCalibrationMethod.KnownProjector;
         private SubstitutionStep _step = SubstitutionStep.Reference;
@@ -250,6 +255,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
         /// <summary>Ölçüm için gereken her şeyin anlık görüntüsü (değerlendirme o an yenilenir).</summary>
         public RvsCalibrationContext GetContext()
         {
+            _txDirty = true;            // TX paketi şimdi üretilsin: bağlamdaki dalga = doğrulanan dalga
             var report = EvaluateNow();
             var calc = _txVp.Calculator;
             var ctx = new RvsCalibrationContext(
@@ -258,6 +264,8 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
                 _signal.Segments, _signal.SampleRate, _signal.OutputAmplitudeSource,
                 _signalPlan, report, DateTime.Now);
             ctx.Kind = _kind;
+            ctx.TxPackage = _txPackage;
+            ctx.DaqPlan = _txPlan;
             if (_usePoolGeometry)
             {
                 ctx.Tank = _pool.BuildTank();
@@ -337,6 +345,14 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
         {
             get => _kind;
             set { if (_kind == value) return; _kind = value; OnMethodOrStepChanged(); }
+        }
+
+        [Category("Ölçüm"), DefaultValue(10.0)]
+        [Description("DAQ analog çıkış sınırı (Vp). TX dalgasının tepesi bunu aşarsa hata, %95'ini aşarsa uyarı. 0 = denetleme.")]
+        public double DaqMaxOutputVp
+        {
+            get => _daqMaxOutputVp;
+            set { _daqMaxOutputVp = Math.Max(0.0, value); RequestEvaluate(); }
         }
 
         [Category("Ölçüm"), DefaultValue(RvsCalibrationMethod.KnownProjector)]
@@ -629,8 +645,29 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
                 try { BeginInvoke(new Action(RequestEvaluate)); } catch (InvalidOperationException) { }
                 return;
             }
+            _txDirty = true;
             _evalTimer.Stop();
             _evalTimer.Start();
+        }
+
+        /// <summary>Signal Editor'den TX paketini üretir (değişiklik olduysa) ve DAQ / PA tepe değerlerini hesaplar.</summary>
+        private void RefreshTxPackage()
+        {
+            if (!_txDirty) return;
+            _txDirty = false;
+            _txPackage = null; _txPlan = null; _txLimits = null;
+            if (_signal.Segments.Count == 0) return;
+            try
+            {
+                _txPackage = _signal.TxSource.BuildTxSignal();
+                _txPlan = AcousticMeasurements.Ui.DaqSweep.Services.PsgDaqPlanMapper.Map(_txPackage);
+                _txLimits = TxLimitCheck.Compute(_txPlan, _calibration.Context.PowerAmplifierGain, RvsCalibrationContext.DefaultPowerAmpGainDb);
+            }
+            catch (Exception)
+            {
+                // Geçersiz plan / Calculated Tx hazır değil: ilgili kalemler (SIG_ERRORS, TXVP_NOT_READY) zaten raporlar.
+                _txPackage = null; _txPlan = null; _txLimits = null;
+            }
         }
 
         private void OnMethodOrStepChanged()
@@ -686,8 +723,12 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
         {
             var calc = _txVp.Calculator;
             var segments = _signal.Segments;
+            RefreshTxPackage();
             return new RvsReadinessInputs
             {
+                TxLimits = _txLimits,
+                DaqMaxOutputVp = _daqMaxOutputVp,
+                PaMaxOutputVp = _calibration.Context.PowerAmplifierMaxOutputVp,
                 Kind = _kind,
                 Method = _method,
                 Step = _step,
@@ -881,6 +922,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
             else if (item.Source == RvsReadinessEvaluator.SrcSignal) SelectedTab = ReferenceCalibrationTab.SignalEditor;
             else if (item.Source == RvsReadinessEvaluator.SrcTxVp) SelectedTab = ReferenceCalibrationTab.RvsTxVp;
             else if (item.Source == RvsReadinessEvaluator.SrcPool) SelectedTab = ReferenceCalibrationTab.PoolGeometry;
+            else if (item.Source == RvsReadinessEvaluator.SrcTx) SelectedTab = ReferenceCalibrationTab.SignalEditor;
         }
 
         private void RequestMeasurement()
