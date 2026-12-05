@@ -183,6 +183,12 @@ namespace AcousticMeasurements.WinForms.SignalEditor
         [Browsable(false)]
         public ITxSignalSource TxSource => _txSource;
 
+        /// <summary>
+        /// Güncel TX paketi, YAN ETKİSİZ (doğrulama / çizim / olay yok); geçersiz ya da boşsa null.
+        /// Sık çağrılan değerlendirmeler bunu kullanmalı — <c>TxSource.BuildTxSignal()</c> doğrulama olayı yayar.
+        /// </summary>
+        public TxSignalPackage? TryPeekTxSignal() => _pulse.TryPeekTxSignal(_pulse.OutputAmplitudeSource);
+
         /// <summary>İçteki PSG sweep editörü (gelişmiş kullanım).</summary>
         [Browsable(false)]
         public PulseSweepEditorControl SweepEditor => _sweep;
