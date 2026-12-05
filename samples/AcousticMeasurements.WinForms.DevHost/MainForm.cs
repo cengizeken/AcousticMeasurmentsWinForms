@@ -187,16 +187,16 @@ namespace AcousticMeasurements.WinForms.DevHost
 
         // ── W4: birleşik kontrol. Kendi bağlamları vardır (yukarıdaki üç sekmeden BAĞIMSIZ);
         //    kalıcı durum anahtarı "devhost-w4" → diğer sekmelerin dosyalarıyla karışmaz.
-        private ReferenceCalibrationRvsUserControl? _refRvs;
+        private ReferenceCalibrationMeasurementControl? _refRvs;
 
         private void AddReferenceCalibrationRvsTab()
         {
             const string W4 = "W4";
-            var tab = new TabPage("Referans Kal. RVS (W4)") { UseVisualStyleBackColor = true };
+            var tab = new TabPage("Referans Kal. RVS / TVR") { UseVisualStyleBackColor = true };
             var split = new SplitContainer { Dock = DockStyle.Fill, FixedPanel = FixedPanel.Panel2 };
-            _refRvs = new ReferenceCalibrationRvsUserControl { Dock = DockStyle.Fill, StateKey = "devhost-w4", ShowLog = false };
+            _refRvs = new ReferenceCalibrationMeasurementControl { Dock = DockStyle.Fill, StateKey = "devhost-w4", ShowLog = false };
             _refRvs.LogMessage += (s, e) => logView.Write(e.Entry);
-            _refRvs.MethodChanged += (s, e) => logView.Info(W4, $"MethodChanged: {_refRvs.Method} / {_refRvs.Step}");
+            _refRvs.MethodChanged += (s, e) => logView.Info(W4, $"MethodChanged: {_refRvs.Kind} · {_refRvs.Method} / {_refRvs.Step}");
             _refRvs.ReadinessChanged += (s, e) =>
                 logView.Info(W4, $"ReadinessChanged: {e.PreviousState} → {e.State} (ölçüm {(e.CanMeasure ? "yapılabilir" : "yapılamaz")})");
             _refRvs.MeasurementRequested += (s, e) =>

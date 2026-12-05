@@ -1,5 +1,7 @@
 # W4 — Referans kalibrasyonlu RVS (`ReferenceCalibrationRvsUserControl`)
 
+> **26.12.05.6:** kontrolün yeni adı `ReferenceCalibrationMeasurementControl`; RVS / TVR seçimi eklendi — [Olcum-Turu-RVS-TVR.md](Olcum-Turu-RVS-TVR.md). Eski ad uyumluluk için alt sınıf olarak duruyor; bu belgedeki her şey ikisi için de geçerli.
+
 Proje: `src/AcousticMeasurements.WinForms.ReferenceCalibrationRvs` (net10.0-windows). Kontrol Toolbox'tan sürükle-bırak ile kullanılır.
 Tasarım kaynağı: `ReferenceKalibrasyonluRvsNet48UserControlDesign.md` (bkz. `docs/tasarim/`).
 

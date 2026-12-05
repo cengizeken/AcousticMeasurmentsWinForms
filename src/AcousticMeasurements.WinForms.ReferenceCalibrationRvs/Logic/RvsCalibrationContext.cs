@@ -14,7 +14,7 @@ using PulseSignalGenerator.Domain.Models;
 namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
 {
     /// <summary>
-    /// <c>GetContext()</c> çıktısı: RVS ölçümünün ihtiyaç duyduğu her şeyin o anki görüntüsü.
+    /// <c>GetContext()</c> çıktısı: RVS / TVR ölçümünün ihtiyaç duyduğu her şeyin o anki görüntüsü.
     /// Yöntem, aktif kalibrasyonlar (kaynak + geçerlilik), RVS Tx Vp satırları, pulse planı ve doğrulama raporu.
     /// Listeler kopyadır; <see cref="Calibration"/> ve <see cref="SignalPlan"/> CANLI bağlamlardır
     /// (ölçüm motoru W6'da bunlardan okur).
@@ -51,12 +51,16 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
             CreatedAt = createdAt;
         }
 
+        /// <summary>Ölçüm türü: RVS (hidrofon ölçülür) ya da TVR (projektör ölçülür).</summary>
+        public AcousticMeasurementKind Kind { get; internal set; } = AcousticMeasurementKind.Rvs;
+
+        /// <summary>RVS yöntemi (TVR'de kullanılmaz).</summary>
         public RvsCalibrationMethod Method { get; }
         public SubstitutionStep Step { get; }
-        public string MethodDisplayName => RvsReadinessEvaluator.MethodDisplayName(Method, Step);
+        public string MethodDisplayName => RvsReadinessEvaluator.MethodDisplayName(Kind, Method, Step);
 
-        /// <summary>Manifest/kayıt kodu — iki yöntemde de "RVS".</summary>
-        public string MeasurementCode => RvsReadinessEvaluator.ProfileFor(Method).Code;
+        /// <summary>Manifest/kayıt kodu: "TVR" ya da "RVS" (RVS'nin iki yönteminde de "RVS").</summary>
+        public string MeasurementCode => RvsReadinessEvaluator.ProfileFor(Kind, Method).Code;
 
         // ── Kalibrasyon ──
         public MeasurementCalibrationContext Calibration { get; }
@@ -102,12 +106,12 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
         /// Ölçüm çekirdeğinin (Measurement.Core) kurulumu: pulse planı (C:\Repos PsgDaqPlanMapper), kalibrasyonlar,
         /// havuz geometrisinden mesafe / ses hızı / yankısız süre / su. Analog DAQ ve sayısal sensör yolu ORTAK.
         /// </summary>
-        /// <param name="kind">RVS (bilinen projektör) ya da TVR.</param>
+        /// <param name="kind">Boş = <see cref="Kind"/> (kontrolde seçili ölçüm türü).</param>
         /// <param name="digitalRx">
         /// true: RX sayısal sensörden (RxCapture.InputGainDb kullanılır, Filtre/Ön Amfi kalibrasyonu zincire girmez).
         /// false: analog DAQ zinciri (Filtre/Ön Amfi; seçilmemişse sabit 20 dB).
         /// </param>
-        public MeasurementSetup ToMeasurementSetup(AcousticMeasurementKind kind = AcousticMeasurementKind.Rvs, bool digitalRx = false)
+        public MeasurementSetup ToMeasurementSetup(AcousticMeasurementKind? kind = null, bool digitalRx = false)
         {
             var cal = Calibration;
             var plan = Segments.Count > 0
@@ -116,7 +120,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
             double c = Water != null && Water.SoundSpeedMps > 0 ? Water.SoundSpeedMps : (Tank?.SoundSpeed ?? double.NaN);
             return new MeasurementSetup
             {
-                Kind = kind,
+                Kind = kind ?? this.Kind,
                 Plan = plan,
                 Calibrations = new CalibrationSet
                 {

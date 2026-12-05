@@ -221,14 +221,28 @@ namespace AcousticMeasurements.WinForms.PoolGeometry
         [Category("Davranış"), DefaultValue("default"), Description("Kalıcı durum anahtarı.")]
         public string StateKey { get; set; } = "default";
 
-        [Category("Havuz / Konum"), DefaultValue("TX · projektör (m)"), Description("TX satır etiketi (ölçüm türüne göre).")]
+        private const string DefaultTxLabel = "TX · projektör (m)", DefaultRxLabel = "RX · hidrofon (m)";
+
+        /// <summary>
+        /// true: etiketleri üst kontrol (ör. ReferenceCalibrationMeasurementControl, ölçüm türüne göre) yazar;
+        /// tasarımcı bu durumda etiketleri forma kaydetmez.
+        /// </summary>
+        [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public bool LabelsManagedExternally { get; set; }
+
+        private bool ShouldSerializeTxPositionLabel() => !LabelsManagedExternally && TxPositionLabel != DefaultTxLabel;
+        private void ResetTxPositionLabel() => TxPositionLabel = DefaultTxLabel;
+        private bool ShouldSerializeRxPositionLabel() => !LabelsManagedExternally && RxPositionLabel != DefaultRxLabel;
+        private void ResetRxPositionLabel() => RxPositionLabel = DefaultRxLabel;
+
+        [Category("Havuz / Konum"), Description("TX satır etiketi (ölçüm türüne göre).")]
         public string TxPositionLabel
         {
             get => _model.TxPositionLabel;
             set { _model.TxPositionLabel = value ?? ""; _txLabel.Text = _model.TxPositionLabel; }
         }
 
-        [Category("Havuz / Konum"), DefaultValue("RX · hidrofon (m)"), Description("RX satır etiketi (ölçüm türüne göre).")]
+        [Category("Havuz / Konum"), Description("RX satır etiketi (ölçüm türüne göre).")]
         public string RxPositionLabel
         {
             get => _model.RxPositionLabel;
