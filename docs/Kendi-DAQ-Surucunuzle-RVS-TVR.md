@@ -9,7 +9,7 @@ gerisi hazırdır. TX ile RX arasında ortak saat / tetik **gerekmez** (RX için
 
 | Sekme | Ne yapılır |
 |---|---|
-| Başlık | **Ölçüm**: RVS ya da TVR · RVS'de **Yöntem** |
+| Başlık | **Ölçüm**: RVS ya da TVR · RVS'de **Yöntem** · **Analiz**: reçete (önerilir) ya da Varsayılan (matched-filter) |
 | Kalibrasyon Arama/Gözlem | RVS: TX Projektör (bilinen) · TVR: RX Referans Hidrofon (bilinen) · Güç Amfisi · **Filtre / Ön Amfi** (hidrofon DAQ'a doğrudan bağlıysa **0 dB sabit kazanç**; boş bırakılırsa 20 dB varsayılır ve sonuç 20 dB kayar) |
 | Signal Editor | Pulse'lar (frekans, PW, PRI, pencere) · **TX Source**: Pulse Amplitude ya da Calculated Tx |
 | Tx Vp Hesaplaması | Calculated Tx kullanılıyorsa hedef RX gerilimi; mesafe/sıcaklık/derinlik Havuz / Konum'dan gelir |
@@ -21,10 +21,15 @@ Hazır olma listesi yeşilse (ya da yalnız uyarılar varsa) ölçüme geçilebi
 - `DAQ_LIMIT` — dalganın tepesi `DaqMaxOutputVp`'yi aşarsa **Hata**, %95'ini aşarsa Uyarı (Pulse Amp ve Calculated Tx'in ikisinde de).
 - `PA_LIMIT` — beklenen PA çıkışı (dilim tepesi × PA kazancı(f)) PA kalibrasyon dosyasındaki `MaxOutputVp`'yi aşarsa **Hata**.
 
+**Reçete** kaynaklı kalemler: seçili reçete bulunamazsa **Hata** (`RECIPE_MISSING`); reçetenin uygunluk kontrolü
+(periyot sayısı, profili olmayan frekans, tüm-darbe penceresinde yansıma) **Uyarı**. Reçete seçiliyken "PW > yankısız süre" hata değil
+uyarıdır (pencere yansımadan önce kesilebilir). Ayrıntı: [Receteli-Analiz.md](Receteli-Analiz.md).
+
 ## 1. Bağlamı al — dalga donmuş hâlde gelir
 
 ```csharp
 using AcousticMeasurements.Measurement;
+using AcousticMeasurements.Recipes;                       // yalnız reçeteyi elle yüklerseniz
 using AcousticMeasurements.WinForms.ReferenceCalibrationRvs;
 
 var ctx = measurementControl.GetContext();
@@ -112,3 +117,8 @@ Analiz öncesi kontrol için `RxMeasurement.Check(setup, capture)` eksikleri lis
 | "PW > yankısız süre" | Pulse çok uzun ya da TX/RX yüzeye/tabana yakın — Havuz / Konum ▸ Zamanlama |
 | İlk pulse bulunamadı | AI, AO'dan sonra başladı (ön kayıt yok) ya da SNR düşük |
 | `DAQ_LIMIT` hatası | Pulse genliği / hedef RX gerilimi DAQ sınırını aşıyor |
+| Reçeteyle düşük frekanslar geçersiz ("usable cycles below minimum", "steady-state window not found") | Pencereye yeterli periyot sığmıyor — PW'yi uzatın ya da profilde `MinUsableCycles` / `MeasureCycles`'ı düşürün |
+| Reçeteyle "Manual-cycle window exceeds pulse" / ManualTime noktaları geçersiz | Pencere (atlanan + ölçülen periyot ya da başlangıç + süre) PW'yi aşıyor — reçete daha uzun PW için yazılmış |
+| Reçeteyle "reflection-free criterion failed" | Pencere yansımaya taşıyor — ReflectionFreeAuto / ManualTime kullanın ya da PW'yi kısaltın |
+| "recipe … için profil yok" | Reçetede o frekansın profili ve varsayılan profil yok |
+| Tüm noktalar geçersiz, `RECIPE_MISSING` | Seçili reçete kütüphanede yok — `RecipeFolder` / dosyayı kontrol edin |
