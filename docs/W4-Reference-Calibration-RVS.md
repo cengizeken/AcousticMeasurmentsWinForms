@@ -144,7 +144,7 @@ Kaynak: `ReferenceKalibrasyonluRvsUserControlDesignGozlemler.md`.
 
 Dosyalar: `%AppData%\AcousticMeasurements.Production\` altında `CalibrationBrowser.{StateKey}.json`, `RvsTxVp.{StateKey}.json`, `SignalEditor.{StateKey}.pulses.json` + `.session.json` ve `ReferenceCalibrationRvs.{StateKey}.json`.
 
-**PSG'ye erişim:** PSG'nin araç çubukları ve sweep satırları `private` olduğu için, C:\Repos'a dokunmadan iki yol kullanıldı:
+**PSG'ye erişim (2026-12-05 güncellemesi):** Aşağıdaki geçici yollar kaldırıldı. PSG editörleri artık repodaki fork'ta ve aynı işler public API ile yapılıyor ([PSG-Fork.md](PSG-Fork.md)). İlk sürümde PSG'nin araç çubukları ve sweep satırları `private` olduğu için, C:\Repos'a dokunmadan iki yol kullanılmıştı:
 - Araç çubuğu kontrol ağacından bulunuyor, düğmeler görünen metinleriyle eşleniyor.
 - Sweep satırları yansıma (reflection) ile okunup yazılıyor: `PsgSweepAccess`.
 

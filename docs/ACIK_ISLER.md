@@ -27,10 +27,8 @@ Son güncelleme: 2026-12-03
 
 - [ ] Gözlem: "Signal Editör'de daha önceden üretilen bir Sweep Segment varsa ve pulse segmentler pulse editörde yer alıyorsa;??" — sweep satırları artık kaydediliyor ve geri yükleniyor (W4 §Tasarım sonrası gözlemler). Kastedilen başka bir davranışsa netleştirilecek.
 
+- [x] PSG WinForms editörleri bu repoya alındı (C seçeneği, 2026-12-05) — [PSG-Fork.md](PSG-Fork.md). Sweep kaydet/yükle, Hepsini Kaldır ve düğme göster/gizle artık fork'ta public API; C:\Repos için PSG önerileri kapandı.
+
 ## C:\Repos tarafı için öneriler (kullanıcının kararı; biz C:\Repos'a dokunmayız)
-- [ ] PSG WinForms `PulseSweepEditorControl`: dosya yolu alan `SaveToJson(path)` / `LoadFromJson(path)` → Signal Editor sweep tablosu da oturumda geri yüklenebilir (W3)
-- [ ] PSG WinForms: araç çubuğu ve çiplerin tek tek gizlenebilmesi için `Show*` özellikleri (tasarım gereksinimi: tüm kontroller hide/show)
 - [ ] Workbench RVS Tx Vp grafiği boş görünüyor (W2 ekran görüntüsü) — sonuç olayının görünüm bağlanmadan önce yayınlanması olası neden
 - [ ] UI'sız servislerin (DaqSweepRunner, MeasurementCalibrationContext, …) Avalonia'sız bir kütüphaneye taşınması (W0b §4)
-- [ ] PSG `PulseSweepEditorControl`: public `GetSweeps()` / `SetSweeps(IEnumerable<PulseSweepSegment>, bool generated)` / `ClearAll()` — şu an yansıma ile (`PsgSweepAccess`)
-- [ ] PSG `PulseSegmentEditorControl`: `ShowSendTxButton`, `ShowGainCalibrationButtons`, `ShowGuidesButton` özellikleri — şu an araç çubuğu metinle eşleniyor (`PsgToolbar`)

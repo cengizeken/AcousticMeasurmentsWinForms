@@ -44,6 +44,7 @@
     <ProjectReference Include="..\..\src\AcousticMeasurements.WinForms.Common\AcousticMeasurements.WinForms.Common.csproj" PrivateAssets="all" />
     <ProjectReference Include="..\..\src\AcousticMeasurements.WinForms.Calibration\AcousticMeasurements.WinForms.Calibration.csproj" PrivateAssets="all" />
     <ProjectReference Include="..\..\src\AcousticMeasurements.WinForms.RvsTxVp\AcousticMeasurements.WinForms.RvsTxVp.csproj" PrivateAssets="all" />
+    <ProjectReference Include="..\..\src\AcousticMeasurements.WinForms.Psg\AcousticMeasurements.WinForms.Psg.csproj" PrivateAssets="all" />
     <ProjectReference Include="..\..\src\AcousticMeasurements.WinForms.SignalEditor\AcousticMeasurements.WinForms.SignalEditor.csproj" PrivateAssets="all" />
     <ProjectReference Include="..\..\src\AcousticMeasurements.WinForms.ReferenceCalibrationRvs\AcousticMeasurements.WinForms.ReferenceCalibrationRvs.csproj" PrivateAssets="all" />
   </ItemGroup>
@@ -67,8 +68,8 @@
     <!-- YALNIZ joker kalıplar: tam dosya adı verilirse MSBuild dosya diskte olmasa da öğeyi ekler → NuGet "dosya yok" hatası.
          (TvrDashboard.Core kontrollerde kullanılmadığı için bin'e kopyalanmaz.) -->
     <ItemGroup>
-      <_ControlFiles Include="$(OutDir)AcousticMeasurements.*.dll;$(OutDir)AcousticMeasurements.*.xml;$(OutDir)InstrumentDrivers.*.dll;$(OutDir)InstrumentDrivers.*.xml;$(OutDir)PulseSignalGenerator.*.dll;$(OutDir)PulseSignalGenerator.*.xml;$(OutDir)TvrDashboard.*.dll;$(OutDir)TvrDashboard.*.xml"
-                     Exclude="$(OutDir)$(AssemblyName).*" />
+      <_ControlFiles Include="$(OutDir)AcousticMeasurements.*.dll;$(OutDir)AcousticMeasurements.*.xml;$(OutDir)InstrumentDrivers.*.dll;$(OutDir)InstrumentDrivers.*.xml;$(OutDir)PulseSignalGenerator.Domain.*;$(OutDir)PulseSignalGenerator.Application.*;$(OutDir)PulseSignalGenerator.Infrastructure.*;$(OutDir)TvrDashboard.*.dll;$(OutDir)TvrDashboard.*.xml"
+                     Exclude="$(OutDir)$(AssemblyName).*;$(OutDir)*.pdb;$(OutDir)*.deps.json" />
       <TfmSpecificPackageFile Include="@(_ControlFiles)" PackagePath="lib\net10.0-windows7.0\" />
     </ItemGroup>
     <Error Condition="'@(_ControlFiles)' == ''" Text="Pakete girecek DLL bulunamadı ($(OutDir)). Önce derleme başarılı olmalı." />
