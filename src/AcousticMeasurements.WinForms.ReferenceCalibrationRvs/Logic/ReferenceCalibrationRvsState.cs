@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Text.Json;
+using AcousticMeasurements.Measurement;
 
 namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
 {
@@ -11,6 +12,8 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
     /// </summary>
     public sealed class ReferenceCalibrationRvsState
     {
+        /// <summary>Ölçüm türü (null = tasarım değeri; eski dosyalarda yok).</summary>
+        public AcousticMeasurementKind? Kind { get; set; }
         public RvsCalibrationMethod Method { get; set; } = RvsCalibrationMethod.KnownProjector;
         public SubstitutionStep Step { get; set; } = SubstitutionStep.Reference;
         public ReferenceCalibrationTab SelectedTab { get; set; } = ReferenceCalibrationTab.RvsTxVp;

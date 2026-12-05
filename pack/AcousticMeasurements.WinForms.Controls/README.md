@@ -4,7 +4,8 @@ Akustik ölçüm WinForms kontrolleri (.NET 10, `net10.0-windows`). Paketi ekled
 
 | Kontrol | İşlev |
 |---|---|
-| `ReferenceCalibrationRvsUserControl` | Referans kalibrasyonlu RVS: üç sekme, yöntem seçimi, birleşik hazır olma, `GetContext()` |
+| `ReferenceCalibrationMeasurementControl` | Referans kalibrasyonlu RVS / TVR ölçümü: dört sekme (Tx Vp, Kalibrasyon, Signal Editor, Havuz / Konum), ölçüm türü ve yöntem seçimi, birleşik hazır olma, `GetContext()` (eski adı `ReferenceCalibrationRvsUserControl`, uyumluluk için duruyor) |
+| `PoolGeometryControl` | Havuz / Konum: tank, TX/RX konumları, yankısız süre, yansımalar |
 | `CalibrationBrowserControl` | Kalibrasyon Arama/Gözlem (TX / RX / PA / Filtre / RVS Ref) |
 | `RvsTxVpControl` | RVS için TX Vp hesaplaması |
 | `SignalEditorControl` | Sweep + pulse editörü (PSG) |

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using AcousticMeasurements.Calibration.Catalog.FileNaming;
+using AcousticMeasurements.Measurement;
 using AcousticMeasurements.Ui.CalibrationBrowser.Models;
 using AcousticMeasurements.Ui.Shared;
 using AcousticMeasurements.Ui.SweepCommon.ViewModels;
@@ -41,6 +42,8 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
     /// <summary>Değerlendirme girdileri — üç sekmenin anlık durumunun özeti (UI'dan bağımsız).</summary>
     public sealed class RvsReadinessInputs
     {
+        /// <summary>Ölçüm türü. TVR'de yöntem/adım kullanılmaz (referans hidrofon ile doğrudan).</summary>
+        public AcousticMeasurementKind Kind { get; set; } = AcousticMeasurementKind.Rvs;
         public RvsCalibrationMethod Method { get; set; } = RvsCalibrationMethod.KnownProjector;
         public SubstitutionStep Step { get; set; } = SubstitutionStep.Reference;
         public MeasurementCalibrationContext Calibration { get; set; } = new MeasurementCalibrationContext();
@@ -85,9 +88,15 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
     {
         public const string SrcMethod = "Yöntem";
         public const string SrcCalibration = "Kalibrasyon";
-        public const string SrcTxVp = "RVS Tx Vp";
+        public const string SrcTxVp = "Tx Vp";
         public const string SrcSignal = "Signal Editor";
         public const string SrcPool = "Havuz / Konum";
+
+        /// <summary>Ekranda ve kayıtta görünen yöntem adı (ölçüm türüyle).</summary>
+        public static string MethodDisplayName(AcousticMeasurementKind kind, RvsCalibrationMethod method, SubstitutionStep step) =>
+            kind == AcousticMeasurementKind.Tvr
+                ? "TVR — referans hidrofon ile (doğrudan)"
+                : "RVS — " + MethodDisplayName(method, step);
 
         public static string MethodDisplayName(RvsCalibrationMethod method, SubstitutionStep step) =>
             method == RvsCalibrationMethod.KnownProjector
@@ -98,6 +107,14 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
         public static MeasurementModeProfile ProfileFor(RvsCalibrationMethod method) =>
             method == RvsCalibrationMethod.KnownProjector ? MeasurementModeProfile.Rvs : MeasurementModeProfile.RvsComparison;
 
+        /// <summary>Ölçüm türü + yönteme göre C:\Repos ölçüm profili (manifest kodu "TVR" / "RVS").</summary>
+        public static MeasurementModeProfile ProfileFor(AcousticMeasurementKind kind, RvsCalibrationMethod method) =>
+            kind == AcousticMeasurementKind.Tvr ? MeasurementModeProfile.Tvr : ProfileFor(method);
+
+        /// <summary>TVR ya da bilinen projektörlü RVS: C:\Repos CalibrationReadiness.Apply (bilinen taraf zorunlu).</summary>
+        private static bool IsDirect(RvsReadinessInputs input) =>
+            input.Kind == AcousticMeasurementKind.Tvr || input.Method == RvsCalibrationMethod.KnownProjector;
+
         public static ValidationReport Evaluate(RvsReadinessInputs input) => Evaluate(input, DateTime.Now);
 
         public static ValidationReport Evaluate(RvsReadinessInputs input, DateTime now)
@@ -105,10 +122,12 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
             if (input == null) throw new ArgumentNullException(nameof(input));
             var cal = input.Calibration ?? new MeasurementCalibrationContext();
             var items = new List<ValidationItem>();
-            var prof = ProfileFor(input.Method);
+            var prof = ProfileFor(input.Kind, input.Method);
+            bool direct = IsDirect(input);
 
             items.Add(new ValidationItem("METHOD", ValidationSeverity.Info, SrcMethod,
-                MethodDisplayName(input.Method, input.Step), prof.LongName + " · bilinen taraf: " + prof.KnownSide));
+                MethodDisplayName(input.Kind, input.Method, input.Step),
+                prof.LongName + " · bilinen taraf: " + prof.KnownSide + " · ölçülen: " + prof.MeasuredSide));
 
             // ── 1) Kalibrasyon kalemleri: C:\Repos kuralları birebir ──
             var hyd = new ReadinessItem("Hidrofon (RX) kalibrasyonu", false);
@@ -116,18 +135,19 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
             var pa = new ReadinessItem("Güç amfisi (PA) kazancı", false);
             var flt = new ReadinessItem("Filtre / ön amfi kazancı", false);
 
-            if (input.Method == RvsCalibrationMethod.KnownProjector)
+            if (direct)
                 CalibrationReadiness.Apply(prof, cal, hyd, proj, pa, flt, input.UsesCalculatedTx);
             else
                 CalibrationReadiness.ApplyComparison(input.Step == SubstitutionStep.Reference, cal, hyd, proj, pa, flt, input.UsesCalculatedTx);
 
-            var hydRole = input.Method == RvsCalibrationMethod.KnownProjector ? CalibrationRole.Hydrophone : CalibrationRole.ReferenceHydrophone;
+            var hydRole = direct ? CalibrationRole.Hydrophone : CalibrationRole.ReferenceHydrophone;
             // Hidrofon/projektör yalnız ZORUNLU ise sonuca girer (aksi hâlde bilgi sütunu / ön izleme);
             // PA ve filtre her iki yöntemde de zincirdedir.
             AddCalibrationItem(items, input, "CAL_HYDROPHONE", hyd, hydRole, usedInResult: hyd.IsRequired);
             AddCalibrationItem(items, input, "CAL_PROJECTOR", proj, CalibrationRole.Projector, usedInResult: proj.IsRequired);
             AddCalibrationItem(items, input, "CAL_POWER_AMP", pa, CalibrationRole.PowerAmplifier, usedInResult: true);
             AddCalibrationItem(items, input, "CAL_FILTER", flt, CalibrationRole.FilterPreAmplifier, usedInResult: true);
+            AddTvrDriveEstimate(items, input, cal);
 
             // ── 2) Signal Editor ──
             if (input.SegmentCount <= 0)
@@ -208,7 +228,12 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
             if (freqs.Count == 0) return;
 
             double min, max; string what;
-            if (input.Method == RvsCalibrationMethod.KnownProjector)
+            if (input.Kind == AcousticMeasurementKind.Tvr)
+            {
+                if (cal.HydrophoneSensitivity == null) return;
+                min = cal.HydrophoneSensitivity.MinFrequencyHz; max = cal.HydrophoneSensitivity.MaxFrequencyHz; what = "Referans hidrofon";
+            }
+            else if (input.Method == RvsCalibrationMethod.KnownProjector)
             {
                 if (cal.ProjectorResponse == null) return;
                 min = cal.ProjectorResponse.MinFrequencyHz; max = cal.ProjectorResponse.MaxFrequencyHz; what = "Projektör";
@@ -250,6 +275,22 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
                     $"{input.EfzWarningCount} pulse yankısız süre sınırında{why}."));
         }
 
+        /// <summary>
+        /// TVR + Calculated Tx: projektör ölçülen cihazdır, ama sürüş genliğini hesaplamak için yaklaşık bir TVR eğrisi
+        /// (nominal / veri sayfası / önceki kalibrasyon) gerekir. Bu eğri yalnız Tx Vp hesabına girer, sonuca girmez.
+        /// </summary>
+        private static void AddTvrDriveEstimate(List<ValidationItem> items, RvsReadinessInputs input, MeasurementCalibrationContext cal)
+        {
+            if (input.Kind != AcousticMeasurementKind.Tvr || !input.UsesCalculatedTx) return;
+            if (cal.ProjectorResponse == null)
+                items.Add(new ValidationItem("TVR_DRIVE_ESTIMATE", ValidationSeverity.Missing, SrcCalibration, "Projektör yaklaşık TVR eğrisi (Calculated Tx)",
+                    "Calculated Tx için TX Projektör sekmesinden ölçülen projektörün yaklaşık TVR eğrisini (nominal, veri sayfası ya da önceki kalibrasyon) seçin. " +
+                    "Yalnız sürüş genliğini hesaplamak için kullanılır, TVR sonucuna girmez. İstemiyorsanız Signal Editor'de TX Source = Pulse Amplitude seçin."));
+            else
+                items.Add(new ValidationItem("TVR_DRIVE_ESTIMATE", ValidationSeverity.Info, SrcCalibration, "Projektör yaklaşık TVR eğrisi (Calculated Tx)",
+                    cal.ProjectorSource + " — yalnız Calculated Tx sürüş genliği için; TVR sonucuna girmez."));
+        }
+
         private static void AddTxVp(List<ValidationItem> items, RvsReadinessInputs input)
         {
             string warn = string.IsNullOrWhiteSpace(input.TxVpWarning) ? string.Empty : " " + input.TxVpWarning;
@@ -257,18 +298,18 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
             {
                 if (!input.TxVpReady)
                     items.Add(new ValidationItem("TXVP_NOT_READY", ValidationSeverity.Missing, SrcTxVp, "Calculated Tx",
-                        "Signal Editor çıkış genliği 'Calculated Tx' ama RVS Tx Vp hesabı hazır değil." + warn));
+                        "Signal Editor çıkış genliği 'Calculated Tx' ama Tx Vp hesabı hazır değil." + warn));
                 else if (input.TxVpSummaryLevel >= 1)
                     items.Add(new ValidationItem("TXVP_WARN", ValidationSeverity.Warning, SrcTxVp, "Calculated Tx",
-                        $"RVS Tx Vp hesabı {input.TxVpResultCount} frekans." + warn));
+                        $"Tx Vp hesabı {input.TxVpResultCount} frekans." + warn));
                 else
                     items.Add(new ValidationItem("TXVP_OK", ValidationSeverity.Info, SrcTxVp, "Calculated Tx",
-                        $"RVS Tx Vp hesabı uygun ({input.TxVpResultCount} frekans)." + warn));
+                        $"Tx Vp hesabı uygun ({input.TxVpResultCount} frekans)." + warn));
             }
             else
             {
                 items.Add(new ValidationItem("TXVP_UNUSED", ValidationSeverity.Info, SrcTxVp, "Calculated Tx",
-                    "Çıkış genliği pulse genliğinden (Pulse Amplitude); RVS Tx Vp hesabı yalnız bilgi." +
+                    "Çıkış genliği pulse genliğinden (Pulse Amplitude); Tx Vp hesabı yalnız bilgi." +
                     (input.TxVpReady ? string.Empty : warn)));
             }
         }
