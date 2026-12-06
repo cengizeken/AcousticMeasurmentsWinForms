@@ -871,7 +871,8 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
                 {
                     FrequencyHz = s.Frequency,
                     PulseWidthSec = s.PulseWidth / 1000.0,
-                    TaperFraction = s.WindowType == PulseSignalGenerator.Domain.Enums.WindowTypes.Tukey ? s.TaperPercent / 100.0 : 0.0,
+                    // PSG'de TaperPercent adına rağmen ORANDIR (0–1): WindowFunctionService ve C:\Repos PsgSegmentMapper (WindowAlpha) böyle kullanır.
+                    TaperFraction = s.WindowType == PulseSignalGenerator.Domain.Enums.WindowTypes.Tukey ? Math.Max(0.0, Math.Min(1.0, s.TaperPercent)) : 0.0,
                     SampleRateHz = s.SampleRate
                 }).ToList(),
                 DaqMaxOutputVp = _daqMaxOutputVp,

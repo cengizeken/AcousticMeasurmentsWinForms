@@ -17,7 +17,7 @@
     <Product>AcousticMeasurements Production</Product>
 
     <!-- Bu reponun sürümü (C:\Repos sürümünden bağımsız). Tarih tabanlı yy.MM.dd.rev — her teslimatta BUMP. -->
-    <Version>26.12.06.2</Version>
+    <Version>26.12.06.3</Version>
 
     <!-- C:\Repos'tan senkronlanan çekirdek DLL'lerin klasörü. -->
     <CoreLibDir>$(MSBuildThisFileDirectory)lib\core\</CoreLibDir>
