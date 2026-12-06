@@ -1,0 +1,38 @@
+{
+  // Örnek geçti/kaldı kriteri — Test Ayarları ▸ Geçti/Kaldı Kriterleri ▸ Yükle…
+  "schema": "AcousticMeasurements.Criteria",
+  "schemaVersion": "1.0",
+  "name": "D70 RVS kabul",
+  "version": "1",
+  "author": "kalite",
+  "description": "D70 hidrofon RVS kabul eğrisi (örnek)",
+  "requireAllValid": true,
+  "requiredFrequenciesHz": [ 5000, 10000, 20000 ],
+  "rules": [
+    {
+      "id": "RVS-ANMA",
+      "quantity": "RVS",
+      "unit": "dB re 1 V/µPa",
+      "description": "Anma eğrisi ± 2 dB (log-frekansta doğrusal ara değer)",
+      "required": true,
+      "interpolation": "log",
+      "nominal": [
+        { "frequencyHz": 2000,  "db": -201.0 },
+        { "frequencyHz": 10000, "db": -200.0 },
+        { "frequencyHz": 40000, "db": -202.5 }
+      ],
+      "toleranceMinusDb": 2.0,
+      "tolerancePlusDb": 2.0
+    },
+    {
+      "id": "RVS-TABAN",
+      "quantity": "RVS",
+      "description": "Bant içinde hiçbir nokta −206 dB altına inmesin (yalnız alt sınır)",
+      "required": false,
+      "points": [
+        { "frequencyHz": 2000,  "minDb": -206.0 },
+        { "frequencyHz": 40000, "minDb": -206.0 }
+      ]
+    }
+  ]
+}

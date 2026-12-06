@@ -5,6 +5,7 @@ using System.Linq;
 using AcousticMeasurements.Calibration.Catalog.FileNaming;
 using AcousticMeasurements.Measurement;
 using AcousticMeasurements.Measurement.Substitution;
+using AcousticMeasurements.Measurement.Testing;
 using AcousticMeasurements.Recipes;
 using AcousticMeasurements.Ui.CalibrationBrowser.Models;
 using AcousticMeasurements.Ui.Shared;
@@ -99,6 +100,9 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
         // ── Yerine koyma oturumu ──
         /// <summary><see cref="SubstitutionSession.Check"/> sonucu (yalnız RVS + yerine koymada). null = kalem eklenmez.</summary>
         public IReadOnlyList<SubstitutionIssue>? SubstitutionIssues { get; set; }
+
+        /// <summary><see cref="TestSettingsCheck.Check"/> sonucu (Test Ayarları sekmesi açıksa). null = kalem eklenmez.</summary>
+        public IReadOnlyList<TestIssue>? TestIssues { get; set; }
     }
 
     /// <summary>
@@ -116,6 +120,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
         public const string SrcTx = "TX çıkışı";
         public const string SrcRecipe = "Reçete";
         public const string SrcSubstitution = "Yerine koyma";
+        public const string SrcTest = "Test Ayarları";
 
         /// <summary>DAQ / PA sınırına bu oranın üstü uyarıdır.</summary>
         public const double LimitWarnFraction = 0.95;
@@ -196,6 +201,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
 
             // ── 1b) Yerine koyma oturumu: rol, etiket, yükleme, referans koşusu, konum / frekans / kazanç farkı ──
             if (!direct) AddSubstitution(items, input);
+            AddTest(items, input);
 
             // ── 3) Bant kapsamı: bilinen tarafın kalibrasyon bandı pulse frekanslarını kapsamalı ──
             AddBandCoverage(items, input, cal);
@@ -213,6 +219,18 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
             AddTxLimits(items, input);
 
             return new ValidationReport(items, now);
+        }
+
+        private static void AddTest(List<ValidationItem> items, RvsReadinessInputs input)
+        {
+            if (input.TestIssues == null) return;
+            foreach (var i in input.TestIssues)
+            {
+                var sev = i.Level == TestIssueLevel.Error ? ValidationSeverity.Error
+                        : i.Level == TestIssueLevel.Missing ? ValidationSeverity.Missing
+                        : i.Level == TestIssueLevel.Warning ? ValidationSeverity.Warning : ValidationSeverity.Info;
+                items.Add(new ValidationItem(i.Code, sev, SrcTest, i.Title, i.Message));
+            }
         }
 
         private static void AddSubstitution(List<ValidationItem> items, RvsReadinessInputs input)

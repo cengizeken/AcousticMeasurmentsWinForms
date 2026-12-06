@@ -5,6 +5,7 @@ using AcousticMeasurements.DaqSweep;
 using AcousticMeasurements.Measurement;
 using AcousticMeasurements.Measurement.Runs;
 using AcousticMeasurements.Measurement.Substitution;
+using AcousticMeasurements.Measurement.Testing;
 using AcousticMeasurements.Rvs.Methods;
 using AcousticMeasurements.Physics;
 using AcousticMeasurements.Ui.CalibrationBrowser.Models;
@@ -154,6 +155,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
                 Water = Water,
                 Acquisition = acquisition,
                 Comparison = Comparison,
+                Test = Test,
                 Root = string.IsNullOrWhiteSpace(RunRoot) ? null : RunRoot,
                 StartedAt = capture?.StartedUtc?.ToLocalTime() ?? DateTime.Now
             };
@@ -176,9 +178,75 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
         public MeasurementRunInfo Save(MeasurementRunRequest request)
         {
             var info = MeasurementRunWriter.Write(request);
-            if (request.Comparison is { IsComparison: true } cmp && Substitution != null)
-                info.SubstitutionMessage = Substitution.OnRunSaved(cmp, info, completed: request.Status == "Tamamlandı");
+            bool substitution = request.Comparison is { IsComparison: true };
+            if (substitution && Substitution != null)
+                info.SubstitutionMessage = Substitution.OnRunSaved(request.Comparison!, info, completed: request.Status == "Tamamlandı");
+
+            // Test Ayarları: TVR / bilinen-projektör RVS koşusu kendi kriteriyle değerlendirilir ve test-result.json yazılır.
+            // Yerine koyma koşuları seviye (L) taşır; değerlendirme SONUÇTA yapılır (EvaluateSubstitution).
+            var test = request.Test ?? Test;
+            if (test != null && !substitution)
+            {
+                try
+                {
+                    string q = QuantityOf(request.Setup.Kind);
+                    var ev = test.Evaluate(q, PointsOf(info), UnitOf(request.Setup.Kind));
+                    info.TestEvaluation = ev;
+                    var doc = TestResultWriter.Create(test, ev, MeasurementTitle(false), info.Folder, request.Result.MethodKey,
+                                                      warnings: request.Result.Warnings);
+                    info.TestResultFile = TestResultWriter.Write(info.Folder, doc);
+                    TestEvaluated?.Invoke(ev, info.Folder);
+                }
+                catch (Exception ex) { info.TestResultFile = null; TestError?.Invoke("Test sonucu yazılamadı: " + ex.Message); }
+            }
             return info;
+        }
+
+        // ── Test Ayarları ──
+
+        /// <summary>Test Ayarları anlık görüntüsü: ürün, Ölçüm Bilgileri, kullanılan cihazlar, kriterler (sekme kapalıysa null).</summary>
+        public TestSnapshot? Test { get; internal set; }
+
+        /// <summary>Kontrol bağlar: değerlendirme yapılınca Test Ayarları sekmesinde gösterilsin (değerlendirme, klasör).</summary>
+        internal Action<TestEvaluation, string?>? TestEvaluated { get; set; }
+        internal Action<string>? TestError { get; set; }
+
+        /// <summary>"TVR" ya da "RVS" (kriter dosyasındaki quantity).</summary>
+        public static string QuantityOf(AcousticMeasurementKind kind) => kind == AcousticMeasurementKind.Tvr ? "TVR" : "RVS";
+
+        public static string UnitOf(AcousticMeasurementKind kind) => kind == AcousticMeasurementKind.Tvr ? "dB re 1 µPa·m/V" : "dB re 1 V/µPa";
+
+        private string MeasurementTitle(bool substitutionResult) =>
+            Kind == AcousticMeasurementKind.Tvr ? "TVR"
+            : substitutionResult ? "RVS — referans hidrofonla karşılaştırma (yerine koyma) sonucu"
+            : "RVS — bilinen projektör";
+
+        /// <summary>Koşu satırlarından değerlendirme noktaları (results.json ile aynı).</summary>
+        public static List<TestPointInput> PointsOf(MeasurementRunInfo run) =>
+            run.Rows.Select(r => new TestPointInput(r.FrequencyHz, r.LevelDb, r.Quality == "OK",
+                                                    r.Quality == "OK" ? null : r.QualityReason, r.Quality == "OK" ? null : r.FaultSource)).ToList();
+
+        /// <summary>Yerine koyma sonucunu (M_test, RVS) Test Ayarları kriteriyle değerlendirir; Test yoksa DEĞERLENDİRİLMEDİ.</summary>
+        public TestEvaluation EvaluateSubstitution(SubstitutionResult result)
+        {
+            if (result == null) throw new ArgumentNullException(nameof(result));
+            var pts = result.Points.Select(p => new TestPointInput(p.FrequencyHz, p.SensitivityDb, p.IsValid,
+                                                                   p.IsValid ? null : string.Join("; ", p.Reasons), p.IsValid ? null : "Yöntem"));
+            return Test != null ? Test.Evaluate("RVS", pts, "dB re 1 V/µPa") : LimitCriteria.NotEvaluated("RVS", pts, "dB re 1 V/µPa");
+        }
+
+        /// <summary>
+        /// Yerine koyma sonucunu değerlendirir ve test koşusunun klasörüne test-result.json yazar (Test yoksa yazmaz, null döner).
+        /// </summary>
+        public string? WriteSubstitutionTestResult(SubstitutionResult result, string? calibrationFile = null, TestEvaluation? evaluation = null)
+        {
+            if (Test == null || result == null) return null;
+            var ev = evaluation ?? EvaluateSubstitution(result);
+            var doc = TestResultWriter.Create(Test, ev, MeasurementTitle(true), result.Test.Folder, result.Calibration.MethodKey,
+                                              result.Reference.Folder, calibrationFile, result.Warnings.Concat(result.Notes));
+            string path = TestResultWriter.Write(result.Test.Folder, doc);
+            TestEvaluated?.Invoke(ev, result.Test.Folder);
+            return path;
         }
 
         /// <summary>

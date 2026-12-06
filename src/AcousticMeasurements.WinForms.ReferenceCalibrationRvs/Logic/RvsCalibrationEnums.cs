@@ -56,6 +56,9 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
         PoolGeometry,
 
         /// <summary>Yerine Koyma oturumu (yalnız RVS + yerine koymada görünür).</summary>
-        Substitution
+        Substitution,
+
+        /// <summary>Test Ayarları (ürün, Ölçüm Bilgileri, cihazlar, kriterler).</summary>
+        TestSettings
     }
 }

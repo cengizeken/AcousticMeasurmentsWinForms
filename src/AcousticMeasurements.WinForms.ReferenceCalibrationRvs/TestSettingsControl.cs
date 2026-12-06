@@ -1,0 +1,849 @@
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Drawing;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using System.Windows.Forms;
+using AcousticMeasurements.Measurement.Testing;
+using AcousticMeasurements.Production.Logging;
+
+namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
+{
+    /// <summary>
+    /// Test Ayarları kontrolünün ölçüm tarafıyla konuştuğu yüz. Bileşik kontrol bunu kendisi uygular; kontrolü tek başına
+    /// kullanan uygulama kendi sınıfıyla uygulayabilir ya da boş bırakabilir (o zaman ürün uygulama / kaydetme yalnız
+    /// Ölçüm Bilgileri ve kriterleri etkiler).
+    /// </summary>
+    public interface ITestSettingsHost
+    {
+        /// <summary>Şimdiki ölçüm büyüklüğü: "TVR" ya da "RVS".</summary>
+        string CurrentQuantity { get; }
+
+        /// <summary>Sinyal planının pulse frekansları (Hz).</summary>
+        IReadOnlyList<double> CurrentFrequenciesHz { get; }
+
+        /// <summary>Seçili kalibrasyon dosyalarından cihaz satırları.</summary>
+        IReadOnlyList<TestDevice> GetCalibrationDevices();
+
+        /// <summary>Şimdiki ayarlar (tür, yöntem, reçete, sinyal planı) ürün şablonu olarak (kimlik boş).</summary>
+        ProductDefinition CaptureProduct();
+
+        /// <summary>Ürün şablonunun ölçüm ayarlarını uygular (tür, yöntem, reçete, sinyal planı).</summary>
+        void ApplyProduct(ProductDefinition product);
+    }
+
+    /// <summary>
+    /// Test Ayarları: ürün şablonu, Ölçüm Bilgileri, kullanılan cihazlar (kalibrasyondan + elle), geçti/kaldı kriterleri ve
+    /// son değerlendirme. C:\Repos-CIA "Test Ayarları" sekmesinin akustik ölçüme uyarlanmışı. Mantık UI'sızdır
+    /// (<see cref="TestSnapshot"/>, <see cref="LimitCriteria"/>, <see cref="ProductDefinition"/>).
+    /// </summary>
+    [ToolboxItem(true)]
+    public sealed class TestSettingsControl : UserControl
+    {
+        private const string LogSource = "Test Ayarları";
+
+        // ── Ürün ──
+        private readonly ComboBox _productCombo;
+        private readonly Button _applyProduct, _saveProduct, _reloadProducts, _openProducts;
+        private readonly Label _productSummary;
+
+        // ── Ölçüm Bilgileri ──
+        private readonly TextBox _operator, _project, _stock, _serial, _revision, _workOrder, _temperature, _description;
+
+        // ── Cihazlar ──
+        private readonly DataGridView _devices;
+        private readonly Label _expiredStrip;
+        private readonly Button _addDevice, _removeDevice, _refreshDevices;
+
+        // ── Kriterler ──
+        private readonly Label _criteriaLabel;
+        private readonly Button _loadCriteria, _clearCriteria, _templateCriteria;
+
+        // ── Sonuç ──
+        private readonly Label _overall;
+        private readonly Label _resultTitle;
+        private readonly DataGridView _result;
+        private readonly Button _openResultFolder;
+
+        private ITestSettingsHost? _host;
+        private ProductDefinition? _product;
+        private LimitCriteria? _criteria;
+        private readonly List<TestDevice> _calDevices = new List<TestDevice>();
+        private readonly List<TestDevice> _manualDevices = new List<TestDevice>();
+        private readonly HashSet<string> _unusedCalFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private TestEvaluation? _lastEvaluation;
+        private string? _lastResultFolder;
+        private bool _loading, _initialized;
+        private string _stateKey = "default", _productFolder = "", _criteriaFolder = "";
+        private bool _persist = true, _requireSerial = true, _blockExpired;
+
+        public TestSettingsControl()
+        {
+            // ── Ürün ──
+            _productCombo = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 380 };
+            _applyProduct = new Button { Text = "Uygula", AutoSize = true };
+            _saveProduct = new Button { Text = "Mevcut ayarlardan kaydet…", AutoSize = true };
+            _reloadProducts = new Button { Text = "Yenile", AutoSize = true };
+            _openProducts = new Button { Text = "Klasörü aç", AutoSize = true };
+            _productSummary = new Label { Dock = DockStyle.Fill, AutoEllipsis = true, ForeColor = SystemColors.GrayText };
+            var prodFlow = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false };
+            prodFlow.Controls.Add(new Label { Text = "Ürün şablonu:", AutoSize = true, Margin = new Padding(3, 8, 3, 3) });
+            prodFlow.Controls.AddRange(new Control[] { _productCombo, _applyProduct, _saveProduct, _reloadProducts, _openProducts });
+            var prodBox = Box("Ürün", Rows(new[] { 32, 24 }, prodFlow, _productSummary));
+
+            // ── Ölçüm Bilgileri ──
+            _operator = Tb(); _project = Tb(); _stock = Tb(); _serial = Tb(); _revision = Tb(); _workOrder = Tb();
+            _temperature = Tb();
+            _description = new TextBox { Dock = DockStyle.Fill, Multiline = true, ScrollBars = ScrollBars.Vertical };
+            var info = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 6, RowCount = 4 };
+            for (int c = 0; c < 3; c++) { info.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 130)); info.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.3f)); }
+            for (int r = 0; r < 3; r++) info.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
+            info.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            void F(int col, int row, string caption, Control box)
+            {
+                info.Controls.Add(new Label { Text = caption, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft }, col * 2, row);
+                info.Controls.Add(box, col * 2 + 1, row);
+            }
+            F(0, 0, "Operatör Adı:", _operator); F(1, 0, "Proje No:", _project); F(2, 0, "Stok No:", _stock);
+            F(0, 1, "Seri No:", _serial); F(1, 1, "Revizyon No:", _revision); F(2, 1, "İş Emri:", _workOrder);
+            F(0, 2, "Test Sıcaklığı (°C):", _temperature);
+            info.Controls.Add(new Label { Text = "Ortam sıcaklığı; yalnız rapora yazılır. Test başlama zamanı ölçüm başlarken kendiliğinden yazılır.",
+                                          Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, ForeColor = SystemColors.GrayText }, 2, 2);
+            info.SetColumnSpan(info.GetControlFromPosition(2, 2)!, 4);
+            info.Controls.Add(new Label { Text = "Açıklama:", Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft }, 0, 3);
+            info.Controls.Add(_description, 1, 3); info.SetColumnSpan(_description, 5);
+            _serial.BackColor = Color.FromArgb(255, 252, 230);
+            var infoBox = Box("Ölçüm Bilgileri", info);
+
+            // ── Cihazlar ──
+            _devices = Grid(readOnly: false);
+            _devices.Columns.Add(new DataGridViewCheckBoxColumn { Name = "used", HeaderText = "Kullanıldı", Width = 70 });
+            AddText(_devices, "name", "Cihaz Adı", 150); AddText(_devices, "type", "Tip No", 110); AddText(_devices, "ms", "MS-No", 110);
+            AddText(_devices, "sn", "Seri No", 100); AddText(_devices, "cal", "Kalibrasyon Tarihi", 110); AddText(_devices, "due", "Geçerlilik Bitişi", 110);
+            AddText(_devices, "state", "Kalibrasyon", 130, readOnly: true); AddText(_devices, "note", "Not", 160); AddText(_devices, "src", "Kaynak", 200, readOnly: true);
+            _expiredStrip = new Label
+            {
+                Dock = DockStyle.Fill, Visible = false, AutoEllipsis = true, TextAlign = ContentAlignment.MiddleLeft,
+                BackColor = Color.FromArgb(198, 40, 40), ForeColor = Color.White, Font = new Font(Font, FontStyle.Bold), Padding = new Padding(6, 0, 6, 0)
+            };
+            _addDevice = new Button { Text = "+ Cihaz ekle", AutoSize = true };
+            _removeDevice = new Button { Text = "Seçiliyi sil", AutoSize = true };
+            _refreshDevices = new Button { Text = "Kalibrasyondan yenile", AutoSize = true };
+            var devButtons = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false };
+            devButtons.Controls.AddRange(new Control[] { _addDevice, _removeDevice, _refreshDevices,
+                new Label { Text = "Transdüser / amfi / filtre satırları seçili kalibrasyon dosyalarından gelir (salt okunur). Diğer cihazları ekleyin; hücreye çift tıklayıp düzenleyin, tarih gg.aa.yyyy.",
+                            AutoSize = true, ForeColor = SystemColors.GrayText, Margin = new Padding(9, 8, 3, 3) } });
+            var devBox = Box("Kullanılan Cihazlar", Rows(new[] { 24, -1, 34 }, _expiredStrip, _devices, devButtons));
+
+            // ── Kriterler ──
+            _criteriaLabel = new Label { Dock = DockStyle.Fill, AutoEllipsis = true, TextAlign = ContentAlignment.MiddleLeft };
+            _loadCriteria = new Button { Text = "Yükle…", AutoSize = true };
+            _clearCriteria = new Button { Text = "Kaldır", AutoSize = true };
+            _templateCriteria = new Button { Text = "Şablon oluştur…", AutoSize = true };
+            var critFlow = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false };
+            critFlow.Controls.AddRange(new Control[] { _loadCriteria, _clearCriteria, _templateCriteria });
+            var critBox = Box("Geçti/Kaldı Kriterleri", Rows(new[] { 26, 34 }, _criteriaLabel, critFlow));
+
+            // ── Sonuç ──
+            _overall = new Label { Dock = DockStyle.Fill, Font = new Font(Font.FontFamily, 13f, FontStyle.Bold), TextAlign = ContentAlignment.MiddleLeft, Text = "—" };
+            _resultTitle = new Label { Dock = DockStyle.Fill, AutoEllipsis = true, TextAlign = ContentAlignment.MiddleLeft, ForeColor = SystemColors.GrayText };
+            _openResultFolder = new Button { Text = "Sonuç klasörünü aç", AutoSize = true, Enabled = false };
+            var resHead = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1 };
+            resHead.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 220));
+            resHead.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            resHead.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            resHead.Controls.Add(_overall, 0, 0); resHead.Controls.Add(_resultTitle, 1, 0); resHead.Controls.Add(_openResultFolder, 2, 0);
+            _result = Grid(readOnly: true);
+            AddText(_result, "f", "f (kHz)", 70); AddText(_result, "v", "Değer (dB)", 90); AddText(_result, "min", "Alt (dB)", 80);
+            AddText(_result, "max", "Üst (dB)", 80); AddText(_result, "verdict", "Durum", 80); AddText(_result, "rule", "Kural", 90);
+            AddText(_result, "note", "Not", 320);
+            var resBox = Box("Son Değerlendirme", Rows(new[] { 36, -1 }, resHead, _result));
+
+            var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 5, AutoScroll = true, Padding = new Padding(3) };
+            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 92));
+            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 160));
+            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 220));
+            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 92));
+            root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            root.Controls.Add(prodBox, 0, 0); root.Controls.Add(infoBox, 0, 1); root.Controls.Add(devBox, 0, 2);
+            root.Controls.Add(critBox, 0, 3); root.Controls.Add(resBox, 0, 4);
+            Controls.Add(root);
+            Size = new Size(1000, 760);
+
+            // ── Olaylar ──
+            foreach (var t in new[] { _operator, _project, _stock, _serial, _revision, _workOrder, _temperature, _description })
+                t.TextChanged += (s, e) => OnEdited();
+            _applyProduct.Click += (s, e) => ApplySelectedProduct();
+            _saveProduct.Click += (s, e) => SaveProductFromCurrent();
+            _reloadProducts.Click += (s, e) => ReloadProducts();
+            _openProducts.Click += (s, e) => OpenFolder(ProductCatalog.Resolve(_productFolder));
+            _productCombo.SelectedIndexChanged += (s, e) => UpdateProductSummary();
+            _addDevice.Click += (s, e) => { _manualDevices.Add(new TestDevice { Name = "Yeni cihaz" }); RebuildDevices(); OnEdited(); };
+            _removeDevice.Click += (s, e) => RemoveSelectedDevice();
+            _refreshDevices.Click += (s, e) => RefreshCalibrationDevices();
+            _devices.CellEndEdit += (s, e) => StoreDeviceRow(e.RowIndex);
+            _devices.CurrentCellDirtyStateChanged += (s, e) => { if (_devices.IsCurrentCellDirty && _devices.CurrentCell is DataGridViewCheckBoxCell) _devices.CommitEdit(DataGridViewDataErrorContexts.Commit); };
+            _devices.CellValueChanged += (s, e) => { if (e.RowIndex >= 0 && e.ColumnIndex == 0) StoreDeviceRow(e.RowIndex); };
+            _devices.DataError += (s, e) => e.ThrowException = false;
+            _loadCriteria.Click += (s, e) => PickCriteria();
+            _clearCriteria.Click += (s, e) => { SetCriteria(null); Log(LogLevel.Info, "Kriterler kaldırıldı."); };
+            _templateCriteria.Click += (s, e) => CreateCriteriaTemplate();
+            _openResultFolder.Click += (s, e) => { if (_lastResultFolder != null) OpenFolder(_lastResultFolder); };
+
+            UpdateCriteriaLabel();
+            UpdateButtons();
+        }
+
+        // ═══════════════════════════════════════════════════════════════════
+        //  Özellikler / olaylar
+        // ═══════════════════════════════════════════════════════════════════
+
+        /// <summary>Ölçüm tarafı (bileşik kontrol kendisi bağlar). null = tek başına kullanım.</summary>
+        [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public ITestSettingsHost? Host
+        {
+            get => _host;
+            set { _host = value; UpdateButtons(); if (_initialized) RefreshCalibrationDevices(); }
+        }
+
+        [Category("Davranış"), DefaultValue("default"), Description("Ayarların saklandığı anahtar (%AppData%\\AcousticMeasurements.Production\\TestSettings.<anahtar>.json).")]
+        public string StateKey { get => _stateKey; set => _stateKey = string.IsNullOrWhiteSpace(value) ? "default" : value.Trim(); }
+
+        [Category("Davranış"), DefaultValue(true), Description("Ölçüm Bilgileri, elle girilen cihazlar, kriter dosyası ve seçili ürün saklansın.")]
+        public bool PersistState { get => _persist; set => _persist = value; }
+
+        [Category("Davranış"), DefaultValue(""), Description("Ürün şablonu klasörü (*.mproduct). Boş = %AppData%\\AcousticMeasurements\\Products.")]
+        public string ProductFolder { get => _productFolder; set { _productFolder = value?.Trim() ?? ""; if (_initialized) ReloadProducts(); } }
+
+        [Category("Davranış"), DefaultValue(""), Description("Kriter dosyaları için varsayılan klasör. Boş = %AppData%\\AcousticMeasurements\\Criteria.")]
+        public string CriteriaFolder { get => _criteriaFolder; set => _criteriaFolder = value?.Trim() ?? ""; }
+
+        [Category("Davranış"), DefaultValue(true), Description("Seri No boşsa ölçüm başlamasın (hazır olma listesinde Eksik).")]
+        public bool RequireSerialNo { get => _requireSerial; set { _requireSerial = value; Changed?.Invoke(this, EventArgs.Empty); } }
+
+        [Category("Davranış"), DefaultValue(false), Description("Kalibrasyon süresi geçmiş cihaz ölçümü engellesin (Hata). false = Uyarı.")]
+        public bool BlockExpiredDevices { get => _blockExpired; set { _blockExpired = value; Changed?.Invoke(this, EventArgs.Empty); } }
+
+        /// <summary>Ölçüm Bilgileri, cihazlar, kriter ya da ürün değişti.</summary>
+        public event EventHandler? Changed;
+
+        public event EventHandler<LogMessageEventArgs>? LogMessage;
+
+        /// <summary>Seçili / uygulanmış ürün şablonu.</summary>
+        [Browsable(false)]
+        public ProductDefinition? Product => _product;
+
+        /// <summary>Yüklü kriterler.</summary>
+        [Browsable(false)]
+        public LimitCriteria? Criteria => _criteria;
+
+        /// <summary>Son değerlendirme.</summary>
+        [Browsable(false)]
+        public TestEvaluation? LastEvaluation => _lastEvaluation;
+
+        /// <summary>Ekrandaki Ölçüm Bilgileri (kopya).</summary>
+        public TestInfo GetInfo() => new TestInfo
+        {
+            OperatorName = _operator.Text.Trim(), ProjectNo = _project.Text.Trim(), StockNo = _stock.Text.Trim(), SerialNo = _serial.Text.Trim(),
+            RevisionNo = _revision.Text.Trim(), WorkOrder = _workOrder.Text.Trim(), TestTemperature = _temperature.Text.Trim(),
+            Description = _description.Text.Trim(), Extra = new Dictionary<string, string>(_extraInfo)
+        };
+        private Dictionary<string, string> _extraInfo = new Dictionary<string, string>();
+
+        /// <summary>Ölçüm Bilgilerini koddan doldurur (ör. kendi iş emri sisteminizden).</summary>
+        public void SetInfo(TestInfo info)
+        {
+            if (info == null) return;
+            _loading = true;
+            try
+            {
+                _operator.Text = info.OperatorName; _project.Text = info.ProjectNo; _stock.Text = info.StockNo; _serial.Text = info.SerialNo;
+                _revision.Text = info.RevisionNo; _workOrder.Text = info.WorkOrder; _temperature.Text = info.TestTemperature;
+                _description.Text = info.Description;
+                _extraInfo = info.Extra != null ? new Dictionary<string, string>(info.Extra) : new Dictionary<string, string>();
+            }
+            finally { _loading = false; }
+            OnEdited();
+        }
+
+        /// <summary>Seri No'yu koddan verir (barkod okuyucu vb.).</summary>
+        public void SetSerialNo(string serialNo) { _serial.Text = serialNo ?? ""; }
+
+        /// <summary>Bütün cihaz satırları (kalibrasyon + elle; kullanılmayanlar dahil).</summary>
+        public IReadOnlyList<TestDevice> GetDevices() =>
+            _calDevices.Select(d => { var c = d.Clone(); c.Used = !_unusedCalFiles.Contains(d.CalibrationFile ?? ""); return c; })
+                       .Concat(_manualDevices.Select(d => d.Clone())).ToList();
+
+        /// <summary>Ölçüm başında dondurulacak anlık görüntü.</summary>
+        public TestSnapshot CreateSnapshot() => new TestSnapshot
+        {
+            Product = _product, Info = GetInfo(), Devices = GetDevices().ToList(), Criteria = _criteria, TakenAt = DateTime.Now
+        };
+
+        // ═══════════════════════════════════════════════════════════════════
+        //  Yaşam döngüsü
+        // ═══════════════════════════════════════════════════════════════════
+
+        private bool IsDesignTime => DesignMode || LicenseManager.UsageMode == LicenseUsageMode.Designtime || (Site?.DesignMode ?? false);
+
+        protected override void OnLoad(EventArgs e)
+        {
+            base.OnLoad(e);
+            Start();
+            var form = FindForm();
+            if (form != null && !_closingHooked) { _closingHooked = true; form.FormClosing += (s, ev) => SaveState(); }
+        }
+        private bool _closingHooked;
+
+        /// <summary>Kalıcı durumu ve ürün listesini yükler. Load'da kendiliğinden çağrılır; tekrar çağrılması zararsızdır.</summary>
+        public void Start()
+        {
+            if (IsDesignTime || _initialized) return;
+            _initialized = true;
+            LoadState();
+            ReloadProducts();
+            RefreshCalibrationDevices();
+        }
+
+        private string StatePath =>
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "AcousticMeasurements.Production",
+                         "TestSettings." + Safe(_stateKey) + ".json");
+
+        private sealed class State
+        {
+            public TestInfo? Info { get; set; }
+            public List<TestDevice>? ManualDevices { get; set; }
+            public List<string>? UnusedCalibrationFiles { get; set; }
+            public string? CriteriaFile { get; set; }
+            public string? ProductId { get; set; }
+        }
+
+        private void LoadState()
+        {
+            if (!_persist || !File.Exists(StatePath)) return;
+            State? st = null;
+            try { st = JsonSerializer.Deserialize<State>(File.ReadAllText(StatePath), TestJson.Options); }
+            catch (Exception ex) { Log(LogLevel.Warning, "Test Ayarları okunamadı: " + ex.Message); }
+            if (st == null) return;
+            if (st.Info != null) SetInfo(st.Info);
+            _manualDevices.Clear();
+            if (st.ManualDevices != null) _manualDevices.AddRange(st.ManualDevices.Select(d => { d.Source = TestDeviceSource.Manual; return d; }));
+            _unusedCalFiles.Clear();
+            if (st.UnusedCalibrationFiles != null) foreach (var f in st.UnusedCalibrationFiles) _unusedCalFiles.Add(f);
+            if (!string.IsNullOrWhiteSpace(st.ProductId))
+            {
+                try { _product = ProductCatalog.Find(_productFolder, st.ProductId); } catch { _product = null; }
+            }
+            if (!string.IsNullOrWhiteSpace(st.CriteriaFile))
+            {
+                try
+                {
+                    if (st.CriteriaFile!.EndsWith("#criteria", StringComparison.Ordinal)) _criteria = _product?.Criteria;
+                    else if (File.Exists(st.CriteriaFile)) _criteria = LimitCriteria.Load(st.CriteriaFile);
+                    else Log(LogLevel.Warning, "Son kriter dosyası bulunamadı: " + st.CriteriaFile);
+                }
+                catch (Exception ex) { Log(LogLevel.Warning, "Son kriter dosyası yüklenemedi: " + ex.Message); }
+            }
+            RebuildDevices();
+            UpdateCriteriaLabel();
+        }
+
+        /// <summary>Durumu yazar (form kapanırken kendiliğinden).</summary>
+        public void SaveState()
+        {
+            if (!_persist || IsDesignTime || !_initialized) return;
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(StatePath)!);
+                var st = new State
+                {
+                    Info = GetInfo(),
+                    ManualDevices = _manualDevices.ToList(),
+                    UnusedCalibrationFiles = _unusedCalFiles.ToList(),
+                    CriteriaFile = _criteria?.SourceFile,
+                    ProductId = _product?.Id
+                };
+                File.WriteAllText(StatePath, JsonSerializer.Serialize(st, TestJson.Options));
+            }
+            catch (Exception ex) { Log(LogLevel.Warning, "Test Ayarları kaydedilemedi: " + ex.Message); }
+        }
+
+        // ═══════════════════════════════════════════════════════════════════
+        //  Ürün
+        // ═══════════════════════════════════════════════════════════════════
+
+        private sealed class ProductItem
+        {
+            public ProductItem(ProductDefinition p) { Product = p; }
+            public ProductDefinition Product { get; }
+            public override string ToString() => Product.DisplayName;
+        }
+
+        /// <summary>Ürün klasörünü yeniden okur.</summary>
+        public void ReloadProducts()
+        {
+            var errors = new List<string>();
+            IReadOnlyList<ProductDefinition> list;
+            try { list = ProductCatalog.List(_productFolder, errors); }
+            catch (Exception ex) { list = Array.Empty<ProductDefinition>(); errors.Add(ex.Message); }
+            foreach (var e in errors) Log(LogLevel.Warning, "Ürün dosyası okunamadı: " + e);
+            _productCombo.BeginUpdate();
+            try
+            {
+                _productCombo.Items.Clear();
+                foreach (var p in list) _productCombo.Items.Add(new ProductItem(p));
+                if (_product != null)
+                {
+                    for (int i = 0; i < _productCombo.Items.Count; i++)
+                        if (string.Equals(((ProductItem)_productCombo.Items[i]!).Product.Id, _product.Id, StringComparison.OrdinalIgnoreCase)) { _productCombo.SelectedIndex = i; break; }
+                }
+                else if (_productCombo.Items.Count > 0) _productCombo.SelectedIndex = 0;
+            }
+            finally { _productCombo.EndUpdate(); }
+            UpdateProductSummary();
+            UpdateButtons();
+        }
+
+        private ProductDefinition? SelectedProduct => (_productCombo.SelectedItem as ProductItem)?.Product;
+
+        private void UpdateProductSummary()
+        {
+            var p = SelectedProduct;
+            if (p == null) { _productSummary.Text = "Ürün şablonu yok — \"Mevcut ayarlardan kaydet…\" ile oluşturun."; return; }
+            string method = p.Measurement == "TVR" ? "" : p.RvsMethod == "ReferenceSubstitution" ? " · yerine koyma" : " · bilinen projektör";
+            string crit = p.Criteria != null ? "kriter: " + p.Criteria : !string.IsNullOrWhiteSpace(p.CriteriaFile) ? "kriter dosyası: " + p.CriteriaFile : "kriter yok";
+            string signal = p.Signal.HasValue ? "sinyal planı var" : "sinyal planı yok";
+            string applied = _product != null && string.Equals(_product.Id, p.Id, StringComparison.OrdinalIgnoreCase) ? "UYGULANDI · " : "";
+            _productSummary.Text = $"{applied}{p.Measurement}{method} · reçete: {(string.IsNullOrWhiteSpace(p.RecipeKey) ? "varsayılan" : p.RecipeKey)} · {signal} · {crit}";
+        }
+
+        private void ApplySelectedProduct()
+        {
+            var p = SelectedProduct;
+            if (p == null) return;
+            try { ApplyProduct(p); }
+            catch (Exception ex) { Error("Ürün uygulanamadı", ex); }
+        }
+
+        /// <summary>
+        /// Ürün şablonunu uygular: ölçüm ayarları (host varsa: tür, yöntem, reçete, sinyal planı), kriterler, varsayılan Ölçüm
+        /// Bilgileri (dolu alanlar; Seri No / Operatör / İş Emri korunur).
+        /// </summary>
+        public void ApplyProduct(ProductDefinition product)
+        {
+            if (product == null) throw new ArgumentNullException(nameof(product));
+            var criteria = product.ResolveCriteria();       // önce dosya hatasını yakala
+            _host?.ApplyProduct(product);
+            _product = product;
+            SetCriteria(criteria, silent: true);
+            var d = product.DefaultInfo;
+            if (d != null)
+            {
+                _loading = true;
+                try
+                {
+                    void Set(TextBox t, string? v) { if (!string.IsNullOrWhiteSpace(v)) t.Text = v; }
+                    Set(_project, d.ProjectNo); Set(_stock, string.IsNullOrWhiteSpace(d.StockNo) ? product.Id : d.StockNo);
+                    Set(_revision, string.IsNullOrWhiteSpace(d.RevisionNo) ? product.Revision : d.RevisionNo);
+                    Set(_temperature, d.TestTemperature); Set(_description, d.Description);
+                }
+                finally { _loading = false; }
+            }
+            else if (string.IsNullOrWhiteSpace(_stock.Text)) { _loading = true; try { _stock.Text = product.Id; } finally { _loading = false; } }
+            UpdateProductSummary();
+            Log(LogLevel.Info, $"Ürün şablonu uygulandı: {product.DisplayName}" + (criteria != null ? " · kriter " + criteria : ""));
+            OnEdited();
+        }
+
+        private void SaveProductFromCurrent()
+        {
+            if (_host == null) return;
+            ProductDefinition p;
+            try { p = _host.CaptureProduct(); }
+            catch (Exception ex) { Error("Mevcut ayarlar alınamadı", ex); return; }
+            var info = GetInfo();
+            string id0 = _product?.Id ?? (string.IsNullOrWhiteSpace(info.StockNo) ? "" : info.StockNo);
+            using (var dlg = new ProductDialog(id0, _product?.Name ?? "", _product?.Model ?? "", string.IsNullOrWhiteSpace(info.RevisionNo) ? _product?.Revision ?? "" : info.RevisionNo))
+            {
+                if (dlg.ShowDialog(FindForm()) != DialogResult.OK) return;
+                p.Id = dlg.EnteredId; p.Name = dlg.EnteredName; p.Model = dlg.EnteredModel; p.Revision = dlg.EnteredRevision;
+            }
+            p.Author = Environment.UserName;
+            p.Criteria = _criteria;
+            p.CriteriaFile = null;
+            p.DefaultInfo = new TestInfo
+            {
+                ProjectNo = info.ProjectNo, StockNo = info.StockNo, RevisionNo = info.RevisionNo, Description = info.Description
+            };
+            try
+            {
+                string path = Path.Combine(ProductCatalog.Resolve(_productFolder), ProductDefinition.SafeFileName(p.Id) + ProductDefinition.FileExtension);
+                if (File.Exists(path) && MessageBox.Show(FindForm(), $"\"{p.Id}\" ürünü zaten var. Üzerine yazılsın mı?", "Ürün şablonu",
+                        MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+                ProductCatalog.Save(_productFolder, p);
+                _product = p;
+                ReloadProducts();
+                Log(LogLevel.Info, "Ürün şablonu kaydedildi: " + path);
+            }
+            catch (Exception ex) { Error("Ürün kaydedilemedi", ex); }
+        }
+
+        // ═══════════════════════════════════════════════════════════════════
+        //  Cihazlar
+        // ═══════════════════════════════════════════════════════════════════
+
+        /// <summary>Kalibrasyon satırlarını host'tan yeniden alır (kalibrasyon seçimi değişince bileşik kontrol çağırır).</summary>
+        public void RefreshCalibrationDevices()
+        {
+            if (InvokeRequired) { try { BeginInvoke(new Action(RefreshCalibrationDevices)); } catch (InvalidOperationException) { } return; }
+            _calDevices.Clear();
+            if (_host != null)
+            {
+                try { _calDevices.AddRange(_host.GetCalibrationDevices()); }
+                catch (Exception ex) { Log(LogLevel.Warning, "Kalibrasyon cihazları alınamadı: " + ex.Message); }
+            }
+            RebuildDevices();
+        }
+
+        private void RebuildDevices()
+        {
+            _loading = true;
+            try
+            {
+                _devices.Rows.Clear();
+                var now = DateTime.Today;
+                foreach (var d in _calDevices)
+                {
+                    bool used = !_unusedCalFiles.Contains(d.CalibrationFile ?? "");
+                    int i = _devices.Rows.Add(used, d.Name, d.TypeNo, d.MsNo, d.SerialNo, Date(d.CalibrationDate), Date(d.CalibrationDueDate),
+                                              d.CalibrationStatus(now), "Kalibrasyon: " + d.CalibrationFile, d.Note);
+                    var row = _devices.Rows[i];
+                    row.Tag = d;
+                    for (int c = 1; c < row.Cells.Count; c++) row.Cells[c].ReadOnly = true;
+                    row.DefaultCellStyle.BackColor = Color.FromArgb(245, 248, 252);
+                    PaintState(row, d, now);
+                }
+                foreach (var d in _manualDevices)
+                {
+                    int i = _devices.Rows.Add(d.Used, d.Name, d.TypeNo, d.MsNo, d.SerialNo, Date(d.CalibrationDate), Date(d.CalibrationDueDate),
+                                              d.CalibrationStatus(now), "Elle", d.Note);
+                    _devices.Rows[i].Tag = d;
+                    PaintState(_devices.Rows[i], d, now);
+                }
+            }
+            finally { _loading = false; }
+            UpdateExpiredStrip();
+            UpdateButtons();
+        }
+
+        private void UpdateExpiredStrip()
+        {
+            var now = DateTime.Today;
+            var expired = GetDevices().Where(d => d.Used && d.IsCalibrationValid(now) == false).Select(d => d.ToString()).ToList();
+            _expiredStrip.Visible = expired.Count > 0;
+            _expiredStrip.Text = expired.Count > 0 ? "Kalibrasyonu geçmiş cihaz kullanılıyor: " + string.Join(", ", expired) : "";
+        }
+
+        private static void PaintState(DataGridViewRow row, TestDevice d, DateTime now)
+        {
+            var cell = row.Cells["state"];
+            cell.Style.ForeColor = d.IsCalibrationValid(now) switch
+            {
+                false => Color.FromArgb(198, 40, 40),
+                true when (d.CalibrationDueDate!.Value.Date - now).TotalDays <= 30 => Color.FromArgb(200, 120, 0),
+                true => Color.FromArgb(46, 125, 50),
+                _ => SystemColors.GrayText
+            };
+            if (d.IsCalibrationValid(now) == false) cell.Style.Font = new Font(row.DataGridView!.Font, FontStyle.Bold);
+        }
+
+        private void StoreDeviceRow(int index)
+        {
+            if (_loading || index < 0 || index >= _devices.Rows.Count) return;
+            var row = _devices.Rows[index];
+            if (!(row.Tag is TestDevice d)) return;
+            bool used = Convert.ToBoolean(row.Cells["used"].Value ?? false, CultureInfo.InvariantCulture);
+            if (d.Source == TestDeviceSource.Calibration)
+            {
+                if (used) _unusedCalFiles.Remove(d.CalibrationFile ?? ""); else _unusedCalFiles.Add(d.CalibrationFile ?? "");
+            }
+            else
+            {
+                d.Used = used;
+                d.Name = Cell(row, "name"); d.TypeNo = Cell(row, "type"); d.MsNo = Cell(row, "ms"); d.SerialNo = Cell(row, "sn"); d.Note = Cell(row, "note");
+                d.CalibrationDate = ParseDate(Cell(row, "cal"), out bool okCal);
+                d.CalibrationDueDate = ParseDate(Cell(row, "due"), out bool okDue);
+                if (!okCal || !okDue) Log(LogLevel.Warning, $"{d.Name}: tarih okunamadı (gg.aa.yyyy).");
+                _loading = true;
+                try
+                {
+                    row.Cells["cal"].Value = Date(d.CalibrationDate);
+                    row.Cells["due"].Value = Date(d.CalibrationDueDate);
+                    row.Cells["state"].Value = d.CalibrationStatus(DateTime.Today);
+                    PaintState(row, d, DateTime.Today);
+                }
+                finally { _loading = false; }
+            }
+            UpdateExpiredStrip();
+            OnEdited();
+        }
+
+        private void RemoveSelectedDevice()
+        {
+            if (_devices.CurrentRow?.Tag is TestDevice d && d.Source == TestDeviceSource.Manual)
+            {
+                _manualDevices.Remove(d);
+                RebuildDevices();
+                OnEdited();
+            }
+        }
+
+        // ═══════════════════════════════════════════════════════════════════
+        //  Kriterler
+        // ═══════════════════════════════════════════════════════════════════
+
+        private string CriteriaDir =>
+            string.IsNullOrWhiteSpace(_criteriaFolder)
+                ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "AcousticMeasurements", "Criteria")
+                : _criteriaFolder;
+
+        /// <summary>Kriter dosyasını yükler (hatalıysa sorunlar <see cref="InvalidDataException"/> içinde).</summary>
+        public void LoadCriteria(string path)
+        {
+            var c = LimitCriteria.Load(path);
+            SetCriteria(c);
+        }
+
+        /// <summary>Kriterleri değiştirir (null = kaldır).</summary>
+        public void SetCriteria(LimitCriteria? criteria) => SetCriteria(criteria, silent: false);
+
+        private void SetCriteria(LimitCriteria? criteria, bool silent)
+        {
+            _criteria = criteria;
+            UpdateCriteriaLabel();
+            if (!silent && criteria != null) Log(LogLevel.Info, "Kriter yüklendi: " + criteria + " (" + Path.GetFileName(criteria.SourceFile ?? "") + ")");
+            OnEdited();
+        }
+
+        private void UpdateCriteriaLabel()
+        {
+            var c = _criteria;
+            _criteriaLabel.Text = c == null
+                ? "Kriter yüklü değil — ölçümler değerlendirilmez (DEĞERLENDİRİLMEDİ)."
+                : $"{c} · {string.Join(", ", c.Rules.Select(r => r.Id + " (" + r.Quantity + " " + TestFormat.Khz(r.Range.MinHz) + "–" + TestFormat.Khz(r.Range.MaxHz) + " kHz)"))}" +
+                  (c.RequiredFrequenciesHz.Count > 0 ? $" · {c.RequiredFrequenciesHz.Count} zorunlu frekans" : "") +
+                  (string.IsNullOrWhiteSpace(c.SourceFile) ? "" : " · " + Path.GetFileName(c.SourceFile));
+            _criteriaLabel.ForeColor = c == null ? SystemColors.GrayText : SystemColors.ControlText;
+            _clearCriteria.Enabled = c != null;
+        }
+
+        private void PickCriteria()
+        {
+            using var dlg = new OpenFileDialog
+            {
+                Title = "Geçti/kaldı kriter dosyası",
+                Filter = "Kriter dosyası (*.mcriteria;*.json)|*.mcriteria;*.json|Tüm dosyalar (*.*)|*.*"
+            };
+            if (Directory.Exists(CriteriaDir)) dlg.InitialDirectory = CriteriaDir;
+            if (dlg.ShowDialog(FindForm()) != DialogResult.OK) return;
+            try { LoadCriteria(dlg.FileName); }
+            catch (Exception ex) { Error("Kriter dosyası yüklenemedi", ex); }
+        }
+
+        private void CreateCriteriaTemplate()
+        {
+            string q = _host?.CurrentQuantity ?? (_lastEvaluation?.Quantity ?? "RVS");
+            var freqs = _host?.CurrentFrequenciesHz ?? (IReadOnlyList<double>)(_lastEvaluation?.Points.Select(p => p.FrequencyHz).ToList() ?? new List<double>());
+            var measured = _lastEvaluation != null && string.Equals(_lastEvaluation.Quantity, q, StringComparison.OrdinalIgnoreCase)
+                ? _lastEvaluation.Points.Select(p => new TestPointInput(p.FrequencyHz, p.ValueDb, p.IsValid)).ToList()
+                : null;
+            string unit = q == "TVR" ? "dB re 1 µPa·m/V" : "dB re 1 V/µPa";
+            var t = LimitCriteria.CreateTemplate(q, unit, freqs, measured, 3.0, (_product?.DisplayName ?? "Yeni") + " " + q + " kabul");
+            using var dlg = new SaveFileDialog
+            {
+                Title = "Kriter şablonu",
+                Filter = "Kriter dosyası (*.mcriteria)|*.mcriteria|JSON (*.json)|*.json",
+                FileName = ProductDefinition.SafeFileName((_product?.Id ?? "yeni") + "-" + q) + LimitCriteria.FileExtension
+            };
+            try { Directory.CreateDirectory(CriteriaDir); dlg.InitialDirectory = CriteriaDir; } catch { }
+            if (dlg.ShowDialog(FindForm()) != DialogResult.OK) return;
+            try
+            {
+                t.Save(dlg.FileName, includeNulls: measured == null);
+                string how = measured != null
+                    ? "Anma eğrisi son ölçümden, ± 3 dB. Toleransları ve zorunlu frekansları düzenleyip yükleyin."
+                    : "Sınırlar boş (minDb / maxDb: null). Doldurup yükleyin; doldurulmadan yüklenmez.";
+                Log(LogLevel.Info, "Kriter şablonu yazıldı: " + dlg.FileName);
+                MessageBox.Show(FindForm(), "Şablon yazıldı:\n" + dlg.FileName + "\n\n" + how, "Kriter şablonu", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            catch (Exception ex) { Error("Şablon yazılamadı", ex); }
+        }
+
+        // ═══════════════════════════════════════════════════════════════════
+        //  Sonuç
+        // ═══════════════════════════════════════════════════════════════════
+
+        /// <summary>Değerlendirmeyi gösterir (herhangi bir iş parçacığından çağrılabilir).</summary>
+        public void ShowEvaluation(TestEvaluation evaluation, string? title = null, string? resultFolder = null)
+        {
+            if (evaluation == null) return;
+            if (InvokeRequired) { try { BeginInvoke(new Action(() => ShowEvaluation(evaluation, title, resultFolder))); } catch (InvalidOperationException) { } return; }
+            _lastEvaluation = evaluation;
+            _lastResultFolder = resultFolder;
+            _overall.Text = evaluation.OverallText;
+            _overall.ForeColor = evaluation.Overall switch
+            {
+                TestOverall.Pass => Color.FromArgb(46, 125, 50),
+                TestOverall.Fail => Color.FromArgb(198, 40, 40),
+                TestOverall.Incomplete => Color.FromArgb(200, 120, 0),
+                _ => SystemColors.GrayText
+            };
+            _resultTitle.Text = (title ?? evaluation.Quantity) + " · " + evaluation.Summary +
+                                (resultFolder == null ? "" : " · " + Path.GetFileName(resultFolder.TrimEnd('\\', '/')));
+            _openResultFolder.Enabled = resultFolder != null && Directory.Exists(resultFolder);
+            _result.Rows.Clear();
+            foreach (var p in evaluation.Points)
+            {
+                int i = _result.Rows.Add(TestFormat.Khz(p.FrequencyHz), p.IsValid ? TestFormat.Db(p.ValueDb) : "HATALI",
+                    double.IsNaN(p.MinDb) ? "" : TestFormat.Db(p.MinDb), double.IsNaN(p.MaxDb) ? "" : TestFormat.Db(p.MaxDb),
+                    !p.IsValid && p.Verdict != TestVerdict.Pass ? "HATALI" : TestFormat.Verdict(p.Verdict), p.RuleIds ?? "",
+                    p.Note ?? (p.IsValid ? "" : (p.FaultSource ?? "") + " " + (p.Reason ?? "")));
+                var c = _result.Rows[i].Cells["verdict"];
+                c.Style.ForeColor = p.Verdict == TestVerdict.Pass ? Color.FromArgb(46, 125, 50) : p.Verdict == TestVerdict.Fail ? Color.FromArgb(198, 40, 40) : SystemColors.GrayText;
+                if (p.Verdict == TestVerdict.Fail) _result.Rows[i].DefaultCellStyle.BackColor = Color.FromArgb(255, 235, 235);
+            }
+            Log(evaluation.Overall == TestOverall.Fail ? LogLevel.Warning : LogLevel.Info, $"Değerlendirme: {evaluation.Summary}");
+        }
+
+        // ═══════════════════════════════════════════════════════════════════
+        //  Yardımcılar
+        // ═══════════════════════════════════════════════════════════════════
+
+        private void OnEdited()
+        {
+            if (_loading) return;
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
+
+        private void UpdateButtons()
+        {
+            _saveProduct.Enabled = _host != null;
+            _applyProduct.Enabled = _productCombo.Items.Count > 0;
+            _removeDevice.Enabled = _manualDevices.Count > 0;
+            _refreshDevices.Enabled = _host != null;
+        }
+
+        private void OpenFolder(string folder)
+        {
+            try
+            {
+                Directory.CreateDirectory(folder);
+                Process.Start(new ProcessStartInfo { FileName = folder, UseShellExecute = true });
+            }
+            catch (Exception ex) { Error("Klasör açılamadı", ex); }
+        }
+
+        private void Error(string title, Exception ex)
+        {
+            Log(LogLevel.Error, title + ": " + ex.Message);
+            MessageBox.Show(FindForm(), ex.Message, title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+
+        private void Log(LogLevel level, string message) =>
+            LogMessage?.Invoke(this, new LogMessageEventArgs(new LogEntry(level, LogSource, message)));
+
+        private static string Safe(string key)
+        {
+            string s = key;
+            foreach (char c in Path.GetInvalidFileNameChars()) s = s.Replace(c, '_');
+            return s;
+        }
+
+        private static string Date(DateTime? d) => d.HasValue ? d.Value.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture) : "";
+
+        private static DateTime? ParseDate(string s, out bool ok)
+        {
+            ok = true;
+            if (string.IsNullOrWhiteSpace(s)) return null;
+            string[] formats = { "dd.MM.yyyy", "d.M.yyyy", "yyyy-MM-dd", "dd/MM/yyyy" };
+            if (DateTime.TryParseExact(s.Trim(), formats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)) return d;
+            ok = false;
+            return null;
+        }
+
+        private static string Cell(DataGridViewRow row, string col) => Convert.ToString(row.Cells[col].Value, CultureInfo.InvariantCulture)?.Trim() ?? "";
+
+        private static TextBox Tb() => new TextBox { Dock = DockStyle.Fill };
+
+        private static GroupBox Box(string title, Control content)
+        {
+            var g = new GroupBox { Text = title, Dock = DockStyle.Fill, Padding = new Padding(6, 3, 6, 3) };
+            content.Dock = DockStyle.Fill;
+            g.Controls.Add(content);
+            return g;
+        }
+
+        /// <summary>Sabit yükseklikli satırlar; -1 = kalan alan.</summary>
+        private static TableLayoutPanel Rows(int[] heights, params Control[] controls)
+        {
+            var t = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = heights.Length };
+            foreach (int h in heights) t.RowStyles.Add(h < 0 ? new RowStyle(SizeType.Percent, 100) : new RowStyle(SizeType.Absolute, h));
+            for (int i = 0; i < controls.Length; i++) { controls[i].Dock = DockStyle.Fill; t.Controls.Add(controls[i], 0, i); }
+            return t;
+        }
+
+        private static DataGridView Grid(bool readOnly) => new DataGridView
+        {
+            Dock = DockStyle.Fill, AllowUserToAddRows = false, AllowUserToDeleteRows = false, RowHeadersVisible = false,
+            ReadOnly = readOnly, SelectionMode = DataGridViewSelectionMode.FullRowSelect, MultiSelect = false,
+            BackgroundColor = SystemColors.Window, AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.None
+        };
+
+        private static void AddText(DataGridView g, string name, string header, int width, bool readOnly = false) =>
+            g.Columns.Add(new DataGridViewTextBoxColumn { Name = name, HeaderText = header, Width = width, ReadOnly = readOnly, SortMode = DataGridViewColumnSortMode.NotSortable });
+
+        // ═══════════════════════════════════════════════════════════════════
+        //  Ürün kaydetme iletişim kutusu
+        // ═══════════════════════════════════════════════════════════════════
+
+        private sealed class ProductDialog : Form
+        {
+            private readonly TextBox _id, _name, _model, _rev;
+
+            public ProductDialog(string id, string name, string model, string revision)
+            {
+                Text = "Ürün şablonu olarak kaydet";
+                FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = MinimizeBox = false; ShowIcon = false;
+                StartPosition = FormStartPosition.CenterParent;
+                Size = new Size(520, 250);
+                _id = new TextBox { Dock = DockStyle.Fill, Text = id }; _name = new TextBox { Dock = DockStyle.Fill, Text = name };
+                _model = new TextBox { Dock = DockStyle.Fill, Text = model }; _rev = new TextBox { Dock = DockStyle.Fill, Text = revision };
+                var t = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 6, Padding = new Padding(9) };
+                t.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 170)); t.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+                for (int r = 0; r < 6; r++) t.RowStyles.Add(new RowStyle(SizeType.Absolute, r == 4 ? 34 : 28));
+                void R(int r, string c, Control box) { t.Controls.Add(new Label { Text = c, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft }, 0, r); t.Controls.Add(box, 1, r); }
+                R(0, "Kimlik (stok / parça no):", _id); R(1, "Ad:", _name); R(2, "Model:", _model); R(3, "Revizyon:", _rev);
+                var ok = new Button { Text = "Kaydet", DialogResult = DialogResult.OK, AutoSize = true };
+                var cancel = new Button { Text = "Vazgeç", DialogResult = DialogResult.Cancel, AutoSize = true };
+                var f = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft };
+                f.Controls.Add(cancel); f.Controls.Add(ok);
+                t.Controls.Add(f, 0, 4); t.SetColumnSpan(f, 2);
+                Controls.Add(t);
+                AcceptButton = ok; CancelButton = cancel;
+                ok.Click += (s, e) =>
+                {
+                    if (string.IsNullOrWhiteSpace(_id.Text)) { MessageBox.Show(this, "Kimlik boş olamaz.", Text); DialogResult = DialogResult.None; }
+                };
+            }
+
+            public string EnteredId => _id.Text.Trim();
+            public string EnteredName => _name.Text.Trim();
+            public string EnteredModel => _model.Text.Trim();
+            public string EnteredRevision => _rev.Text.Trim();
+        }
+    }
+}

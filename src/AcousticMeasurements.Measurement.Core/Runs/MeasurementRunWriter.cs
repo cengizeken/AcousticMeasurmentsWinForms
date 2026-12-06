@@ -55,6 +55,9 @@ namespace AcousticMeasurements.Measurement.Runs
         /// <summary>Yerine koyma (RVS karşılaştırma) koşusu; null = bilinen projektör / TVR.</summary>
         public RvsComparisonSetup? Comparison { get; set; }
 
+        /// <summary>Test bilgisi (ürün, Ölçüm Bilgileri, cihazlar, kriterler) — manifest "Test" bloğu. null = yazılmaz.</summary>
+        public AcousticMeasurements.Measurement.Testing.TestSnapshot? Test { get; set; }
+
         /// <summary>Kayıt kökü; null = C:\Repos varsayılanı (%AppData%\PulseSweep) — Workbench "Kayıtlar" sekmesiyle aynı.</summary>
         public string? Root { get; set; }
 
@@ -98,6 +101,12 @@ namespace AcousticMeasurements.Measurement.Runs
 
         /// <summary>Yerine koyma oturumunun "sıradaki adım" mesajı (RvsCalibrationContext.SaveRun doldurur; null = oturum yok).</summary>
         public string? SubstitutionMessage { get; set; }
+
+        /// <summary>Test Ayarları kullanıldıysa bu koşunun geçti/kaldı değerlendirmesi (RvsCalibrationContext.Save doldurur).</summary>
+        public AcousticMeasurements.Measurement.Testing.TestEvaluation? TestEvaluation { get; set; }
+
+        /// <summary>Yazılan test-result.json yolu (yoksa null).</summary>
+        public string? TestResultFile { get; set; }
     }
 
     /// <summary>
@@ -137,6 +146,7 @@ namespace AcousticMeasurements.Measurement.Runs
 
             string dir = req.ExplicitRunFolder ?? MeasurementRunStore.NewRunFolder(
                 MeasurementRunStore.ResolveRoot(req.Root), prof.Code, req.StartedAt, digital ? ChainTagDigital : ChainTagDaq);
+            if (req.ExplicitRunFolder == null) dir = UniqueRunFolder(dir);   // aynı saniyede iki koşu birbirinin üstüne yazmasın
             Directory.CreateDirectory(dir);
 
             // ── Segmentler: gerçekte kullanılan PA / RX zinciri kazançlarıyla (Offline Analysis, kalibrasyon yüklü değilse bunları kullanır) ──
@@ -215,6 +225,8 @@ namespace AcousticMeasurements.Measurement.Runs
             };
             if (cmp != null)
                 extra.Add(new(RvsComparisonSupport.ManifestKey, RvsComparisonSupport.ManifestBlock(cmp, cal, projector != null)));
+            if (req.Test != null)
+                extra.Add(new("Test", req.Test.ManifestBlock()));
             if (req.Extra != null)
                 foreach (var kv in req.Extra)
                     if (!extra.Any(e => string.Equals(e.Key, kv.Key, StringComparison.OrdinalIgnoreCase))) extra.Add(new(kv.Key, kv.Value));
@@ -351,6 +363,17 @@ namespace AcousticMeasurements.Measurement.Runs
         }
 
         // ──────────────────────────────────────────────────────────────────────
+
+        /// <summary>Klasör zaten bir koşu içeriyorsa "_2", "_3"… ekler.</summary>
+        private static string UniqueRunFolder(string dir)
+        {
+            if (!File.Exists(Path.Combine(dir, "manifest.json")) && !File.Exists(Path.Combine(dir, "records.jsonl"))) return dir;
+            for (int n = 2; ; n++)
+            {
+                string d = dir.TrimEnd('\\', '/') + "_" + n;
+                if (!Directory.Exists(d)) return d;
+            }
+        }
 
         private static List<PulseSegment> ManifestSegments(MeasurementRunRequest req, AcousticMeasurements.DaqSweep.DaqPulsePlan plan, bool digital)
         {

@@ -1,0 +1,20 @@
+{
+  // Örnek ürün şablonu — %AppData%\AcousticMeasurements\Products klasörüne kopyalayın (Test Ayarları ▸ Klasörü aç).
+  "schema": "AcousticMeasurements.Product",
+  "schemaVersion": "1.0",
+  "id": "70001",
+  "name": "D70 hidrofon",
+  "model": "D70",
+  "revision": "B",
+  "measurement": "RVS",
+  "rvsMethod": "ReferenceSubstitution",
+  "recipeKey": null,
+  "criteriaFile": "D70-RVS.mcriteria",
+  "defaultInfo": {
+    "projectNo": "P-123",
+    "stockNo": "70001",
+    "revisionNo": "B",
+    "description": "D70 seri üretim kabul ölçümü"
+  },
+  "notes": "Sinyal planı (signal) bu örnekte yok: ürün uygulanınca Signal Editor'e dokunulmaz. Kontrolde \"Mevcut ayarlardan kaydet…\" ile oluşturulan şablonlarda vardır."
+}
