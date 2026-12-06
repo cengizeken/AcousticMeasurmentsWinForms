@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using AcousticMeasurements.DaqSweep;
 using AcousticMeasurements.Measurement;
+using AcousticMeasurements.Measurement.Runs;
 using AcousticMeasurements.Physics;
 using AcousticMeasurements.Ui.CalibrationBrowser.Models;
 using AcousticMeasurements.Ui.DaqSweep.Services;
@@ -114,6 +115,43 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
         public ReadinessState State => Validation.State;
         public bool CanMeasure => Validation.CanMeasure;
         public DateTime CreatedAt { get; }
+
+        /// <summary>Koşu klasörü kökü (boş = C:\Repos varsayılanı %AppData%\PulseSweep — Workbench "Kayıtlar" ile ortak).</summary>
+        public string? RunRoot { get; internal set; }
+
+        /// <summary>
+        /// Koşu kaydı isteği: bu bağlamdaki segmentler (dondurulmuş TX paketi), TX kaynağı, kalibrasyonlar, havuz ve su
+        /// doldurulmuş olarak. Ek bilgi (cihaz, DUT, durum…) eklenip <see cref="MeasurementRunWriter.Write"/> çağrılır.
+        /// <paramref name="setup"/> analizde KULLANILAN kurulum olmalı (<see cref="ToMeasurementSetup"/>).
+        /// </summary>
+        public MeasurementRunRequest CreateRunRequest(MeasurementSetup setup, DigitalMeasurementResult result, RxCapture capture,
+                                                     RunAcquisition acquisition = RunAcquisition.DigitalSensor) =>
+            new MeasurementRunRequest
+            {
+                Setup = setup,
+                Result = result,
+                Capture = capture,
+                Segments = TxPackage?.Segments ?? Segments,
+                TxSource = (TxPackage?.AmplitudeSource ?? OutputAmplitudeSource).ToString(),
+                Calibration = Calibration,
+                Tank = Tank,
+                Water = Water,
+                Acquisition = acquisition,
+                Root = string.IsNullOrWhiteSpace(RunRoot) ? null : RunRoot,
+                StartedAt = capture?.StartedUtc?.ToLocalTime() ?? DateTime.Now
+            };
+
+        /// <summary>
+        /// Ölçümü C:\Repos koşu klasörü biçiminde kaydeder (manifest.json + records.jsonl + results.json [+ recipe.json]) —
+        /// Workbench "Kayıtlar", Offline Analysis ve yeniden analiz açar. Klasör yolu ve satırlar döner.
+        /// </summary>
+        public MeasurementRunInfo SaveRun(MeasurementSetup setup, DigitalMeasurementResult result, RxCapture capture,
+                                          RunAcquisition acquisition = RunAcquisition.DigitalSensor, string? root = null)
+        {
+            var req = CreateRunRequest(setup, result, capture, acquisition);
+            if (!string.IsNullOrWhiteSpace(root)) req.Root = root;
+            return MeasurementRunWriter.Write(req);
+        }
 
         /// <summary>C:\Repos CalibrationReadiness ile aynı varsayılanlar (kalibrasyon seçilmemişse).</summary>
         public const double DefaultPowerAmpGainDb = 40.0;

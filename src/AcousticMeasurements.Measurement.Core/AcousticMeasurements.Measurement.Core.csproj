@@ -21,7 +21,16 @@
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
   </ItemGroup>
 
+  <!-- Koşu klasörü (C:\Repos biçimi): manifest / records / results yazıcıları C:\Repos'un kendileri,
+       Production.Engine'e _snapshot'tan bağlı (MeasurementManifestBuilder, MeasurementRunStore, RvsComparisonSupport …). -->
   <ItemGroup>
+    <ProjectReference Include="..\AcousticMeasurements.Production.Engine\AcousticMeasurements.Production.Engine.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="AcousticMeasurements.AwgScopeSweep.App"><HintPath>$(CoreLibDir)AcousticMeasurements.AwgScopeSweep.App.dll</HintPath></Reference>
+    <Reference Include="AcousticMeasurements.Rvs.Methods"><HintPath>$(CoreLibDir)AcousticMeasurements.Rvs.Methods.dll</HintPath></Reference>
+    <Reference Include="PulseSignalGenerator.Domain"><HintPath>$(CoreLibDir)PulseSignalGenerator.Domain.dll</HintPath></Reference>
     <Reference Include="AcousticMeasurements.Contracts"><HintPath>$(CoreLibDir)AcousticMeasurements.Contracts.dll</HintPath></Reference>
     <Reference Include="AcousticMeasurements.Calibration"><HintPath>$(CoreLibDir)AcousticMeasurements.Calibration.dll</HintPath></Reference>
     <Reference Include="AcousticMeasurements.Physics"><HintPath>$(CoreLibDir)AcousticMeasurements.Physics.dll</HintPath></Reference>

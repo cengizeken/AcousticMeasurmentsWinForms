@@ -47,7 +47,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
         private readonly TableLayoutPanel _header;
         private readonly Label _recipeLabel;
         private readonly ComboBox _recipeCombo;
-        private string _recipeKey = "", _recipeFolder = "";
+        private string _recipeKey = "", _recipeFolder = "", _runRoot = "";
         private bool _showRecipeSelector = true, _recipeDirty = true;
         private RecipeChoice _recipe = RecipeChoice.Default;
         private readonly Label _kindLabel;
@@ -278,6 +278,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
                 _signalPlan, report, DateTime.Now);
             ctx.Kind = _kind;
             ctx.Recipe = _recipe;
+            ctx.RunRoot = string.IsNullOrWhiteSpace(_runRoot) ? null : _runRoot;
             ctx.TxPackage = _txPackage;
             ctx.DaqPlan = _txPlan;
             if (_usePoolGeometry)
@@ -506,6 +507,11 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
             get => _recipeFolder;
             set { _recipeFolder = value?.Trim() ?? ""; _recipeDirty = true; if (_initialized) RequestEvaluate(); }
         }
+
+        [Category("Ölçüm"), DefaultValue("")]
+        [Description("Koşu klasörlerinin kökü (GetContext().SaveRun). Boş = C:\\Repos varsayılanı (%AppData%\\PulseSweep) — " +
+                     "Workbench 'Kayıtlar' sekmesi ve Offline Analysis aynı yeri görür.")]
+        public string RunRoot { get => _runRoot; set => _runRoot = value?.Trim() ?? ""; }
 
         /// <summary>Çözülmüş analiz yöntemi (son değerlendirmedeki).</summary>
         [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]

@@ -1,6 +1,6 @@
 # Kendi DAQ sürücünüzle RVS / TVR ölçümü — adım adım
 
-Sürüm 26.12.05.9 · kontroller: `ReferenceCalibrationMeasurementControl` · analiz: `AcousticMeasurements.Measurement.RxMeasurement`
+Sürüm 26.12.06.1 · kontroller: `ReferenceCalibrationMeasurementControl` · analiz: `AcousticMeasurements.Measurement.RxMeasurement`
 
 Bu rehber, DAQ sürücüsünü **kendisi yazan** bir geliştirici içindir: AO'ya dalga yazabiliyor ve AI'dan örnek okuyabiliyorsanız
 gerisi hazırdır. TX ile RX arasında ortak saat / tetik **gerekmez** (RX içindeki pulse'lar sinyalden bulunur).
@@ -96,6 +96,16 @@ setup.Recipe = MeasurementRecipeRepository.Load(@"C:\Reçeteler\d11-d140h-rvs-ta
 Ayrıntılar ve doğrulama sonuçları: [Receteli-Analiz.md](Receteli-Analiz.md).
 
 Analiz öncesi kontrol için `RxMeasurement.Check(setup, capture)` eksikleri liste olarak döner (istisna atmaz).
+
+## 4. Kaydedin (Workbench / Offline Analysis için)
+
+```csharp
+var run = ctx.SaveRun(setup, result, new RxCapture { Samples = ai, SampleRateHz = fs, FullScaleVolts = 10 }, RunAcquisition.Daq);
+// → %AppData%\PulseSweep\yyyyMMdd_HHmmss_DAQ-RVS\ (manifest.json, records.jsonl, results.json)
+```
+
+Koşu Workbench'in **Kayıtlar** sekmesinde görünür, **Offline Analysis**'te açılır ve başka reçeteyle yeniden analiz edilebilir.
+Offline'da hazırlanan reçete kontrolün **Analiz** listesinde görünür; sonraki ölçümler o reçeteyle yapılır. Ayrıntı: [Kosu-Kaydi.md](Kosu-Kaydi.md).
 
 ## Sınırlar — bilinmesi gerekenler
 
