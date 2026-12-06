@@ -41,8 +41,17 @@ $proj = Join-Path $repo "pack\AcousticMeasurements.WinForms.Controls\AcousticMea
 New-Item -ItemType Directory -Force -Path $Output | Out-Null
 
 Write-Host "Paketleniyor ($Configuration) → $Output" -ForegroundColor Cyan
-& dotnet pack $proj -c $Configuration -o $Output --nologo
-if ($LASTEXITCODE -ne 0) { throw "dotnet pack başarısız (çıkış kodu $LASTEXITCODE)." }
+$log = Join-Path $Output "pack.log"
+& dotnet pack $proj -c $Configuration -o $Output --nologo "-flp:logfile=$log;verbosity=normal"
+if ($LASTEXITCODE -ne 0) {
+    # Asıl hata satırları uyarıların arasında kaybolmasın: logdan ayıklayıp göster.
+    $errors = Select-String -Path $log -Pattern ": error [A-Z]+[0-9]+" | ForEach-Object { $_.Line.Trim() } | Sort-Object -Unique
+    Write-Host ""
+    Write-Host "HATALAR ($($errors.Count)):" -ForegroundColor Red
+    $errors | Select-Object -First 20 | ForEach-Object { Write-Host "  $_" -ForegroundColor Red }
+    Write-Host "Ayrıntılı log: $log" -ForegroundColor Yellow
+    throw "dotnet pack başarısız (çıkış kodu $LASTEXITCODE)."
+}
 
 $pkg = Get-ChildItem $Output -Filter "AcousticMeasurements.WinForms.Controls.*.nupkg" | Sort-Object LastWriteTime -Descending | Select-Object -First 1
 Write-Host "Paket: $($pkg.FullName)" -ForegroundColor Green
