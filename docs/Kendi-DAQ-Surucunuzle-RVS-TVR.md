@@ -1,6 +1,6 @@
 # Kendi yazılımınızda RVS / TVR ölçümü: kendi DAQ sürücünüz, kendi ürün ve sınır yapınızla
 
-Sürüm 26.12.06.3 · paket `AcousticMeasurements.WinForms.Controls` · kontrol `ReferenceCalibrationMeasurementControl`
+Sürüm 26.12.06.4 · paket `AcousticMeasurements.WinForms.Controls` · kontrol `ReferenceCalibrationMeasurementControl`
 
 ## Bu rehber kimin için
 
@@ -83,13 +83,13 @@ System.IO.Ports bağımlılıkları kendiliğinden gelir. Paketi kuran bilgisaya
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
   </PropertyGroup>
   <ItemGroup>
-    <!-- NuGet 26.12.06.3 sürümünü 26.12.6.3 olarak yazar -->
-    <PackageReference Include="AcousticMeasurements.WinForms.Controls" Version="26.12.6.3" />
+    <!-- NuGet 26.12.06.4 sürümünü 26.12.6.4 olarak yazar -->
+    <PackageReference Include="AcousticMeasurements.WinForms.Controls" Version="26.12.6.4" />
   </ItemGroup>
 </Project>
 ```
 
-> **Paket sürümü:** Yerine koyma (PR #23) ve bu rehberdeki API'ler **26.12.06.3 ve sonrası** paketlerde vardır. Paketi üreten kişi
+> **Paket sürümü:** Yerine koyma (PR #23) **26.12.06.3**, Test Ayarları (§9.1, `ctx.Test`, `run.TestEvaluation`) **26.12.06.4 ve sonrası** paketlerde vardır. Paketi üreten kişi
 > `tools\Pack-Controls.ps1` ile yeni sürümü yayımlamalıdır. Eski bir paket kullanılırsa `ctx.Save`, `ComputeSubstitution` ve
 > `SubstitutionExport` bulunamaz (CS1061 / CS0246).
 
@@ -1210,6 +1210,28 @@ Döngü:
    `results-<Id@Sürüm>.json` olarak yazılır, ölçülen `results.json` değişmez.
 
 Reçete ayrıntıları: [Receteli-Analiz.md](Receteli-Analiz.md) · Koşu biçimi: [Kosu-Kaydi.md](Kosu-Kaydi.md).
+
+### 9.1 Test Ayarları: ürün, seri no, cihazlar, geçti/kaldı
+
+Kontrolün **Test Ayarları** sekmesi doluysa (seri no, kriter), siz ek kod yazmadan kayıt sırasında değerlendirme yapılır:
+
+```csharp
+var ctx = _measurement.GetContext();      // ctx.Test: Test Ayarları'nın o anki kopyası
+// … ölçüm …
+var run = ctx.Save(request);              // TVR ve bilinen projektörle RVS: kriterle değerlendirir, test-result.json yazar
+if (run.TestEvaluation != null)
+    log(run.TestEvaluation.Summary);      // "KALDI · 2 geçti, 1 kaldı, 0 sınırsız"
+```
+
+- **Yerine koyma:** değerlendirme sonuçta yapılır. Kod ile:
+
+  ```csharp
+  var r = ctx.ComputeSubstitution();
+  var ev = ctx.EvaluateSubstitution(r);               // M_test, RVS kuralıyla
+  ctx.WriteSubstitutionTestResult(r, calFile, ev);    // test koşusunun klasörüne test-result.json
+  ```
+
+- **Bu rehberin `ProductAndLimits.cs` dosyası:** `LimitTable` sınıfı basit bir frekans – alt/üst tablosudur ve olduğu gibi çalışır. Ürün şablonu (`*.mproduct`) ve frekansa bağlı eğri kriteri (`*.mcriteria`) için [Test-Ayarlari.md](Test-Ayarlari.md) belgesine bakın. İkisi birlikte kullanılabilir.
 
 ---
 

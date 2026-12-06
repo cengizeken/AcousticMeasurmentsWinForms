@@ -46,7 +46,13 @@ Son güncelleme: 2026-12-06
 - [ ] NuGet paketinin 26.12.06.3 ile yeniden üretilmesi (yerine koyma ve rehber API'leri bu sürümde)
 - [ ] Gerçek bir koşuyu Offline Analysis'te açarak doğrulama (kullanıcı)
 - [ ] Reçete: ManualTime penceresi (başlangıç + süre) > PW denetimi (C:\Repos RecipeSuitability'de de yok)
-- [ ] W5.2–5.4 (GUI'li): DUT bilgisi, limitler / geçti-kaldı, ürün tanımı — ayrı UserControl
+- [x] W5.2–5.4: Test Ayarları sekmesi / `TestSettingsControl` — ürün şablonu (`*.mproduct`), Ölçüm Bilgileri, cihazlar (kalibrasyondan + elle), frekansa bağlı geçti/kaldı kriteri (`*.mcriteria`), `test-result.json`, manifest `Test` bloğu — [Test-Ayarlari.md](Test-Ayarlari.md)
+- [x] Düzeltme: aynı saniyede kaydedilen iki koşu aynı klasöre yazılıyordu (yerine koymada referans koşusu ezilebiliyordu) — artık `_2`, `_3` eklenir
+- [ ] Test Ayarları: PDF / XLSX rapor (Uretim-Ekranlari.md §4) — sonraki adım
+- [ ] Test Ayarları: Test Kayıtları tablosu (Uretim-Ekranlari.md §3) — şimdilik "Son Değerlendirme" tablosu
+- [ ] Test Ayarları: kriter düzenleyici ekranı (şimdilik metin düzenleyici + Şablon oluştur…)
+- [ ] Test Ayarları: ortak ürün / kriter klasörü (ağ paylaşımı) kararı — `ProductFolder`, `CriteriaFolder`
+- [ ] NuGet paketinin 26.12.06.4 ile yeniden üretilmesi (Test Ayarları)
 - [ ] PA çıkışının monitör kanalıyla ölçülmesi (AO/AI senkron, C:\Repos DaqSweepRunner yolu) — W6
 - [ ] TVR için yerine koyma (referans projektör ile karşılaştırma) yöntemi yok — C:\Repos'ta da yok; gerekirse eklenir
 - [ ] Ad temizliği: proje/ad alanı (`…WinForms.ReferenceCalibrationRvs`) ve `Rvs*` mantık türleri (`RvsCalibrationContext`, `RvsReadinessEvaluator`…) uyumluluk için eski adlarıyla duruyor; büyük sürüm geçişinde yeniden adlandırılabilir

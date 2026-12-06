@@ -7,6 +7,8 @@ using System.IO;
 using System.Linq;
 using System.Windows.Forms;
 using AcousticMeasurements.Measurement.Substitution;
+using AcousticMeasurements.Measurement.Testing;
+using AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic;
 using AcousticMeasurements.Production.Logging;
 using AcousticMeasurements.Rvs.Methods;
 using AcousticMeasurements.Ui.Shared;
@@ -137,6 +139,13 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
         /// <summary>Kalibrasyon kök klasörü (dışa aktarma varsayılan klasörü bunun altındaki hidrofon klasörü).</summary>
         [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public string CalibrationRootFolder { get; set; } = "";
+
+        /// <summary>
+        /// Bileşik kontrolün <c>GetContext</c>'i: Test Ayarları kriterleriyle sonucun geçti/kaldı değerlendirmesi ve
+        /// test-result.json için. null = değerlendirme yok.
+        /// </summary>
+        [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public Func<RvsCalibrationContext>? ContextProvider { get; set; }
 
         /// <summary>Koşu kökü (klasör seçicinin başlangıcı). Boş = %AppData%\PulseSweep.</summary>
         [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
@@ -350,7 +359,26 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
             catch (Exception ex) { ShowError("Yerine koyma sonucu", ex); return; }
             Log(LogLevel.Info, "Sonuç: " + first.Summary);
 
-            using var form = new SubstitutionResultForm(first, unc => SubstitutionCalculator.Compute(s, i, cal, null, unc), CalibrationRootFolder);
+            RvsCalibrationContext? ctx = null;
+            try { ctx = ContextProvider?.Invoke(); } catch (Exception ex) { Log(LogLevel.Warning, "Test Ayarları alınamadı: " + ex.Message); }
+            Func<SubstitutionResult, TestEvaluation?>? evaluate = null;
+            Action<SubstitutionResult, TestEvaluation?, string?>? record = null;
+            if (ctx?.Test != null)
+            {
+                var c = ctx;
+                evaluate = r => c.EvaluateSubstitution(r);
+                record = (r, ev, file) =>
+                {
+                    try
+                    {
+                        string? path = c.WriteSubstitutionTestResult(r, file, ev);
+                        if (path != null) Log(LogLevel.Info, "Test sonucu yazıldı: " + path);
+                    }
+                    catch (Exception ex) { Log(LogLevel.Warning, "Test sonucu yazılamadı: " + ex.Message); }
+                };
+            }
+
+            using var form = new SubstitutionResultForm(first, unc => SubstitutionCalculator.Compute(s, i, cal, null, unc), CalibrationRootFolder, evaluate, record);
             form.LogMessage += (o, e) => LogMessage?.Invoke(this, e);
             form.CalibrationExported += (o, path) => CalibrationExported?.Invoke(this, path);
             form.ShowDialog(FindForm());

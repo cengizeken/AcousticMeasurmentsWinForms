@@ -467,6 +467,98 @@ namespace AcousticMeasurements.WinForms.SignalEditor
                 Log(LogLevel.Info, $"Son oturum geri yüklendi — {sweepCount} sweep satırı, {_pulse.Segments.Count} pulse.");
         }
 
+        // ═══════════════════════════════════════════════════════════════════
+        //  Sinyal planı dışa / içe aktarma (ürün şablonu)
+        // ═══════════════════════════════════════════════════════════════════
+
+        /// <summary>Ürün şablonundaki sinyal planı: pulse listesi (PSG dosya biçimi) + sweep satırları.</summary>
+        internal sealed class SignalPlanDocument
+        {
+            public string Schema { get; set; } = "AcousticMeasurements.SignalPlan";
+            public double SampleRate { get; set; }
+            public JsonElement? Pulses { get; set; }
+            public List<PulseSweepEditorControl.SweepRowState>? Sweeps { get; set; }
+            public double SweepSampleRate { get; set; }
+            public TxAmplitudeSource? OutputAmplitudeSource { get; set; }
+        }
+
+        /// <summary>
+        /// Geçerli planı JSON olarak verir (ürün şablonu için): PSG pulse listesi + sweep satırları + TX kaynağı.
+        /// Pulse listesinde doğrulama hatası varsa <see cref="InvalidOperationException"/>.
+        /// </summary>
+        public string ExportSignalPlanJson()
+        {
+            string tmp = Path.Combine(Path.GetTempPath(), "am-signal-" + Guid.NewGuid().ToString("N") + ".json");
+            try
+            {
+                JsonElement? pulses = null;
+                if (_pulse.Segments.Count > 0)
+                {
+                    _pulse.SaveToJson(tmp);    // geçersiz listeyi kaydetmez (istisna)
+                    using var doc = JsonDocument.Parse(File.ReadAllText(tmp));
+                    pulses = doc.RootElement.Clone();
+                }
+                var plan = new SignalPlanDocument
+                {
+                    SampleRate = _pulse.SampleRate,
+                    Pulses = pulses,
+                    Sweeps = _sweep.GetSweepRows().ToList(),
+                    SweepSampleRate = _sweep.SampleRate,
+                    OutputAmplitudeSource = _pulse.OutputAmplitudeSource
+                };
+                return JsonSerializer.Serialize(plan, StateJson);
+            }
+            finally { try { if (File.Exists(tmp)) File.Delete(tmp); } catch { } }
+        }
+
+        /// <summary>
+        /// <see cref="ExportSignalPlanJson"/> çıktısını uygular: pulse listesi ve sweep satırları DEĞİŞTİRİLİR.
+        /// Biçim tanınmazsa <see cref="InvalidDataException"/>.
+        /// </summary>
+        public void ImportSignalPlanJson(string json)
+        {
+            if (string.IsNullOrWhiteSpace(json)) throw new ArgumentNullException(nameof(json));
+            SignalPlanDocument? plan;
+            try { plan = JsonSerializer.Deserialize<SignalPlanDocument>(json, StateJson); }
+            catch (JsonException ex) { throw new InvalidDataException("Sinyal planı okunamadı: " + ex.Message, ex); }
+            if (plan == null || plan.Schema != "AcousticMeasurements.SignalPlan") throw new InvalidDataException("Sinyal planı biçimi tanınmadı.");
+
+            string tmp = Path.Combine(Path.GetTempPath(), "am-signal-" + Guid.NewGuid().ToString("N") + ".json");
+            _restoring = true;
+            try
+            {
+                if (plan.SampleRate > 0) _pulse.SampleRate = plan.SampleRate;
+                if (plan.OutputAmplitudeSource.HasValue) OutputAmplitudeSource = plan.OutputAmplitudeSource.Value;
+                _sweep.SetSweepRows(plan.Sweeps ?? new List<PulseSweepEditorControl.SweepRowState>(), plan.SweepSampleRate);
+                if (plan.Pulses.HasValue)
+                {
+                    File.WriteAllText(tmp, plan.Pulses.Value.GetRawText());
+                    _pulse.LoadFromJson(tmp);
+                }
+                else ClearPulsesOnly();
+            }
+            finally
+            {
+                _restoring = false;
+                try { if (File.Exists(tmp)) File.Delete(tmp); } catch { }
+            }
+            UpdateCounters();
+            Log(LogLevel.Info, $"Sinyal planı uygulandı — {_pulse.Segments.Count} pulse, {plan.Sweeps?.Count ?? 0} sweep satırı.");
+            PlanChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        private void ClearPulsesOnly()
+        {
+            string tmp = Path.Combine(Path.GetTempPath(), "am-signal-empty-" + Guid.NewGuid().ToString("N") + ".json");
+            try
+            {
+                File.WriteAllText(tmp, "[]");
+                _pulse.LoadFromJson(tmp);
+            }
+            catch { /* boş liste yüklenemezse mevcut pulse'lar kalır */ }
+            finally { try { if (File.Exists(tmp)) File.Delete(tmp); } catch { } }
+        }
+
         /// <summary>Pulse segmentlerini oturum dosyasına yazar (yalnız <see cref="PersistSession"/> açıksa ve liste geçerliyse).</summary>
         public void SaveSession()
         {

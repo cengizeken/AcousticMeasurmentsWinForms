@@ -6,6 +6,7 @@ using System.Linq;
 using System.Text;
 using System.Windows.Forms;
 using AcousticMeasurements.Measurement.Substitution;
+using AcousticMeasurements.Measurement.Testing;
 using AcousticMeasurements.Production.Logging;
 using AcousticMeasurements.Rvs.Methods;
 using AcousticMeasurements.Rvs.Methods.Export;
@@ -21,6 +22,9 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
         private const string LogSource = "Yerine koyma";
 
         private readonly Func<RvsUncertaintyInputs, SubstitutionResult> _compute;
+        private readonly Func<SubstitutionResult, TestEvaluation?>? _evaluate;
+        private readonly Action<SubstitutionResult, TestEvaluation?, string?>? _record;
+        private TestEvaluation? _evaluation;
         private readonly string _calibrationRoot;
         private SubstitutionResult _result;
 
@@ -33,8 +37,14 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
         private readonly NumericUpDown _validity;
         private readonly Label _fileName;
 
-        public SubstitutionResultForm(SubstitutionResult result, Func<RvsUncertaintyInputs, SubstitutionResult> compute, string calibrationRoot)
+        /// <param name="evaluate">Test Ayarları kriteriyle değerlendirme (null = yok).</param>
+        /// <param name="record">Her hesaptan ve dışa aktarmadan sonra test sonucunu yazar (sonuç, değerlendirme, kalibrasyon dosyası).</param>
+        public SubstitutionResultForm(SubstitutionResult result, Func<RvsUncertaintyInputs, SubstitutionResult> compute, string calibrationRoot,
+                                      Func<SubstitutionResult, TestEvaluation?>? evaluate = null,
+                                      Action<SubstitutionResult, TestEvaluation?, string?>? record = null)
         {
+            _evaluate = evaluate;
+            _record = record;
             _result = result ?? throw new ArgumentNullException(nameof(result));
             _compute = compute ?? throw new ArgumentNullException(nameof(compute));
             _calibrationRoot = calibrationRoot ?? "";
@@ -69,7 +79,8 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
             foreach (var (name, header) in new[]
             {
                 ("f", "f (kHz)"), ("mref", "M_ref (dB)"), ("lref", "L_ref (dB)"), ("ltest", "L_test (dB)"), ("dl", "ΔL = L_test − L_ref"),
-                ("mtest", "M_test (dB re 1 V/µPa)"), ("u", "U (dB)"), ("n", "n ref / test"), ("std", "s ref / test (dB)"), ("load", "ΔL_yük ref / test"), ("state", "Durum")
+                ("mtest", "M_test (dB re 1 V/µPa)"), ("u", "U (dB)"), ("n", "n ref / test"), ("std", "s ref / test (dB)"), ("load", "ΔL_yük ref / test"), ("state", "Durum"),
+                ("limit", "Sınır (dB)"), ("verdict", "Geçti/Kaldı")
             })
                 _grid.Columns.Add(name, header);
 
@@ -150,7 +161,10 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
 
         private void Display(SubstitutionResult r)
         {
-            _summary.Text = r.Summary;
+            _evaluation = null;
+            try { _evaluation = _evaluate?.Invoke(r); } catch (Exception ex) { Log(LogLevel.Warning, "Değerlendirme yapılamadı: " + ex.Message); }
+            _grid.Columns["limit"].Visible = _grid.Columns["verdict"].Visible = _evaluation != null;
+            _summary.Text = r.Summary + (_evaluation != null ? " · " + _evaluation.OverallText : "");
             _summary.ForeColor = r.ValidCount == r.Points.Count ? Color.FromArgb(46, 125, 50) : r.ValidCount > 0 ? Color.FromArgb(160, 95, 0) : Color.FromArgb(198, 40, 40);
             var sb = new StringBuilder();
             sb.AppendLine($"Referans koşusu: {Path.GetFileName(r.Reference.Folder)} ({r.ReferenceLabel}) · M_ref: {SubstitutionSession_FileName(r.ReferenceCalibrationSource)}");
@@ -170,7 +184,18 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
                     $"{F(p.ReferenceLoadingCorrectionDb, "0.00")} / {F(p.TestLoadingCorrectionDb, "0.00")}",
                     p.IsValid ? "OK" : "HATALI — " + string.Join("; ", p.Reasons));
                 if (!p.IsValid) _grid.Rows[i].DefaultCellStyle.ForeColor = Color.FromArgb(198, 40, 40);
+                var e = _evaluation?.Points.FirstOrDefault(x => Math.Abs(x.FrequencyHz - p.FrequencyHz) < 1e-6);
+                if (e != null)
+                {
+                    _grid.Rows[i].Cells["limit"].Value = e.LimitText;
+                    _grid.Rows[i].Cells["verdict"].Value = TestFormat.Verdict(e.Verdict) + (string.IsNullOrEmpty(e.Note) ? "" : " — " + e.Note);
+                    if (e.Verdict == TestVerdict.Fail) _grid.Rows[i].Cells["verdict"].Style.ForeColor = Color.FromArgb(198, 40, 40);
+                    else if (e.Verdict == TestVerdict.Pass) _grid.Rows[i].Cells["verdict"].Style.ForeColor = Color.FromArgb(46, 125, 50);
+                }
             }
+            if (_evaluation != null)
+                _notes.AppendText("Geçti/kaldı: " + _evaluation.Summary + (_evaluation.CriteriaName == null ? "" : " (kriter: " + _evaluation.CriteriaName + " v" + _evaluation.CriteriaVersion + ")") + Environment.NewLine);
+            _record?.Invoke(r, _evaluation, null);
         }
 
         private void Recompute()
@@ -242,6 +267,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
                              "\n\nDosya Kalibrasyon Arama/Gözlem ▸ RX Referans Hidrofon (ve RVS Karşılaştırma Referansı) listesinde görünür (klasör kalibrasyon kökünün altındaysa).";
                 Log(LogLevel.Info, $"Kalibrasyon dosyası yazıldı: {f.FileName} ({f.PointCount} nokta)");
                 CalibrationExported?.Invoke(this, f.Path);
+                _record?.Invoke(_result, _evaluation, f.Path);
                 MessageBox.Show(this, msg, Text, MessageBoxButtons.OK, f.IsWellFormed ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
             }
             catch (Exception ex) { Error("Kaydet", ex); }
