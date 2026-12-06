@@ -203,7 +203,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
             _strip = new MeasurementSummaryStrip { Dock = DockStyle.Fill, Margin = new Padding(3, 3, 3, 0) };
             _root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 5 };
             _root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            _root.RowStyles.Add(new RowStyle(SizeType.Absolute, MeasurementSummaryStrip.PreferredHeightOf(SummaryStripStyle.Tiles) + 3));
+            _root.RowStyles.Add(new RowStyle(SizeType.Absolute, _strip.PreferredStripHeight + _strip.Margin.Vertical));
             _root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             _root.RowStyles.Add(new RowStyle(SizeType.Absolute, _readinessHeight));
             _root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
@@ -1292,7 +1292,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
             _log.Visible = _showLog;
             _root.RowStyles[4] = new RowStyle(SizeType.Absolute, _showLog ? _logHeight : 0);
             _strip.Visible = _showStrip;
-            _root.RowStyles[0] = new RowStyle(SizeType.Absolute, _showStrip ? _strip.Height + 3 : 0);
+            _root.RowStyles[0] = new RowStyle(SizeType.Absolute, _showStrip ? _strip.PreferredStripHeight + _strip.Margin.Vertical : 0);
 
             // Sekmeler: tasarım sırasını koruyarak ekle/çıkar.
             _suppressUi = true;

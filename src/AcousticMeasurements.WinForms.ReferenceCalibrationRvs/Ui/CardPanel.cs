@@ -58,13 +58,20 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Ui
                 AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false,
                 FlowDirection = FlowDirection.LeftToRight, Margin = Padding.Empty, Padding = Padding.Empty, BackColor = Color.Transparent
             };
-            HeaderTools.SizeChanged += (s, e) => PositionHeaderTools();
+            HeaderTools.AutoSize = false;
+            HeaderTools.ControlAdded += (s, e) =>
+            {
+                if (e.Control == null) return;
+                e.Control.SizeChanged += (s2, e2) => PositionHeaderTools();
+                e.Control.VisibleChanged += (s2, e2) => PositionHeaderTools();
+                PositionHeaderTools();
+            };
             Controls.Add(HeaderTools);
             UiTheme.Changed += OnThemeChanged;
             ApplyBackColor();
         }
 
-        protected override Padding DefaultPadding => new Padding(12, 2, 12, 12);
+        protected override Padding DefaultPadding => new Padding(UiTheme.S(12), UiTheme.S(2), UiTheme.S(12), UiTheme.S(10));
 
         protected override void Dispose(bool disposing)
         {
@@ -154,7 +161,36 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Ui
         private Color EffCardBack => _cardBack.IsEmpty ? T.CardBackColor : _cardBack;
         private Color EffAccent => _accent.IsEmpty ? T.Accent : _accent;
         private Color EffIconBack => !_iconBack.IsEmpty ? _iconBack : Blend(EffAccent, EffCardBack, 0.14f);
-        private int ShadowSize => EffShadow ? 3 : 0;
+        private int ShadowSize => EffShadow ? UiTheme.S(3) : 0;
+
+        /// <summary>Başlık yüksekliği (DPI'ya ve başlık yazı tipine göre).</summary>
+        private int EffHeaderHeight
+        {
+            get
+            {
+                BuildFonts();
+                int byFont = (_titleFont?.Height ?? 16) + UiTheme.S(18);
+                int byTools = HeaderTools.Controls.Count > 0 ? HeaderTools.PreferredSize.Height + UiTheme.S(10) : 0;
+                return Math.Max(UiTheme.S(_headerHeight), Math.Max(byFont, byTools));
+            }
+        }
+
+        /// <summary>Başlık + içeriğin tercih edilen yüksekliği (TableLayoutPanel'de AutoSize satır için).</summary>
+        public override Size GetPreferredSize(Size proposedSize)
+        {
+            int b = (int)Math.Ceiling(EffBorderWidth);
+            int w = proposedSize.Width > 0 && proposedSize.Width < int.MaxValue / 2 ? proposedSize.Width : Width;
+            int inner = Math.Max(10, w - Padding.Horizontal - 2 * b - ShadowSize);
+            int content = 0;
+            foreach (Control c in Controls)
+            {
+                if (ReferenceEquals(c, HeaderTools) || !c.Visible) continue;
+                var ps = c.GetPreferredSize(new Size(inner, 0));
+                content = c.Dock == DockStyle.Fill ? Math.Max(content, Math.Max(ps.Height, c.MinimumSize.Height)) : content + ps.Height;
+            }
+            int h = 2 * b + (_showHeader ? EffHeaderHeight : 0) + Padding.Vertical + content + ShadowSize + 1;
+            return new Size(w, Math.Max(h, MinimumSize.Height));
+        }
 
         private static Color Blend(Color fore, Color back, float amount) => Color.FromArgb(
             (int)(back.R + (fore.R - back.R) * amount), (int)(back.G + (fore.G - back.G) * amount), (int)(back.B + (fore.B - back.B) * amount));
@@ -178,7 +214,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Ui
             get
             {
                 int b = (int)Math.Ceiling(EffBorderWidth);
-                int top = b + (_showHeader ? _headerHeight : 0) + Padding.Top;
+                int top = b + (_showHeader ? EffHeaderHeight : 0) + Padding.Top;
                 int left = b + Padding.Left;
                 int w = Math.Max(0, Width - left - Padding.Right - b - ShadowSize);
                 int h = Math.Max(0, Height - top - Padding.Bottom - b - ShadowSize);
@@ -195,14 +231,24 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Ui
         private void PositionHeaderTools()
         {
             if (HeaderTools.Dock != DockStyle.None) HeaderTools.Dock = DockStyle.None;
+            int needW = 0, needH = 0;
+            foreach (Control c in HeaderTools.Controls)
+            {
+                if (!c.Visible) continue;
+                var cs = c.AutoSize ? c.PreferredSize : c.Size;
+                needW += cs.Width + c.Margin.Horizontal;
+                needH = Math.Max(needH, cs.Height + c.Margin.Vertical);
+            }
+            if (HeaderTools.Width != needW || HeaderTools.Height != needH) HeaderTools.Size = new Size(needW, needH);
             int b = (int)Math.Ceiling(EffBorderWidth);
-            int x = Width - ShadowSize - b - 10 - HeaderTools.Width;
-            int y = b + Math.Max(0, (_headerHeight - HeaderTools.Height) / 2);
+            int x = Width - ShadowSize - b - UiTheme.S(10) - HeaderTools.Width;
+            int y = b + Math.Max(0, (EffHeaderHeight - HeaderTools.Height) / 2);
             if (HeaderTools.Location != new Point(x, y)) HeaderTools.Location = new Point(x, y);
             HeaderTools.BringToFront();
         }
 
         protected override void OnPaddingChanged(EventArgs e) { base.OnPaddingChanged(e); PerformLayout(); }
+        protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); PositionHeaderTools(); }
 
         // ═══════════════════════════════════════════════════════════════════
         //  Çizim
@@ -247,12 +293,12 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Ui
         protected override void OnPaintBackground(PaintEventArgs e)
         {
             var g = e.Graphics;
-            Color outside = Parent?.BackColor ?? T.PageBackColor;
+            Color outside = UiTheme.OpaqueBackColor(Parent);
             using (var ob = new SolidBrush(outside)) g.FillRectangle(ob, ClientRectangle);
 
             g.SmoothingMode = SmoothingMode.AntiAlias;
             var r = CardRect;
-            float rad = EffRadius;
+            float rad = UiTheme.S(EffRadius);
             if (EffShadow)
             {
                 for (int i = 1; i <= ShadowSize; i++)
@@ -306,20 +352,22 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Ui
         {
             BuildFonts();
             int b = (int)Math.Ceiling(EffBorderWidth);
-            int x = b + 12;
-            int midY = b + _headerHeight / 2;
+            int x = b + UiTheme.S(12);
+            int hh = EffHeaderHeight;
+            int midY = b + hh / 2;
+            int ic = UiTheme.S(26);
             string? glyph = Glyph();
             if (glyph != null)
             {
-                var ir = new RectangleF(x, midY - 13, 26, 26);
-                using (var ip = UiTheme.RoundRect(ir, 7))
+                var ir = new RectangleF(x, midY - ic / 2f, ic, ic);
+                using (var ip = UiTheme.RoundRect(ir, UiTheme.S(7)))
                 using (var ib = new SolidBrush(EffIconBack)) g.FillPath(ib, ip);
                 var irr = Rectangle.Round(ir);
                 if (_iconFont != null)
                     TextRenderer.DrawText(g, glyph, _iconFont, irr, EffAccent, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
                 else if (_title.Length > 0 && _titleFont != null)
                     TextRenderer.DrawText(g, _title.Substring(0, 1), _titleFont, irr, EffAccent, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
-                x += 34;
+                x += ic + UiTheme.S(8);
             }
             int toolsLeft = HeaderTools.Visible && HeaderTools.Controls.Count > 0 ? HeaderTools.Left - 8 : Width - ShadowSize - b - 12;
             if (_titleFont != null && _title.Length > 0)
@@ -331,7 +379,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Ui
             }
             if (_subtitleFont != null && _subtitle.Length > 0 && toolsLeft - x > 20)
             {
-                var sr = new Rectangle(x, b, toolsLeft - x, _headerHeight);
+                var sr = new Rectangle(x, b, toolsLeft - x, hh);
                 TextRenderer.DrawText(g, _subtitle, _subtitleFont, sr, T.MutedTextColor,
                     TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine);
             }
