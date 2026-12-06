@@ -138,13 +138,29 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Ui
         [Category("Özet şeridi"), DefaultValue(true), Description("Kaleme tıklanınca ilgili sekme açılsın.")]
         public bool Clickable { get => _clickable; set { _clickable = value; Invalidate(); } }
 
-        /// <summary>Biçimin önerilen yüksekliği.</summary>
+        /// <summary>Biçimin önerilen yüksekliği (96 DPI tahmini; gerçek değer için <see cref="PreferredStripHeight"/>).</summary>
         public static int PreferredHeightOf(SummaryStripStyle style) => style switch
         {
-            SummaryStripStyle.Compact => 36,
-            SummaryStripStyle.StatusBar => 26,
-            _ => 66
+            SummaryStripStyle.Compact => UiTheme.S(36),
+            SummaryStripStyle.StatusBar => UiTheme.S(26),
+            _ => UiTheme.S(70)
         };
+
+        /// <summary>Şimdiki biçim ve yazı tiplerine göre gereken yükseklik (DPI dahil). Kontrolün şimdiki Height'ından bağımsızdır.</summary>
+        [Browsable(false)]
+        public int PreferredStripHeight
+        {
+            get
+            {
+                BuildFonts();
+                return _style switch
+                {
+                    SummaryStripStyle.Compact => _value!.Height + UiTheme.S(18),
+                    SummaryStripStyle.StatusBar => Math.Max(_small!.Height, _value!.Height) + UiTheme.S(10),
+                    _ => _caption!.Height + _value!.Height + _small!.Height + UiTheme.S(20)
+                };
+            }
+        }
 
         /// <summary>Şu an gösterilen kalemler.</summary>
         [Browsable(false)]
@@ -166,12 +182,13 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Ui
             if (IsDisposed) return;
             if (InvokeRequired) { try { BeginInvoke(new Action(() => OnThemeChanged(sender, e))); } catch (InvalidOperationException) { } return; }
             DisposeFonts();
+            ApplyHeight();
             Invalidate();
         }
 
         private void ApplyHeight()
         {
-            if (_autoHeight) Height = PreferredHeightOf(_style);
+            if (_autoHeight) Height = PreferredStripHeight;
         }
 
         // ═══════════════════════════════════════════════════════════════════
@@ -200,7 +217,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Ui
 
         protected override void OnPaintBackground(PaintEventArgs e)
         {
-            Color back = Parent?.BackColor ?? T.PageBackColor;
+            Color back = UiTheme.OpaqueBackColor(Parent);
             using var b = new SolidBrush(back);
             e.Graphics.FillRectangle(b, ClientRectangle);
         }
@@ -223,7 +240,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Ui
 
         private void PaintTiles(Graphics g, IReadOnlyList<SummaryEntry> list)
         {
-            const float gap = 8, pad = 4;
+            float gap = UiTheme.S(8), pad = UiTheme.S(4);
             float w = (Width - pad * 2 - gap * (list.Count - 1)) / list.Count;
             float h = Height - pad * 2;
             for (int i = 0; i < list.Count; i++)
@@ -234,19 +251,21 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Ui
                 if (en.Kind == BadgeKind.Neutral) { back = T.CardBackColor; fore = T.TextColor; muted = T.MutedTextColor; }
                 else { var c = T.BadgeColors(en.Kind); back = c.Back; fore = c.Fore; muted = c.Fore; }
                 bool hot = i == _hover && _clickable;
-                using (var p = UiTheme.RoundRect(r, 8))
+                using (var p = UiTheme.RoundRect(r, UiTheme.S(8)))
                 {
                     using (var b = new SolidBrush(back)) g.FillPath(b, p);
                     Color edge = hot ? T.Accent : en.Kind == BadgeKind.Neutral ? T.CardBorderColor : Color.FromArgb(70, fore);
                     using var pen = new Pen(edge, 1f);
                     g.DrawPath(pen, p);
                 }
-                var ri = Rectangle.Round(new RectangleF(r.X + 10, r.Y + 4, r.Width - 20, r.Height - 8));
-                int ch = _caption!.Height, vh = _value!.Height;
-                TextRenderer.DrawText(g, en.Caption, _caption, new Rectangle(ri.X, ri.Y, ri.Width, ch), muted, Flags);
-                TextRenderer.DrawText(g, en.Value, _value, new Rectangle(ri.X, ri.Y + ch, ri.Width, vh + 2), fore, Flags);
+                int ch = _caption!.Height, vh = _value!.Height, sh = _small!.Height;
+                int total = ch + vh + (en.Detail.Length > 0 ? sh : 0);
+                int ix = (int)r.X + UiTheme.S(10), iw = (int)r.Width - UiTheme.S(20);
+                int iy = (int)(r.Y + Math.Max(0, (r.Height - total) / 2));
+                TextRenderer.DrawText(g, en.Caption, _caption, new Rectangle(ix, iy, iw, ch), muted, Flags);
+                TextRenderer.DrawText(g, en.Value, _value, new Rectangle(ix, iy + ch, iw, vh), fore, Flags);
                 if (en.Detail.Length > 0)
-                    TextRenderer.DrawText(g, en.Detail, _small!, new Rectangle(ri.X, ri.Y + ch + vh + 2, ri.Width, _small!.Height), muted, Flags);
+                    TextRenderer.DrawText(g, en.Detail, _small, new Rectangle(ix, iy + ch + vh, iw, sh), muted, Flags);
                 _hits.Add((r, en));
             }
         }
@@ -267,7 +286,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Ui
 
         private void PaintCompact(Graphics g, IReadOnlyList<SummaryEntry> list)
         {
-            float x = 4, h = 26, y = (Height - h) / 2f;
+            float x = UiTheme.S(4), h = _value!.Height + UiTheme.S(10), y = (Height - h) / 2f;
             for (int i = 0; i < list.Count; i++)
             {
                 var en = list[i];
@@ -276,8 +295,8 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Ui
                 bool hot = i == _hover && _clickable;
                 var tsz = TextRenderer.MeasureText(g, text, _value!, Size.Empty, TextFormatFlags.NoPadding);
                 string? icon = _icon != null ? IconOf(en.Item) : null;
-                float iw = icon != null ? 18 : 0;
-                float w = tsz.Width + iw + 22;
+                float iw = icon != null ? UiTheme.S(18) : 0;
+                float w = tsz.Width + iw + UiTheme.S(22);
                 if (x + w > Width - 4) w = Math.Max(40, Width - 4 - x);
                 if (w <= 40 && i > 0) break;
                 var r = new RectangleF(x, y, w, h);
@@ -287,23 +306,23 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Ui
                     using var pen = new Pen(hot ? T.Accent : en.Kind == BadgeKind.Neutral ? T.CardBorderColor : Color.FromArgb(70, fore), 1f);
                     g.DrawPath(pen, p);
                 }
-                float tx = r.X + 11;
+                float tx = r.X + UiTheme.S(11);
                 if (icon != null)
                 {
-                    TextRenderer.DrawText(g, icon, _icon!, new Rectangle((int)tx, (int)r.Y, 16, (int)h), en.Kind == BadgeKind.Neutral ? T.MutedTextColor : fore,
+                    TextRenderer.DrawText(g, icon, _icon!, new Rectangle((int)tx, (int)r.Y, UiTheme.S(16), (int)h), en.Kind == BadgeKind.Neutral ? T.MutedTextColor : fore,
                         TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
                     tx += iw;
                 }
                 TextRenderer.DrawText(g, text, _value!, new Rectangle((int)tx, (int)r.Y, (int)(r.Right - tx - 8), (int)h), fore, Flags);
                 _hits.Add((r, en));
-                x += w + 6;
+                x += w + UiTheme.S(6);
             }
         }
 
         private void PaintStatusBar(Graphics g, IReadOnlyList<SummaryEntry> list)
         {
             using (var pen = new Pen(T.CardBorderColor)) g.DrawLine(pen, 0, 0, Width, 0);
-            float x = 8;
+            float x = UiTheme.S(8);
             for (int i = 0; i < list.Count; i++)
             {
                 var en = list[i];
@@ -317,7 +336,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Ui
                     using (var hb = new SolidBrush(T.SoftBackColor)) g.FillRectangle(hb, r);
                 TextRenderer.DrawText(g, text, font, Rectangle.Round(r), fore, Flags);
                 _hits.Add((r, en));
-                x += r.Width + 18;
+                x += r.Width + UiTheme.S(18);
             }
         }
 

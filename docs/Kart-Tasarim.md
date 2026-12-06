@@ -110,7 +110,15 @@ measurement.ShowSummaryStrip = false;       // bileşik kontroldeki şeridi kapa
 - `UseBadgeColumn(grid, "sütun", UiTheme.KindOfText)`: o sütunu rozet olarak çizer.
 - `StyleButton(button, primary)`: düz düğme yapar. Kart başına bir birincil düğme kullanın.
 
-## 4. Bilinen sınırlar
+## 4. Yüksek DPI
+
+Sabit piksel değerleri `UiTheme.S(px)` ile ekran ölçeğine göre büyütülür (`UiTheme.DpiScale`). Kart başlığı, şerit ve tablo satırları yükseklikleri yazı tipinden hesaplanır. Test Ayarları'nda üst iki sıra içeriğe göre boyutlanır; Cihazlar ve Son Değerlendirme kalan alanı paylaşır, yer yetmezse sekmede kaydırma çubuğu çıkar.
+
+![%150 önizleme](img/test-ayarlari-150.png)
+
+*%150 ölçekte Test Ayarları (Mono önizlemesi; ikonlar Windows'ta Segoe MDL2'den çizilir).*
+
+## 5. Bilinen sınırlar
 
 - Kart ikonları Windows 10 ve üstündeki **Segoe MDL2 Assets** yazı tipinden çizilir. Yazı tipi yoksa başlığın baş harfi çizilir.
 - Koyu tema yok (S-E1: açık tema).

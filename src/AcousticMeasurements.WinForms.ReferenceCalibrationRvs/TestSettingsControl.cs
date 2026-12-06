@@ -67,7 +67,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
 
         // ── Sonuç ──
         private readonly StatusBadge _overall;
-        private readonly TableLayoutPanel _devicesLayout;
+        private readonly TableLayoutPanel _devicesLayout, _top, _root;
         private readonly Label _resultTitle;
         private readonly DataGridView _result;
         private readonly Button _openResultFolder;
@@ -88,78 +88,80 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
         {
             var th = UiTheme.Current;
             BackColor = th.PageBackColor;
+            AutoScroll = true;
+            int S(int px) => UiTheme.S(px);
 
             // ── Ürün ──
-            _productCombo = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill, FlatStyle = FlatStyle.Flat };
+            _productCombo = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = S(420), Anchor = AnchorStyles.Left | AnchorStyles.Top, Margin = new Padding(0, 0, 0, S(4)) };
             _applyProduct = new Button { Text = "Uygula", AutoSize = true };
             _saveProduct = new Button { Text = "Mevcut ayarlardan kaydet…", AutoSize = true };
             _reloadProducts = new Button { Text = "Yenile", AutoSize = true };
             _openProducts = new Button { Text = "Klasörü aç", AutoSize = true };
             th.StyleButton(_applyProduct, primary: true);
             foreach (var b in new[] { _saveProduct, _reloadProducts, _openProducts }) th.StyleButton(b);
-            _productSummary = new Label { Dock = DockStyle.Fill, AutoEllipsis = true, ForeColor = th.MutedTextColor, TextAlign = ContentAlignment.MiddleLeft };
+            _productSummary = new Label { AutoSize = true, ForeColor = th.MutedTextColor, Margin = new Padding(0, 0, 0, S(6)) };
             _productBadge = new StatusBadge { Visible = false };
-            ProductCard = new CardPanel { Title = "Ürün", Icon = CardIcon.Package, Dock = DockStyle.Fill, Margin = new Padding(0, 0, 5, 6) };
+            ProductCard = new CardPanel { Title = "Ürün", Icon = CardIcon.Package, Dock = DockStyle.Fill, Margin = new Padding(0, 0, S(5), S(6)) };
             ProductCard.SetAccent(UiTheme.Blue);
             ProductCard.HeaderTools.Controls.Add(_productBadge);
-            ProductCard.Controls.Add(Rows(new[] { 28, 24, -1 }, _productCombo, _productSummary, Flow(_applyProduct, _saveProduct, _reloadProducts, _openProducts)));
+            ProductCard.Controls.Add(Stack(_productCombo, _productSummary, Flow(_applyProduct, _saveProduct, _reloadProducts, _openProducts)));
 
             // ── Kriterler ──
-            _criteriaName = new Label { Dock = DockStyle.Fill, AutoEllipsis = true, TextAlign = ContentAlignment.MiddleLeft, Font = th.CreateFont(th.BaseFontSize + 0.5f, FontStyle.Bold) };
-            _criteriaLabel = new Label { Dock = DockStyle.Fill, AutoEllipsis = true, TextAlign = ContentAlignment.TopLeft, ForeColor = th.MutedTextColor };
+            _criteriaName = new Label { AutoSize = true, Font = th.CreateFont(th.BaseFontSize + 0.5f, FontStyle.Bold), Margin = new Padding(0, S(2), 0, S(2)) };
+            _criteriaLabel = new Label { AutoSize = true, ForeColor = th.MutedTextColor, Margin = new Padding(0, 0, 0, S(6)) };
             _loadCriteria = new Button { Text = "Yükle…", AutoSize = true };
             _clearCriteria = new Button { Text = "Kaldır", AutoSize = true };
             _templateCriteria = new Button { Text = "Şablon oluştur…", AutoSize = true };
             foreach (var b in new[] { _loadCriteria, _clearCriteria, _templateCriteria }) th.StyleButton(b);
-            CriteriaCard = new CardPanel { Title = "Geçti/Kaldı Kriterleri", Icon = CardIcon.Ruler, Dock = DockStyle.Fill, Margin = new Padding(5, 0, 0, 6) };
+            CriteriaCard = new CardPanel { Title = "Geçti/Kaldı Kriterleri", Icon = CardIcon.Ruler, Dock = DockStyle.Fill, Margin = new Padding(S(5), 0, 0, S(6)) };
             CriteriaCard.SetAccent(UiTheme.Amber);
-            CriteriaCard.Controls.Add(Rows(new[] { 24, -1, 36 }, _criteriaName, _criteriaLabel, Flow(_loadCriteria, _clearCriteria, _templateCriteria)));
+            CriteriaCard.Controls.Add(Stack(_criteriaName, _criteriaLabel, Flow(_loadCriteria, _clearCriteria, _templateCriteria)));
+            CriteriaCard.Resize += (s, e) => _criteriaLabel.MaximumSize = new Size(Math.Max(S(100), CriteriaCard.DisplayRectangle.Width), 0);
+            ProductCard.Resize += (s, e) => _productSummary.MaximumSize = new Size(Math.Max(S(100), ProductCard.DisplayRectangle.Width), 0);
 
-            // ── Ölçüm Bilgileri ──
-            _operator = Tb(); _project = Tb(); _stock = Tb(); _serial = Tb(); _revision = Tb(); _workOrder = Tb();
-            _temperature = Tb();
-            _description = new TextBox { Dock = DockStyle.Fill, Multiline = true, ScrollBars = ScrollBars.Vertical };
+            // ── Ölçüm Bilgileri (alan genişlikleri sabit, kısa) ──
+            _operator = Tb(220); _project = Tb(160); _stock = Tb(160); _serial = Tb(220); _revision = Tb(160); _workOrder = Tb(160);
+            _temperature = Tb(90);
+            _description = new TextBox { Width = S(420), Margin = Padding.Empty };
             th.StyleTextBox(_description);
             _serial.BackColor = th.AccentSoft;
-            var info = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 3 };
-            for (int c = 0; c < 3; c++) info.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.33f));
-            info.RowStyles.Add(new RowStyle(SizeType.Absolute, 46));
-            info.RowStyles.Add(new RowStyle(SizeType.Absolute, 46));
-            info.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            var info = new TableLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, ColumnCount = 6, RowCount = 3, Dock = DockStyle.Top };
+            for (int c = 0; c < 6; c++) info.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            for (int r = 0; r < 3; r++) info.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             void F(int col, int row, string caption, Control box, bool accent = false, int span = 1)
             {
                 var cap = new Label
                 {
-                    Text = caption, Dock = DockStyle.Top, Height = 17,
+                    Text = caption, AutoSize = true, Anchor = AnchorStyles.Left,
+                    Margin = new Padding(col == 0 ? 0 : S(14), S(5), S(4), S(5)),
                     ForeColor = accent ? th.Accent : th.MutedTextColor,
-                    Font = accent ? th.CreateFont(th.BaseFontSize - 0.5f, FontStyle.Bold) : th.CreateFont(th.BaseFontSize - 0.5f)
+                    Font = accent ? th.CreateFont(th.BaseFontSize, FontStyle.Bold) : th.CreateFont(th.BaseFontSize)
                 };
-                var cell = new Panel { Dock = DockStyle.Fill, Margin = new Padding(0, 0, 10, 2) };
-                box.Dock = DockStyle.Fill;
-                cell.Controls.Add(box);
-                cell.Controls.Add(cap);
-                info.Controls.Add(cell, col, row);
-                if (span > 1) info.SetColumnSpan(cell, span);
+                box.Anchor = AnchorStyles.Left;
+                box.Margin = new Padding(0, S(2), 0, S(2));
+                info.Controls.Add(cap, col * 2, row);
+                info.Controls.Add(box, col * 2 + 1, row);
+                if (span > 1) info.SetColumnSpan(box, span * 2 - 1);
             }
-            F(0, 0, "Operatör Adı", _operator); F(1, 0, "Proje No", _project); F(2, 0, "Stok No", _stock);
-            F(0, 1, "Seri No *", _serial, accent: true); F(1, 1, "Revizyon No", _revision); F(2, 1, "İş Emri", _workOrder);
-            F(0, 2, "Test Sıcaklığı (°C)", _temperature); F(1, 2, "Açıklama", _description, span: 2);
-            InfoCard = new CardPanel { Title = "Ölçüm Bilgileri", Icon = CardIcon.Clipboard, Subtitle = "sonraki teste taşınır · test başlama zamanı kendiliğinden yazılır", Dock = DockStyle.Fill, Margin = new Padding(0, 0, 0, 6) };
+            F(0, 0, "Operatör Adı:", _operator); F(1, 0, "Proje No:", _project); F(2, 0, "Stok No:", _stock);
+            F(0, 1, "Seri No *:", _serial, accent: true); F(1, 1, "Revizyon No:", _revision); F(2, 1, "İş Emri:", _workOrder);
+            F(0, 2, "Test Sıcaklığı (°C):", _temperature); F(1, 2, "Açıklama:", _description, span: 2);
+            InfoCard = new CardPanel { Title = "Ölçüm Bilgileri", Icon = CardIcon.Clipboard, Subtitle = "sonraki teste taşınır · test başlama zamanı kendiliğinden yazılır", Dock = DockStyle.Fill, Margin = new Padding(0, 0, 0, S(6)) };
             InfoCard.SetAccent(UiTheme.Purple);
             InfoCard.Controls.Add(info);
 
             // ── Cihazlar ──
             _devices = Grid(readOnly: false);
-            _devices.Columns.Add(new DataGridViewCheckBoxColumn { Name = "used", HeaderText = "Kullanıldı", Width = 70 });
+            _devices.Columns.Add(new DataGridViewCheckBoxColumn { Name = "used", HeaderText = "Kullanıldı", Width = S(78) });
             AddText(_devices, "name", "Cihaz Adı", 160); AddText(_devices, "type", "Tip No", 110); AddText(_devices, "ms", "MS-No", 110);
-            AddText(_devices, "sn", "Seri No", 100); AddText(_devices, "cal", "Kalibrasyon Tarihi", 115); AddText(_devices, "due", "Geçerlilik Bitişi", 110);
-            AddText(_devices, "state", "Kalibrasyon", 140, readOnly: true); AddText(_devices, "note", "Not", 160); AddText(_devices, "src", "Kaynak", 220, readOnly: true);
+            AddText(_devices, "sn", "Seri No", 100); AddText(_devices, "cal", "Kalibrasyon Tarihi", 130); AddText(_devices, "due", "Geçerlilik Bitişi", 120);
+            AddText(_devices, "state", "Kalibrasyon", 150, readOnly: true); AddText(_devices, "note", "Not", 160); AddText(_devices, "src", "Kaynak", 240, readOnly: true);
             th.UseBadgeColumn(_devices, "state", UiTheme.KindOfText);
             _expiredStrip = new Label
             {
-                Dock = DockStyle.Fill, Visible = false, AutoEllipsis = true, TextAlign = ContentAlignment.MiddleLeft,
-                BackColor = th.DangerBack, ForeColor = th.DangerFore, Font = th.CreateFont(th.BaseFontSize, FontStyle.Bold), Padding = new Padding(8, 0, 8, 0),
-                Margin = new Padding(0, 0, 0, 4)
+                Dock = DockStyle.Fill, Visible = false, AutoSize = true, AutoEllipsis = true, TextAlign = ContentAlignment.MiddleLeft,
+                BackColor = th.DangerBack, ForeColor = th.DangerFore, Font = th.CreateFont(th.BaseFontSize, FontStyle.Bold), Padding = new Padding(S(8), S(5), S(8), S(5)),
+                Margin = new Padding(0, 0, 0, S(4))
             };
             _addDevice = new Button { Text = "+ Cihaz ekle", AutoSize = true };
             _removeDevice = new Button { Text = "Seçiliyi sil", AutoSize = true };
@@ -167,45 +169,44 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
             foreach (var b in new[] { _addDevice, _removeDevice, _refreshDevices }) th.StyleButton(b);
             var devHint = new Label
             {
-                Text = "Transdüser / amfi / filtre satırları seçili kalibrasyon dosyalarından gelir (salt okunur). Diğerlerini ekleyin; tarih gg.aa.yyyy.",
-                AutoSize = true, ForeColor = th.MutedTextColor, Margin = new Padding(9, 8, 3, 3)
+                Text = "Kalibrasyon satırları salt okunur · tarih gg.aa.yyyy",
+                AutoSize = true, ForeColor = th.MutedTextColor, Margin = new Padding(S(9), S(8), S(3), S(3))
             };
-            DevicesCard = new CardPanel { Title = "Kullanılan Cihazlar", Icon = CardIcon.Tool, Dock = DockStyle.Fill, Margin = new Padding(0, 0, 0, 6) };
+            DevicesCard = new CardPanel { Title = "Kullanılan Cihazlar", Icon = CardIcon.Tool, Dock = DockStyle.Fill, Margin = new Padding(0, 0, 0, S(6)) };
             DevicesCard.SetAccent(UiTheme.Teal);
-            _devicesLayout = Rows(new[] { 0, -1, 36 }, _expiredStrip, _devices, Flow(_addDevice, _removeDevice, _refreshDevices, devHint));
+            _devicesLayout = Rows(_expiredStrip, _devices, Flow(_addDevice, _removeDevice, _refreshDevices, devHint));
             DevicesCard.Controls.Add(_devicesLayout);
 
             // ── Sonuç ──
-            _overall = new StatusBadge { Large = true, Text = "—", Margin = new Padding(3, 2, 8, 0) };
+            _overall = new StatusBadge { Large = true, Text = "—", Margin = new Padding(S(3), S(2), S(8), 0) };
             _openResultFolder = new Button { Text = "Sonuç klasörünü aç", AutoSize = true, Enabled = false };
             th.StyleButton(_openResultFolder);
-            _resultTitle = new Label { Dock = DockStyle.Fill, AutoEllipsis = true, TextAlign = ContentAlignment.MiddleLeft, ForeColor = th.MutedTextColor };
+            _resultTitle = new Label { Dock = DockStyle.Fill, AutoSize = true, AutoEllipsis = true, ForeColor = th.MutedTextColor, Margin = new Padding(0, 0, 0, S(4)) };
             _result = Grid(readOnly: true);
             AddText(_result, "f", "f (kHz)", 70); AddText(_result, "v", "Değer (dB)", 90); AddText(_result, "min", "Alt (dB)", 80);
-            AddText(_result, "max", "Üst (dB)", 80); AddText(_result, "verdict", "Durum", 90); AddText(_result, "rule", "Kural", 100);
+            AddText(_result, "max", "Üst (dB)", 80); AddText(_result, "verdict", "Durum", 110); AddText(_result, "rule", "Kural", 100);
             AddText(_result, "note", "Not", 320);
             th.UseBadgeColumn(_result, "verdict", UiTheme.KindOfText);
             ResultCard = new CardPanel { Title = "Son Değerlendirme", Icon = CardIcon.Report, Dock = DockStyle.Fill, Margin = Padding.Empty };
             ResultCard.SetAccent(UiTheme.Coral);
             ResultCard.HeaderTools.Controls.Add(_overall);
             ResultCard.HeaderTools.Controls.Add(_openResultFolder);
-            ResultCard.Controls.Add(Rows(new[] { 24, -1 }, _resultTitle, _result));
+            ResultCard.Controls.Add(Rows(_resultTitle, _result));
 
-            // ── Yerleşim ──
-            var top = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Margin = Padding.Empty };
-            top.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 55));
-            top.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 45));
-            top.Controls.Add(ProductCard, 0, 0);
-            top.Controls.Add(CriteriaCard, 1, 0);
-            var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4, AutoScroll = true, Padding = new Padding(8) };
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 150));
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 200));
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 270));
-            root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-            root.Controls.Add(top, 0, 0); root.Controls.Add(InfoCard, 0, 1); root.Controls.Add(DevicesCard, 0, 2); root.Controls.Add(ResultCard, 0, 3);
-            root.MinimumSize = new Size(0, 150 + 200 + 270 + 220);
-            Controls.Add(root);
-            Size = new Size(1000, 860);
+            // ── Yerleşim: üstteki iki sıra içeriğe göre, cihazlar ve sonuç kalan alanı paylaşır; yer yetmezse kaydırma ──
+            _top = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Margin = Padding.Empty };
+            _top.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 55));
+            _top.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 45));
+            _top.Controls.Add(ProductCard, 0, 0);
+            _top.Controls.Add(CriteriaCard, 1, 0);
+            _root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4, Padding = new Padding(S(8)) };
+            _root.RowStyles.Add(new RowStyle(SizeType.Absolute, S(150)));
+            _root.RowStyles.Add(new RowStyle(SizeType.Absolute, S(190)));
+            _root.RowStyles.Add(new RowStyle(SizeType.Percent, 55));
+            _root.RowStyles.Add(new RowStyle(SizeType.Percent, 45));
+            _root.Controls.Add(_top, 0, 0); _root.Controls.Add(InfoCard, 0, 1); _root.Controls.Add(DevicesCard, 0, 2); _root.Controls.Add(ResultCard, 0, 3);
+            Controls.Add(_root);
+            Size = new Size(S(1000), S(860));
 
             // ── Olaylar ──
             foreach (var t in new[] { _operator, _project, _stock, _serial, _revision, _workOrder, _temperature, _description })
@@ -598,7 +599,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
                 {
                     bool used = !_unusedCalFiles.Contains(d.CalibrationFile ?? "");
                     int i = _devices.Rows.Add(used, d.Name, d.TypeNo, d.MsNo, d.SerialNo, Date(d.CalibrationDate), Date(d.CalibrationDueDate),
-                                              d.CalibrationStatus(now), "Kalibrasyon: " + d.CalibrationFile, d.Note);
+                                              d.CalibrationStatus(now), d.Note, "Kalibrasyon: " + d.CalibrationFile);
                     var row = _devices.Rows[i];
                     row.Tag = d;
                     for (int c = 1; c < row.Cells.Count; c++) row.Cells[c].ReadOnly = true;
@@ -608,7 +609,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
                 foreach (var d in _manualDevices)
                 {
                     int i = _devices.Rows.Add(d.Used, d.Name, d.TypeNo, d.MsNo, d.SerialNo, Date(d.CalibrationDate), Date(d.CalibrationDueDate),
-                                              d.CalibrationStatus(now), "Elle", d.Note);
+                                              d.CalibrationStatus(now), d.Note, "Elle");
                     _devices.Rows[i].Tag = d;
                     PaintState(_devices.Rows[i], d, now);
                 }
@@ -623,7 +624,6 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
             var now = DateTime.Today;
             var expired = GetDevices().Where(d => d.Used && d.IsCalibrationValid(now) == false).Select(d => d.ToString()).ToList();
             _expiredStrip.Visible = expired.Count > 0;
-            _devicesLayout.RowStyles[0] = new RowStyle(SizeType.Absolute, expired.Count > 0 ? 28 : 0);
             int calCount = _calDevices.Count, used = GetDevices().Count(d => d.Used);
             DevicesCard.Subtitle = $"{used} kullanılıyor · {calCount} kalibrasyondan · {_manualDevices.Count} elle";
             _expiredStrip.Text = expired.Count > 0 ? "Kalibrasyonu geçmiş cihaz kullanılıyor: " + string.Join(", ", expired) : "";
@@ -853,26 +853,59 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
 
         private static string Cell(DataGridViewRow row, string col) => Convert.ToString(row.Cells[col].Value, CultureInfo.InvariantCulture)?.Trim() ?? "";
 
-        private static TextBox Tb()
+        private static TextBox Tb(int width)
         {
-            var t = new TextBox { Dock = DockStyle.Fill };
+            var t = new TextBox { Width = UiTheme.S(width), Margin = Padding.Empty };
             UiTheme.Current.StyleTextBox(t);
             return t;
         }
 
-        private static FlowLayoutPanel Flow(params Control[] controls)
+        /// <summary>Alt alta, içeriğe göre boyutlanan dizi (kart gövdesi).</summary>
+        private static FlowLayoutPanel Stack(params Control[] controls)
         {
-            var f = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false, Padding = new Padding(0, 4, 0, 0) };
-            foreach (var c in controls) { c.Margin = new Padding(0, 0, 6, 0); f.Controls.Add(c); }
+            var f = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink };
+            foreach (var c in controls) f.Controls.Add(c);
             return f;
         }
 
-        /// <summary>Sabit yükseklikli satırlar; -1 = kalan alan.</summary>
-        private static TableLayoutPanel Rows(int[] heights, params Control[] controls)
+        // ── Üst iki sıranın yüksekliği içerikten; toplam en az yükseklik aşılırsa kaydırma çubuğu ──
+        protected override void OnLayout(LayoutEventArgs e)
         {
-            var t = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = heights.Length };
-            foreach (int h in heights) t.RowStyles.Add(h < 0 ? new RowStyle(SizeType.Percent, 100) : new RowStyle(SizeType.Absolute, h));
-            for (int i = 0; i < controls.Length; i++) { controls[i].Dock = DockStyle.Fill; t.Controls.Add(controls[i], 0, i); }
+            if (_root != null && _top != null)
+            {
+                int w = Math.Max(UiTheme.S(300), ClientSize.Width - _root.Padding.Horizontal);
+                int topH = Math.Max(ProductCard.GetPreferredSize(new Size((int)(w * 0.55), 0)).Height,
+                                    CriteriaCard.GetPreferredSize(new Size((int)(w * 0.45), 0)).Height) + UiTheme.S(6);
+                int infoH = InfoCard.GetPreferredSize(new Size(w, 0)).Height + UiTheme.S(6);
+                if ((int)_root.RowStyles[0].Height != topH) _root.RowStyles[0].Height = topH;
+                if ((int)_root.RowStyles[1].Height != infoH) _root.RowStyles[1].Height = infoH;
+                int min = _root.Padding.Vertical + topH + infoH + UiTheme.S(230) + UiTheme.S(220);
+                if (_root.MinimumSize.Height != min) _root.MinimumSize = new Size(0, min);
+            }
+            base.OnLayout(e);
+        }
+
+        private static FlowLayoutPanel Flow(params Control[] controls)
+        {
+            var f = new FlowLayoutPanel { WrapContents = false, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(0, UiTheme.S(4), 0, UiTheme.S(2)), Margin = Padding.Empty };
+            foreach (var c in controls) { c.Margin = new Padding(0, 0, UiTheme.S(6), 0); f.Controls.Add(c); }
+            return f;
+        }
+
+        /// <summary>Satırlar içeriğe göre (AutoSize); tablo (DataGridView) olan satır kalan alanı alır.</summary>
+        private static TableLayoutPanel Rows(params Control[] controls)
+        {
+            var t = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = controls.Length };
+            t.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            foreach (var c in controls)
+            {
+                bool fill = c is DataGridView;
+                t.RowStyles.Add(fill ? new RowStyle(SizeType.Percent, 100) : new RowStyle(SizeType.AutoSize));
+                if (fill) c.Dock = DockStyle.Fill;
+                else if (c is Label) c.Dock = DockStyle.Fill;
+                else c.Anchor = AnchorStyles.Left | AnchorStyles.Top;
+                t.Controls.Add(c);
+            }
             return t;
         }
 
@@ -889,7 +922,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
         }
 
         private static void AddText(DataGridView g, string name, string header, int width, bool readOnly = false) =>
-            g.Columns.Add(new DataGridViewTextBoxColumn { Name = name, HeaderText = header, Width = width, ReadOnly = readOnly, SortMode = DataGridViewColumnSortMode.NotSortable });
+            g.Columns.Add(new DataGridViewTextBoxColumn { Name = name, HeaderText = header, Width = UiTheme.S(width), ReadOnly = readOnly, SortMode = DataGridViewColumnSortMode.NotSortable });
 
         // ═══════════════════════════════════════════════════════════════════
         //  Ürün kaydetme iletişim kutusu

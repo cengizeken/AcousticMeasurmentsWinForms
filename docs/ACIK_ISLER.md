@@ -54,6 +54,7 @@ Son güncelleme: 2026-12-06
 - [ ] Test Ayarları: ortak ürün / kriter klasörü (ağ paylaşımı) kararı — `ProductFolder`, `CriteriaFolder`
 - [x] NuGet paketinin 26.12.06.4 ile yeniden üretilmesi (Test Ayarları)
 - [x] Kart tasarımı 1: `UiTheme`, `CardPanel` (çerçeve rengi / çizgi türü / kalınlık / köşe / gölge), `StatusBadge`, özet şeridi (Tiles / Compact / StatusBar, göster/gizle, sağ tık menüsü, başka formda kullanım), Test Ayarları kartlı — [Kart-Tasarim.md](Kart-Tasarim.md)
+- [x] Kart tasarımı 1 düzeltmeleri: yüksek DPI'da kesilen alt kontroller, saydam zeminde siyah şerit, şeridi yeniden gösterememe, görünmeyen Son Değerlendirme; Ölçüm Bilgileri etiketleri kutunun solunda, kısa alanlar
 - [ ] Kart tasarımı 2: Kalibrasyon Arama/Gözlem sekmesi
 - [ ] Kart tasarımı 3: Signal Editor çevresi, Havuz / Konum, RVS Tx Vp Hesaplaması
 - [ ] Kart tasarımı 4: Yerine Koyma paneli ve sonuç penceresi

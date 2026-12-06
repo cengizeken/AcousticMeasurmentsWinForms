@@ -51,6 +51,34 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Ui
         /// <summary>Tema özelliklerini değiştirdikten sonra çağırın.</summary>
         public static void NotifyChanged() => Changed?.Invoke(Current, EventArgs.Empty);
 
+        private static float _dpiScale = -1;
+
+        /// <summary>Ekran ölçeği (96 DPI = 1; %150 = 1,5). Sabit piksel değerleri bununla çarpılır.</summary>
+        public static float DpiScale
+        {
+            get
+            {
+                if (_dpiScale > 0) return _dpiScale;
+                try { using var g = Graphics.FromHwnd(IntPtr.Zero); _dpiScale = Math.Max(1f, g.DpiY / 96f); }
+                catch { _dpiScale = 1f; }
+                return _dpiScale;
+            }
+        }
+
+        /// <summary>96 DPI'daki piksel değerini ekrana ölçekler.</summary>
+        public static int S(int px) => (int)Math.Round(px * DpiScale);
+
+        /// <summary>
+        /// Kontrolün arkasındaki gerçek (opak) renk: ebeveyn zincirinde ilk saydam olmayan BackColor. Ebeveyn
+        /// <c>Transparent</c> ise (ör. DevHost) siyah boyanmasın diye.
+        /// </summary>
+        public static Color OpaqueBackColor(Control? c)
+        {
+            for (var p = c; p != null; p = p.Parent)
+                if (p.BackColor.A == 255) return p.BackColor;
+            return SystemColors.Control;
+        }
+
         // ── Yüzeyler ──
         public Color PageBackColor { get; set; } = Color.FromArgb(244, 245, 247);
         public Color CardBackColor { get; set; } = Color.White;
@@ -181,7 +209,8 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Ui
             g.GridColor = GridLineColor;
             g.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
             g.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
-            g.ColumnHeadersHeight = 28;
+            g.ColumnHeadersHeight = S(30);
+            g.ColumnHeadersDefaultCellStyle.WrapMode = DataGridViewTriState.False;
             g.ColumnHeadersDefaultCellStyle.BackColor = GridHeaderBack;
             g.ColumnHeadersDefaultCellStyle.ForeColor = MutedTextColor;
             g.ColumnHeadersDefaultCellStyle.SelectionBackColor = GridHeaderBack;
@@ -193,7 +222,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Ui
             g.DefaultCellStyle.SelectionForeColor = TextColor;
             g.DefaultCellStyle.Padding = new Padding(4, 0, 4, 0);
             g.AlternatingRowsDefaultCellStyle.BackColor = GridAltRowBack;
-            g.RowTemplate.Height = GridRowHeight;
+            g.RowTemplate.Height = S(GridRowHeight);
             g.RowHeadersVisible = false;
         }
 
