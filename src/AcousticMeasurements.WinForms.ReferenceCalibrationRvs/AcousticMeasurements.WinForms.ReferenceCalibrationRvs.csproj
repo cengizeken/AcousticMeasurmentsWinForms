@@ -48,6 +48,7 @@
     <Reference Include="AcousticMeasurements.PulseSweep.Analysis"><HintPath>$(CoreLibDir)AcousticMeasurements.PulseSweep.Analysis.dll</HintPath></Reference>
     <Reference Include="PulseSignalGenerator.Domain"><HintPath>$(CoreLibDir)PulseSignalGenerator.Domain.dll</HintPath></Reference>
     <Reference Include="PulseSignalGenerator.Application"><HintPath>$(CoreLibDir)PulseSignalGenerator.Application.dll</HintPath></Reference>
+    <Reference Include="AcousticMeasurements.Rvs.Methods"><HintPath>$(CoreLibDir)AcousticMeasurements.Rvs.Methods.dll</HintPath></Reference>
   </ItemGroup>
 
 </Project>

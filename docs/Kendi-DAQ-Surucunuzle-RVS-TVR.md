@@ -107,6 +107,24 @@ var run = ctx.SaveRun(setup, result, new RxCapture { Samples = ai, SampleRateHz 
 Koşu Workbench'in **Kayıtlar** sekmesinde görünür, **Offline Analysis**'te açılır ve başka reçeteyle yeniden analiz edilebilir.
 Offline'da hazırlanan reçete kontrolün **Analiz** listesinde görünür; sonraki ölçümler o reçeteyle yapılır. Ayrıntı: [Kosu-Kaydi.md](Kosu-Kaydi.md).
 
+## 5. Yerine koyma (referans hidrofon → test hidrofonu)
+
+Yöntem "Referans hidrofon ile karşılaştırma (yerine koyma)" seçiliyse 1–4. adımlar **aynı kodla** iki kez yapılır. Rol kontrolün
+oturumundan gelir; `SaveRun` koşuyu oturuma bağlar:
+
+```csharp
+var run = ctx.SaveRun(setup, result, capture, RunAcquisition.Daq);
+Console.WriteLine(run.SubstitutionMessage);   // referanstan sonra: "ŞİMDİ: test hidrofonunu AYNI yere takın…"
+// … test hidrofonu takılır, GetContext() → ToMeasurementSetup → Analyze → SaveRun tekrarlanır …
+var sr = control.GetContext().ComputeSubstitution();   // M_test = M_ref + (L_test − L_ref), C:\Repos çekirdeği
+```
+
+- Projektör kalibrasyonu gerekmez. Yüklü değilse `ToMeasurementSetup` birim projektör kullanır; bu durumda `result.Points[i].ValueDb`
+  RVS değildir. Koşu satırlarında `LevelDb` = L, `PreviewSensitivityDb` = M_test ön izlemesidir.
+- Test hidrofonunun etiketi ve (pasifse) kapasitansları **Yerine Koyma** sekmesinde girilir.
+
+Sonuç penceresi, kalibrasyon dosyası olarak dışa aktarma ve doğrulama: [Yerine-Koyma.md](Yerine-Koyma.md).
+
 ## Sınırlar — bilinmesi gerekenler
 
 1. **TX ölçülmez, hesaplanır**: projektöre giden gerilim = DAQ çıkışı × **PA kalibrasyonu** varsayılır. PA kalibrasyonu doğru ve
@@ -123,6 +141,8 @@ Offline'da hazırlanan reçete kontrolün **Analiz** listesinde görünür; sonr
 | Belirti | Neden |
 |---|---|
 | Tüm sonuçlar ~20 dB kaymış | Filtre / Ön Amfi seçilmedi (20 dB varsayıldı) — 0 dB sabit seçin |
+| Yerine koymada `ValueDb` anlamsız (ör. −50 dB) | Projektör yüklü değil, birim projektörle analiz edildi. Bu beklenen davranıştır; sonuç `ComputeSubstitution()`'dan alınır. |
+| Test koşusunda tüm noktalar HATALI "konum farkı" | Havuz / Konum mesafesi referans koşusundakinden > 10 mm farklı — geometriyi referanstakiyle aynı tutun |
 | Son birkaç pulse geçersiz | AI erken durduruldu (`tailSec`) |
 | "PW > yankısız süre" | Pulse çok uzun ya da TX/RX yüzeye/tabana yakın — Havuz / Konum ▸ Zamanlama |
 | İlk pulse bulunamadı | AI, AO'dan sonra başladı (ön kayıt yok) ya da SNR düşük |

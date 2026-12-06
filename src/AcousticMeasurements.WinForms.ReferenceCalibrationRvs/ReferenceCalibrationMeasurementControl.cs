@@ -5,6 +5,7 @@ using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
 using AcousticMeasurements.Measurement;
+using AcousticMeasurements.Measurement.Substitution;
 using AcousticMeasurements.Production.Logging;
 using AcousticMeasurements.Recipes;
 using AcousticMeasurements.Ui.CalibrationBrowser.Models;
@@ -68,6 +69,10 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
         private readonly TabPage _poolPage;
         private readonly PoolGeometryControl _pool;
         private bool _showPoolTab = true, _usePoolGeometry = true;
+        private readonly TabPage _subPage;
+        private readonly SubstitutionPanel _subPanel;
+        private SubstitutionSession? _session;
+        private bool _showSubstitutionTab = true;
         private readonly Timer _evalTimer;
 
         private AcousticMeasurementKind _kind = AcousticMeasurementKind.Rvs;
@@ -179,6 +184,9 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
             _pool = new PoolGeometryControl { Dock = DockStyle.Fill };
             _poolPage = new TabPage("Havuz / Konum");
             _poolPage.Controls.Add(_pool);
+            _subPanel = new SubstitutionPanel { Dock = DockStyle.Fill };
+            _subPage = new TabPage("Yerine Koyma");
+            _subPage.Controls.Add(_subPanel);
             _tabs = new TabControl { Dock = DockStyle.Fill };
             _tabs.TabPages.AddRange(new[] { _txVpPage, _calibrationPage, _signalPage, _poolPage });
 
@@ -277,6 +285,8 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
                 _signal.Segments, _signal.SampleRate, _signal.OutputAmplitudeSource,
                 _signalPlan, report, DateTime.Now);
             ctx.Kind = _kind;
+            ctx.Substitution = _session;
+            ctx.Comparison = IsSubstitution && _session != null ? _session.Snapshot(_calibration.Context) : null;
             ctx.Recipe = _recipe;
             ctx.RunRoot = string.IsNullOrWhiteSpace(_runRoot) ? null : _runRoot;
             ctx.TxPackage = _txPackage;
@@ -299,6 +309,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
             var previous = _report;
             var report = RvsReadinessEvaluator.Evaluate(BuildInputs());
             _report = report;
+            if (IsSubstitution) _subPanel.RefreshGuidance();
             if (report.DiffersFrom(previous))
             {
                 RefreshReadinessUi();
@@ -327,11 +338,19 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
                     if (st.RecipeKey != null) { _recipeKey = RecipeCatalog.IsDefaultKey(st.RecipeKey) ? "" : st.RecipeKey; _recipeDirty = true; }
                 }
             }
+            _session = PersistState ? SubstitutionSession.Load(StateKey) : new SubstitutionSession();
+            _session.Changed += OnSessionChanged;
+            _step = _session.Role == SubstitutionRole.Test ? SubstitutionStep.Test : SubstitutionStep.Reference;
+            _subPanel.Calibration = _calibration.Context;
+            _subPanel.Session = _session;
+
             SyncSelectorsFromFields();
             ApplyKindToChildren();
             ApplyVisibility();
 
             _calibration.Start();
+            _subPanel.CalibrationRootFolder = _calibration.RootFolder;
+            _subPanel.RunRoot = _runRoot;
             _signal.Start();
             _txVp.Start();
             _pool.Start();
@@ -387,8 +406,25 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
         public SubstitutionStep Step
         {
             get => _step;
-            set { if (_step == value) return; _step = value; OnMethodOrStepChanged(); }
+            set
+            {
+                if (_step == value) return;
+                _step = value;
+                if (_session != null) _session.Role = value == SubstitutionStep.Test ? SubstitutionRole.Test : SubstitutionRole.Reference;
+                OnMethodOrStepChanged();
+            }
         }
+
+        /// <summary>
+        /// Yerine koyma oturumu (Start'tan sonra dolu): referans koşusu, test koşuları, etiketler, elektriksel yükleme.
+        /// <c>GetContext().SaveRun(...)</c> koşuyu buna bağlar; sonuç <c>GetContext().ComputeSubstitution()</c>.
+        /// </summary>
+        [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public SubstitutionSession? Substitution => _session;
+
+        /// <summary>RVS + "Referans hidrofon ile karşılaştırma (yerine koyma)" seçili mi.</summary>
+        [Browsable(false)]
+        public bool IsSubstitution => _kind == AcousticMeasurementKind.Rvs && _method == RvsCalibrationMethod.ReferenceSubstitution;
 
         [Category("Ölçüm"), DefaultValue(true)]
         [Description("Uyarılarla hazır durumda 'Ölçümü Başlat' öncesi onay sorulsun.")]
@@ -511,7 +547,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
         [Category("Ölçüm"), DefaultValue("")]
         [Description("Koşu klasörlerinin kökü (GetContext().SaveRun). Boş = C:\\Repos varsayılanı (%AppData%\\PulseSweep) — " +
                      "Workbench 'Kayıtlar' sekmesi ve Offline Analysis aynı yeri görür.")]
-        public string RunRoot { get => _runRoot; set => _runRoot = value?.Trim() ?? ""; }
+        public string RunRoot { get => _runRoot; set { _runRoot = value?.Trim() ?? ""; _subPanel.RunRoot = _runRoot; } }
 
         /// <summary>Çözülmüş analiz yöntemi (son değerlendirmedeki).</summary>
         [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
@@ -554,6 +590,9 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
 
         [Category("Görünüm"), DefaultValue(true), Description("'Havuz / Konum' sekmesi.")]
         public bool ShowPoolGeometryTab { get => _showPoolTab; set { _showPoolTab = value; ApplyVisibility(); } }
+
+        [Category("Görünüm"), DefaultValue(true), Description("'Yerine Koyma' sekmesi (yalnız RVS + yerine koyma yönteminde görünür).")]
+        public bool ShowSubstitutionTab { get => _showSubstitutionTab; set { _showSubstitutionTab = value; ApplyVisibility(); } }
 
         [Category("Ölçüm"), DefaultValue(true),
          Description("Mesafe, su sıcaklığı, ortalama derinlik ve yankısız süre Havuz / Konum'dan alınsın. Kapalıyken RVS Tx Vp'de elle girilir " +
@@ -633,6 +672,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
                 _evalTimer.Dispose();
                 _calibration.Context.Changed -= OnCalibrationChanged;
                 _signalPlan.Changed -= OnPlanChanged;
+                if (_session != null) _session.Changed -= OnSessionChanged;
             }
             base.Dispose(disposing);
         }
@@ -647,6 +687,11 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
             _txVp.LogMessage += (s, e) => Forward(e.Entry);
             _signal.LogMessage += (s, e) => Forward(e.Entry);
             _pool.LogMessage += (s, e) => Forward(e.Entry);
+            _subPanel.LogMessage += (s, e) => Forward(e.Entry);
+            _subPanel.CalibrationExported += (s, path) =>
+            {
+                try { _calibration.Rescan(); } catch (Exception ex) { Log(LogLevel.Warning, "Kalibrasyon klasörü yeniden taranamadı: " + ex.Message); }
+            };
             _pool.GeometryChanged += (s, e) => { ApplyGeometryToTxVp(); RequestEvaluate(); };
 
             _calibration.Context.Changed += OnCalibrationChanged;
@@ -689,6 +734,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
                 else if (_tabs.SelectedTab == _calibrationPage) _selectedTab = ReferenceCalibrationTab.Calibration;
                 else if (_tabs.SelectedTab == _signalPage) _selectedTab = ReferenceCalibrationTab.SignalEditor;
                 else if (_tabs.SelectedTab == _poolPage) _selectedTab = ReferenceCalibrationTab.PoolGeometry;
+                else if (_tabs.SelectedTab == _subPage) _selectedTab = ReferenceCalibrationTab.Substitution;
                 SaveOwnState();
             };
             _detailsButton.Click += (s, e) => { ReadinessPanelExpanded = !ReadinessPanelExpanded; SaveOwnState(); };
@@ -697,6 +743,27 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
 
         private void OnCalibrationChanged(object? sender, EventArgs e) => RequestEvaluate();
         private void OnPlanChanged(object? sender, EventArgs e) => RequestEvaluate();
+
+        /// <summary>
+        /// Oturum değişti (koşu kaydı, etiket, yükleme, yeni oturum …). Ölçüm iş parçacığından gelebilir (SaveRun):
+        /// rol Referans → Test geçişi başlıktaki "Adım" seçicisine yansıtılır.
+        /// </summary>
+        private void OnSessionChanged(object? sender, EventArgs e)
+        {
+            if (IsDisposed || _session == null) return;
+            if (InvokeRequired)
+            {
+                try { BeginInvoke(new Action(() => OnSessionChanged(sender, e))); } catch (InvalidOperationException) { }
+                return;
+            }
+            var step = _session.Role == SubstitutionRole.Test ? SubstitutionStep.Test : SubstitutionStep.Reference;
+            if (step != _step)
+            {
+                _step = step;
+                OnMethodOrStepChanged();
+            }
+            else RequestEvaluate();
+        }
 
         private void RequestEvaluate()
         {
@@ -795,6 +862,11 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
                 TxLimits = _txLimits,
                 EchoFreeTimeSec = _usePoolGeometry ? _pool.EchoFreeTimeSec : double.NaN,
                 Recipe = _recipe,
+                SubstitutionIssues = IsSubstitution && _session != null
+                    ? _session.Check(_calibration.Context, segments.Select(s => s.Frequency),
+                                     _usePoolGeometry && _pool.GeometryValid ? _pool.TxRxDistanceM : double.NaN,
+                                     RxChainGainDb(), PaGainDb())
+                    : null,
                 SegmentSpecs = segments.Select(s => new SegmentSpec
                 {
                     FrequencyHz = s.Frequency,
@@ -825,6 +897,24 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
                 EfzWarningCount = _usePoolGeometry ? _pool.Model.CountStatus(AcousticMeasurements.Physics.EfzStatus.Warning) : 0,
                 EfzWorstReason = _pool.Model.Timeline.OrderByDescending(t => t.Status).FirstOrDefault(t => t.Status != AcousticMeasurements.Physics.EfzStatus.Ok)?.Reason
             };
+        }
+
+        /// <summary>
+        /// Bu koşunun RX zinciri kazancı (referans ↔ test karşılaştırması için): yalnız Filtre / Ön Amfi kalibrasyonu seçiliyse
+        /// (analog zincir). Sayısal sensörde kazanç kayıtta bellidir; fark sonuç hesabında not olarak yazılır.
+        /// </summary>
+        private Func<double, double>? RxChainGainDb()
+        {
+            var g = _calibration.Context.FilterPreAmplifierGain;
+            if (g == null) return null;
+            return f => { try { double l = g.LinearGain(f); return l > 0 ? 20.0 * Math.Log10(l) : double.NaN; } catch { return double.NaN; } };
+        }
+
+        private Func<double, double> PaGainDb()
+        {
+            var g = _calibration.Context.PowerAmplifierGain;
+            if (g == null) return f => RvsCalibrationContext.DefaultPowerAmpGainDb;
+            return f => { try { double l = g.LinearGain(f); return l > 0 ? 20.0 * Math.Log10(l) : double.NaN; } catch { return double.NaN; } };
         }
 
         /// <summary>Signal Editor planını Havuz / Konum zamanlama değerlendirmesine verir (PSG PW/PRI ms → s).</summary>
@@ -967,6 +1057,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
                 if (_showCalibrationTab) wanted.Add(_calibrationPage);
                 if (_showSignalTab) wanted.Add(_signalPage);
                 if (_showPoolTab) wanted.Add(_poolPage);
+                if (_showSubstitutionTab && IsSubstitution) wanted.Add(_subPage);
                 bool same = _tabs.TabPages.Count == wanted.Count && wanted.Select((p, i) => _tabs.TabPages[i] == p).All(x => x);
                 if (!same)
                 {
@@ -983,7 +1074,8 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
         {
             var page = tab == ReferenceCalibrationTab.Calibration ? _calibrationPage
                      : tab == ReferenceCalibrationTab.SignalEditor ? _signalPage
-                     : tab == ReferenceCalibrationTab.PoolGeometry ? _poolPage : _txVpPage;
+                     : tab == ReferenceCalibrationTab.PoolGeometry ? _poolPage
+                     : tab == ReferenceCalibrationTab.Substitution ? _subPage : _txVpPage;
             if (_tabs.TabPages.Contains(page))
             {
                 _suppressUi = true;
@@ -1057,6 +1149,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
             else if (item.Source == RvsReadinessEvaluator.SrcTxVp) SelectedTab = ReferenceCalibrationTab.RvsTxVp;
             else if (item.Source == RvsReadinessEvaluator.SrcPool) SelectedTab = ReferenceCalibrationTab.PoolGeometry;
             else if (item.Source == RvsReadinessEvaluator.SrcTx) SelectedTab = ReferenceCalibrationTab.SignalEditor;
+            else if (item.Source == RvsReadinessEvaluator.SrcSubstitution && IsSubstitution) SelectedTab = ReferenceCalibrationTab.Substitution;
             else if (item.Source == RvsReadinessEvaluator.SrcRecipe && _recipeCombo.Visible) { _recipeCombo.Focus(); _recipeCombo.DroppedDown = true; }
         }
 
