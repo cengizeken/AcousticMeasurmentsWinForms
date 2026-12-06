@@ -879,8 +879,10 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
                 int infoH = InfoCard.GetPreferredSize(new Size(w, 0)).Height + UiTheme.S(6);
                 if ((int)_root.RowStyles[0].Height != topH) _root.RowStyles[0].Height = topH;
                 if ((int)_root.RowStyles[1].Height != infoH) _root.RowStyles[1].Height = infoH;
+                // Dock = Fill çocuğun MinimumSize'ı kaydırma alanına sayılmaz; kaydırma alanını açıkça veriyoruz.
+                // DisplayRectangle bu yükseklikten küçük olmaz, Fill olan _root da onu doldurur → dikey kaydırma çubuğu.
                 int min = _root.Padding.Vertical + topH + infoH + UiTheme.S(230) + UiTheme.S(220);
-                if (_root.MinimumSize.Height != min) _root.MinimumSize = new Size(0, min);
+                if (AutoScrollMinSize.Height != min) AutoScrollMinSize = new Size(0, min);
             }
             base.OnLayout(e);
         }
