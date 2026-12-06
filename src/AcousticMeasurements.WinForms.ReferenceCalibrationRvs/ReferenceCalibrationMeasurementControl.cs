@@ -7,6 +7,7 @@ using System.Windows.Forms;
 using AcousticMeasurements.Measurement;
 using AcousticMeasurements.Measurement.Substitution;
 using AcousticMeasurements.Measurement.Testing;
+using AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Ui;
 using AcousticMeasurements.Production.Logging;
 using AcousticMeasurements.Recipes;
 using AcousticMeasurements.Ui.CalibrationBrowser.Models;
@@ -35,7 +36,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
     [ToolboxItem(true)]
     [DefaultEvent(nameof(ReadinessChanged))]
     [Description("Referans kalibrasyonlu RVS / TVR ölçümü: Tx Vp + Kalibrasyon Arama + Signal Editor + Havuz / Konum, birleşik hazır olma durumu.")]
-    public class ReferenceCalibrationMeasurementControl : UserControl
+    public class ReferenceCalibrationMeasurementControl : UserControl, IMeasurementSummarySource
     {
         private const string LogSource = "Ref. Kal. Ölçüm";
 
@@ -47,6 +48,8 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
 
         private readonly TableLayoutPanel _root;
         private readonly TableLayoutPanel _header;
+        private readonly MeasurementSummaryStrip _strip;
+        private bool _showStrip = true, _allowStripMenu = true, _stripTouched;
         private readonly Label _recipeLabel;
         private readonly ComboBox _recipeCombo;
         private string _recipeKey = "", _recipeFolder = "", _runRoot = "";
@@ -197,16 +200,23 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
             _tabs = new TabControl { Dock = DockStyle.Fill };
             _tabs.TabPages.AddRange(new[] { _txVpPage, _calibrationPage, _signalPage, _poolPage });
 
-            _root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4 };
+            _strip = new MeasurementSummaryStrip { Dock = DockStyle.Fill, Margin = new Padding(3, 3, 3, 0) };
+            _root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 5 };
             _root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            _root.RowStyles.Add(new RowStyle(SizeType.Absolute, MeasurementSummaryStrip.PreferredHeightOf(SummaryStripStyle.Tiles) + 3));
             _root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             _root.RowStyles.Add(new RowStyle(SizeType.Absolute, _readinessHeight));
             _root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             _root.RowStyles.Add(new RowStyle(SizeType.Absolute, _logHeight));
-            _root.Controls.Add(_header, 0, 0);
-            _root.Controls.Add(_readinessList, 0, 1);
-            _root.Controls.Add(_tabs, 0, 2);
-            _root.Controls.Add(_log, 0, 3);
+            _root.Controls.Add(_strip, 0, 0);
+            _root.Controls.Add(_header, 0, 1);
+            _root.Controls.Add(_readinessList, 0, 2);
+            _root.Controls.Add(_tabs, 0, 3);
+            _root.Controls.Add(_log, 0, 4);
+            _strip.Source = this;
+            var stripMenu = BuildStripMenu();
+            _strip.ContextMenuStrip = stripMenu;
+            _header.ContextMenuStrip = stripMenu;
             Controls.Add(_root);
 
             _evalTimer = new Timer { Interval = 150 };
@@ -329,6 +339,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
                 LogReportChanges(previous, report);
                 ReadinessChanged?.Invoke(this, new ReadinessChangedEventArgs(report, previous.State));
             }
+            SummaryChanged?.Invoke(this, EventArgs.Empty);
             return report;
         }
 
@@ -348,6 +359,12 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
                     _step = st.Step;
                     _selectedTab = st.SelectedTab;
                     if (st.ReadinessExpanded.HasValue) _readinessExpanded = st.ReadinessExpanded.Value;
+                    if (_allowStripMenu)
+                    {
+                        if (st.ShowSummaryStrip.HasValue) _showStrip = st.ShowSummaryStrip.Value;
+                        if (st.SummaryStripStyle.HasValue) _strip.StripStyle = st.SummaryStripStyle.Value;
+                        if (st.SummaryStripItems.HasValue) _strip.Items = st.SummaryStripItems.Value;
+                    }
                     if (st.RecipeKey != null) { _recipeKey = RecipeCatalog.IsDefaultKey(st.RecipeKey) ? "" : st.RecipeKey; _recipeDirty = true; }
                 }
             }
@@ -610,6 +627,27 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
         [Category("Görünüm"), DefaultValue(true), Description("'Havuz / Konum' sekmesi.")]
         public bool ShowPoolGeometryTab { get => _showPoolTab; set { _showPoolTab = value; ApplyVisibility(); } }
 
+        [Category("Görünüm"), DefaultValue(true), Description("En üstteki özet şeridi (ölçüm, ürün, seri no, kriter, hazır olma, son sonuç).")]
+        public bool ShowSummaryStrip { get => _showStrip; set { _showStrip = value; ApplyVisibility(); } }
+
+        [Category("Görünüm"), DefaultValue(SummaryStripStyle.Tiles), Description("Özet şeridinin biçimi: Tiles (kutucuk), Compact (çip), StatusBar (ince çubuk).")]
+        public SummaryStripStyle SummaryStripStyle
+        {
+            get => _strip.StripStyle;
+            set { _strip.StripStyle = value; ApplyVisibility(); }
+        }
+
+        [Category("Görünüm"), DefaultValue(true), Description("Operatör özet şeridini sağ tık menüsüyle gizleyip biçimini / kalemlerini değiştirebilsin (seçim saklanır).")]
+        public bool AllowSummaryStripMenu { get => _allowStripMenu; set => _allowStripMenu = value; }
+
+        [Category("Görünüm"), DefaultValue(SummaryItems.All), Description("Özet şeridinde gösterilecek kalemler.")]
+        public SummaryItems SummaryStripItems { get => _strip.Items; set => _strip.Items = value; }
+
+        /// <summary>Kontrolün kendi özet şeridi (biçim, kalemler). Başka bir forma şerit koymak için yeni bir
+        /// <see cref="MeasurementSummaryStrip"/> oluşturup <c>Source = bu kontrol</c> verin ve <see cref="ShowSummaryStrip"/>'i kapatın.</summary>
+        [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public MeasurementSummaryStrip SummaryStrip => _strip;
+
         [Category("Görünüm"), DefaultValue(true), Description("'Test Ayarları' sekmesi: ürün şablonu, Ölçüm Bilgileri, cihazlar, geçti/kaldı kriterleri. Kapalıyken GetContext().Test null olur.")]
         public bool ShowTestSettingsTab { get => _showTestTab; set { _showTestTab = value; ApplyVisibility(); RequestEvaluate(); } }
 
@@ -716,6 +754,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
             _subPanel.LogMessage += (s, e) => Forward(e.Entry);
             _test.LogMessage += (s, e) => Forward(e.Entry);
             _test.Changed += (s, e) => RequestEvaluate();
+            _test.EvaluationShown += (s, e) => SummaryChanged?.Invoke(this, EventArgs.Empty);
             _subPanel.CalibrationExported += (s, path) =>
             {
                 try { _calibration.Rescan(); } catch (Exception ex) { Log(LogLevel.Warning, "Kalibrasyon klasörü yeniden taranamadı: " + ex.Message); }
@@ -857,6 +896,9 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
                 Step = _step,
                 SelectedTab = _selectedTab,
                 ReadinessExpanded = _readinessExpanded,
+                ShowSummaryStrip = _stripTouched ? _showStrip : (bool?)null,
+                SummaryStripStyle = _stripTouched ? _strip.StripStyle : (SummaryStripStyle?)null,
+                SummaryStripItems = _stripTouched ? _strip.Items : (SummaryItems?)null,
                 RecipeKey = string.IsNullOrWhiteSpace(_recipeKey) ? RecipeCatalog.DefaultKey : _recipeKey
             }.Save(StateKey);
         }
@@ -1004,6 +1046,125 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
             }
         }
 
+        // ═══════════════════════════════════════════════════════════════════
+        //  Özet şeridi kaynağı
+        // ═══════════════════════════════════════════════════════════════════
+
+        /// <summary>Özet değişti (hazır olma değerlendirmesi, Test Ayarları, son sonuç).</summary>
+        [Category("Ölçüm"), Description("Özet şeridinin içeriği değişti.")]
+        public event EventHandler? SummaryChanged;
+
+        /// <summary>Özet şeridinin kalemleri (sırasıyla).</summary>
+        public IReadOnlyList<SummaryEntry> GetSummary()
+        {
+            var list = new List<SummaryEntry>();
+            string kind = _kind == AcousticMeasurementKind.Tvr ? "TVR" : "RVS";
+            list.Add(new SummaryEntry(SummaryItems.Measurement, "Ölçüm", kind, RvsReadinessEvaluator.MethodDisplayName(_kind, _method, _step)));
+            if (_showTestTab)
+            {
+                var p = _test.Product;
+                list.Add(p == null
+                    ? new SummaryEntry(SummaryItems.Product, "Ürün", "—", "şablon uygulanmadı")
+                    : new SummaryEntry(SummaryItems.Product, "Ürün", p.Id + (string.IsNullOrWhiteSpace(p.Model) ? "" : " · " + p.Model),
+                                       string.IsNullOrWhiteSpace(p.Name) ? "Rev " + p.Revision : p.Name));
+                var info = _test.GetInfo();
+                bool serialMissing = string.IsNullOrWhiteSpace(info.SerialNo);
+                bool serialNeeded = _test.RequireSerialNo && !(IsSubstitution && _step == SubstitutionStep.Reference);
+                list.Add(new SummaryEntry(SummaryItems.SerialNo, "Seri No", serialMissing ? "girilmedi" : info.SerialNo,
+                                          string.IsNullOrWhiteSpace(info.OperatorName) ? "" : "operatör: " + info.OperatorName,
+                                          serialMissing && serialNeeded ? BadgeKind.Warning : BadgeKind.Neutral));
+                var c = _test.Criteria;
+                list.Add(c == null
+                    ? new SummaryEntry(SummaryItems.Criteria, "Kriter", "yok", "değerlendirilmez")
+                    : new SummaryEntry(SummaryItems.Criteria, "Kriter", (string.IsNullOrWhiteSpace(c.Name) ? "(adsız)" : c.Name) + (string.IsNullOrWhiteSpace(c.Version) ? "" : " v" + c.Version),
+                                       c.Rules.Count + " kural" + (c.RequiredFrequenciesHz.Count > 0 ? " · " + c.RequiredFrequenciesHz.Count + " zorunlu f" : "")));
+            }
+            var r = _report;
+            var rk = r == ValidationReport.Empty ? BadgeKind.Neutral
+                   : r.State == ReadinessState.Ready ? BadgeKind.Success
+                   : r.State == ReadinessState.ReadyWithWarnings || r.State == ReadinessState.Incomplete ? BadgeKind.Warning : BadgeKind.Danger;
+            var counts = new List<string>();
+            if (r.ErrorCount > 0) counts.Add(r.ErrorCount + " hata");
+            if (r.MissingCount > 0) counts.Add(r.MissingCount + " eksik");
+            if (r.WarningCount > 0) counts.Add(r.WarningCount + " uyarı");
+            list.Add(new SummaryEntry(SummaryItems.Readiness, "Hazır olma", r == ValidationReport.Empty ? "—" : ValidationReport.StateText(r.State),
+                                      counts.Count == 0 ? (r.CanMeasure ? "ölçüm yapılabilir" : "") : string.Join(" · ", counts), rk));
+            if (_showTestTab)
+            {
+                var ev = _test.LastEvaluation;
+                list.Add(ev == null
+                    ? new SummaryEntry(SummaryItems.LastResult, "Son sonuç", "—", "henüz değerlendirme yok")
+                    : new SummaryEntry(SummaryItems.LastResult, "Son sonuç", ev.OverallText,
+                                       ev.PassCount + " geçti · " + ev.FailCount + " kaldı" + (ev.MissingFrequenciesHz.Count > 0 ? " · " + ev.MissingFrequenciesHz.Count + " eksik f" : ""),
+                                       ev.Overall switch
+                                       {
+                                           TestOverall.Pass => BadgeKind.Success,
+                                           TestOverall.Fail => BadgeKind.Danger,
+                                           TestOverall.Incomplete => BadgeKind.Warning,
+                                           _ => BadgeKind.Info
+                                       }));
+            }
+            return list;
+        }
+
+        private ContextMenuStrip BuildStripMenu()
+        {
+            var menu = new ContextMenuStrip();
+            var show = new ToolStripMenuItem("Özet şeridini göster") { CheckOnClick = false };
+            var style = new ToolStripMenuItem("Biçim");
+            var tiles = new ToolStripMenuItem("Kutucuk (Tiles)");
+            var compact = new ToolStripMenuItem("Çip (Compact)");
+            var bar = new ToolStripMenuItem("Durum çubuğu (StatusBar)");
+            style.DropDownItems.AddRange(new ToolStripItem[] { tiles, compact, bar });
+            var items = new ToolStripMenuItem("Kalemler");
+            var itemDefs = new (SummaryItems Item, string Text)[]
+            {
+                (SummaryItems.Measurement, "Ölçüm"), (SummaryItems.Product, "Ürün"), (SummaryItems.SerialNo, "Seri No"),
+                (SummaryItems.Criteria, "Kriter"), (SummaryItems.Readiness, "Hazır olma"), (SummaryItems.LastResult, "Son sonuç")
+            };
+            foreach (var d in itemDefs)
+            {
+                var mi = new ToolStripMenuItem(d.Text) { Tag = d.Item };
+                mi.Click += (s, e) => { _strip.Items ^= d.Item; _stripTouched = true; SaveOwnState(); };
+                items.DropDownItems.Add(mi);
+            }
+            void SetStyle(SummaryStripStyle st) { SummaryStripStyle = st; _stripTouched = true; SaveOwnState(); }
+            tiles.Click += (s, e) => SetStyle(SummaryStripStyle.Tiles);
+            compact.Click += (s, e) => SetStyle(SummaryStripStyle.Compact);
+            bar.Click += (s, e) => SetStyle(SummaryStripStyle.StatusBar);
+            show.Click += (s, e) => { ShowSummaryStrip = !_showStrip; _stripTouched = true; SaveOwnState(); };
+            menu.Items.AddRange(new ToolStripItem[] { show, style, items });
+            menu.Opening += (s, e) =>
+            {
+                if (!_allowStripMenu) { e.Cancel = true; return; }
+                show.Checked = _showStrip;
+                style.Enabled = items.Enabled = _showStrip;
+                tiles.Checked = _strip.StripStyle == SummaryStripStyle.Tiles;
+                compact.Checked = _strip.StripStyle == SummaryStripStyle.Compact;
+                bar.Checked = _strip.StripStyle == SummaryStripStyle.StatusBar;
+                foreach (ToolStripMenuItem mi in items.DropDownItems) mi.Checked = (_strip.Items & (SummaryItems)mi.Tag!) != 0;
+            };
+            return menu;
+        }
+
+        /// <summary>Özet kalemine tıklandı.</summary>
+        public void NavigateTo(SummaryItems item)
+        {
+            if (InvokeRequired) { BeginInvoke(new Action(() => NavigateTo(item))); return; }
+            switch (item)
+            {
+                case SummaryItems.Readiness:
+                    if (_showReadiness) { ReadinessPanelExpanded = true; SaveOwnState(); }
+                    break;
+                case SummaryItems.Measurement:
+                    if (_kindCombo.Visible) _kindCombo.Focus();
+                    break;
+                default:
+                    if (_showTestTab) SelectedTab = ReferenceCalibrationTab.TestSettings;
+                    break;
+            }
+        }
+
         /// <summary>Test Ayarları ↔ ölçüm ayarları köprüsü.</summary>
         private sealed class TestHost : ITestSettingsHost
         {
@@ -1127,9 +1288,11 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
 
             bool listVisible = _showReadiness && _readinessExpanded;
             _readinessList.Visible = listVisible;
-            _root.RowStyles[1] = new RowStyle(SizeType.Absolute, listVisible ? _readinessHeight : 0);
+            _root.RowStyles[2] = new RowStyle(SizeType.Absolute, listVisible ? _readinessHeight : 0);
             _log.Visible = _showLog;
-            _root.RowStyles[3] = new RowStyle(SizeType.Absolute, _showLog ? _logHeight : 0);
+            _root.RowStyles[4] = new RowStyle(SizeType.Absolute, _showLog ? _logHeight : 0);
+            _strip.Visible = _showStrip;
+            _root.RowStyles[0] = new RowStyle(SizeType.Absolute, _showStrip ? _strip.Height + 3 : 0);
 
             // Sekmeler: tasarım sırasını koruyarak ekle/çıkar.
             _suppressUi = true;

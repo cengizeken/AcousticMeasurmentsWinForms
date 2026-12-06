@@ -52,7 +52,12 @@ Son güncelleme: 2026-12-06
 - [ ] Test Ayarları: Test Kayıtları tablosu (Uretim-Ekranlari.md §3) — şimdilik "Son Değerlendirme" tablosu
 - [ ] Test Ayarları: kriter düzenleyici ekranı (şimdilik metin düzenleyici + Şablon oluştur…)
 - [ ] Test Ayarları: ortak ürün / kriter klasörü (ağ paylaşımı) kararı — `ProductFolder`, `CriteriaFolder`
-- [ ] NuGet paketinin 26.12.06.4 ile yeniden üretilmesi (Test Ayarları)
+- [x] NuGet paketinin 26.12.06.4 ile yeniden üretilmesi (Test Ayarları)
+- [x] Kart tasarımı 1: `UiTheme`, `CardPanel` (çerçeve rengi / çizgi türü / kalınlık / köşe / gölge), `StatusBadge`, özet şeridi (Tiles / Compact / StatusBar, göster/gizle, sağ tık menüsü, başka formda kullanım), Test Ayarları kartlı — [Kart-Tasarim.md](Kart-Tasarim.md)
+- [ ] Kart tasarımı 2: Kalibrasyon Arama/Gözlem sekmesi
+- [ ] Kart tasarımı 3: Signal Editor çevresi, Havuz / Konum, RVS Tx Vp Hesaplaması
+- [ ] Kart tasarımı 4: Yerine Koyma paneli ve sonuç penceresi
+- [ ] Kart tasarımı 5: başlık satırı (ölçüm seçiciler, Ölçümü Başlat), hazır olma listesi, sekme başlıkları (özel çizim)
 - [ ] PA çıkışının monitör kanalıyla ölçülmesi (AO/AI senkron, C:\Repos DaqSweepRunner yolu) — W6
 - [ ] TVR için yerine koyma (referans projektör ile karşılaştırma) yöntemi yok — C:\Repos'ta da yok; gerekirse eklenir
 - [ ] Ad temizliği: proje/ad alanı (`…WinForms.ReferenceCalibrationRvs`) ve `Rvs*` mantık türleri (`RvsCalibrationContext`, `RvsReadinessEvaluator`…) uyumluluk için eski adlarıyla duruyor; büyük sürüm geçişinde yeniden adlandırılabilir

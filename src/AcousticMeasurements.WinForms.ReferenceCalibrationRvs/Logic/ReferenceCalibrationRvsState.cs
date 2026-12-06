@@ -24,6 +24,11 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
         /// <summary>Hazır olma listesi açık mı (null = tasarım değeri).</summary>
         public bool? ReadinessExpanded { get; set; }
 
+        /// <summary>Özet şeridi görünür mü / biçimi / kalemleri (null = tasarım değeri; operatör sağ tık menüsüyle değiştirir).</summary>
+        public bool? ShowSummaryStrip { get; set; }
+        public AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Ui.SummaryStripStyle? SummaryStripStyle { get; set; }
+        public AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Ui.SummaryItems? SummaryStripItems { get; set; }
+
         private static readonly JsonSerializerOptions Opt = new JsonSerializerOptions { WriteIndented = true };
 
         public static string PathFor(string? key)
