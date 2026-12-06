@@ -182,8 +182,8 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
                 }
                 _refEditor.Load(s.ReferenceLabel, s.ReferenceLoading);
                 _testEditor.Load(s.TestLabel, s.TestLoading);
-                _refEditor.Highlight = s.Role == SubstitutionRole.Reference;
-                _testEditor.Highlight = s.Role == SubstitutionRole.Test;
+                _refEditor.SetHighlight(s.Role == SubstitutionRole.Reference);
+                _testEditor.SetHighlight(s.Role == SubstitutionRole.Test);
 
                 int sel = _runs.SelectedIndices.Count > 0 ? _runs.SelectedIndices[0] : -1;
                 _runs.BeginUpdate();
@@ -425,17 +425,14 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
 
             public string LabelText => _label.Text.Trim();
 
-            /// <summary>Sıradaki koşunun rolü bu kartsa başlık vurgulanır.</summary>
-            public bool Highlight
+            /// <summary>Sıradaki koşunun rolü bu kartsa başlık vurgulanır. (Yöntem: Control üzerinde yazılabilir özellik WFO1000 ister.)</summary>
+            public void SetHighlight(bool value)
             {
-                set
-                {
-                    if (_highlight == value) return;
-                    _highlight = value;
-                    Text = value ? "▶ " + _title + " — sıradaki koşu" : _title;
-                    ForeColor = value ? Color.FromArgb(21, 101, 192) : SystemColors.ControlText;
-                    foreach (Control c in Controls) c.ForeColor = SystemColors.ControlText;
-                }
+                if (_highlight == value) return;
+                _highlight = value;
+                Text = value ? "▶ " + _title + " — sıradaki koşu" : _title;
+                ForeColor = value ? Color.FromArgb(21, 101, 192) : SystemColors.ControlText;
+                foreach (Control c in Controls) c.ForeColor = SystemColors.ControlText;
             }
             private bool? _highlight;
 
