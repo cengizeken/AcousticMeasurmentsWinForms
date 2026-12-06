@@ -36,6 +36,21 @@ namespace AcousticMeasurements.Measurement
 
         /// <summary>Geçersizse neden(ler).</summary>
         public string? Problem { get; set; }
+
+        /// <summary>
+        /// Geçersizliğin kaynağı (C:\Repos SweepResultRow ile aynı): "Ölçüm" (yeniden ölç: pulse yok, kırpılma) ya da
+        /// "Yöntem" (yeniden analiz edilebilir: reçete kalitesi, PW &gt; yankısız süre). Geçerliyse null.
+        /// </summary>
+        public string? FaultSource { get; set; }
+
+        /// <summary>Bu pulse'un analiz kaydı (sentez TX + RX dilimi) — koşu klasörüne records.jsonl satırı olarak yazılır.</summary>
+        public PulseRecord? Record { get; set; }
+
+        /// <summary>Pulse RX'te bulunamadı; kayıt komşu pulse'ların gecikmesinden TAHMİNİ konumda kesildi (yalnız inceleme için).</summary>
+        public bool RecordEstimated { get; set; }
+
+        /// <summary>C:\Repos analizörünün ham sonucu (RvsPoint / TvrPoint); analiz edilmediyse null.</summary>
+        public object? AnalyzerPoint { get; set; }
     }
 
     /// <summary>Sayısal sensör ölçümünün sonucu.</summary>
@@ -117,18 +132,38 @@ namespace AcousticMeasurements.Measurement
                     LocatorSnrDb = loc.SnrDb
                 };
                 result.Points.Add(point);
-                if (!loc.Found) { point.Problem = loc.Problem ?? "Pulse bulunamadı."; continue; }
+                if (!loc.Found)
+                {
+                    point.Problem = loc.Problem ?? "Pulse bulunamadı.";
+                    point.FaultSource = FaultMeasurement;
+                    // Koşu klasörü için yine de bir kayıt (records ↔ results 1:1, C:\Repos yeniden analiz sırası buna dayanır):
+                    // RX dilimi, bulunan pulse'ların gecikmesinin medyanıyla tahmini konumdan kesilir.
+                    try
+                    {
+                        var est = EstimateLocation(loc, located, fs);
+                        if (est != null)
+                        {
+                            point.Record = BuildRecord(slot, est, capture, plan, d, c, located, k, out _);
+                            point.RecordEstimated = true;
+                        }
+                    }
+                    catch { /* tahmini kayıt yalnız inceleme içindir */ }
+                    continue;
+                }
 
                 try
                 {
                     var record = BuildRecord(slot, loc, capture, plan, d, c, located, k, out string? clipNote);
                     result.Records.Add(record);
+                    point.Record = record;
                     Fill(point, analyzer, record, setup.Kind);
+                    if (!point.IsValid) point.FaultSource = FaultMethod;
                     // Reçetesiz (C:\Repos varsayılan) analizör darbenin TAMAMINI kullanır: PW yansımasız süreyi aşarsa
                     // yansıma sonuca karışır (benzetimde 2 ms PW / 1,6 ms → 5,5 dB hata). Reçeteli analizör pencereyi keser.
                     if (setup.Recipe == null && !double.IsNaN(ac.EchoFreeTimeSec) && slot.Shape.PulseWidthSec > ac.EchoFreeTimeSec)
                     {
                         point.IsValid = false;
+                        point.FaultSource = FaultMethod;
                         point.Problem = Join(point.Problem,
                             $"PW ({slot.Shape.PulseWidthSec * 1e3:0.###} ms) yansımasız süreden ({ac.EchoFreeTimeSec * 1e3:0.###} ms) uzun; " +
                             "reçetesiz analizde yansıma sonuca karışır — PW'yi kısaltın ya da reçeteli analiz kullanın.");
@@ -136,12 +171,14 @@ namespace AcousticMeasurements.Measurement
                     if (clipNote != null)
                     {
                         point.IsValid = false;
+                        point.FaultSource = FaultMeasurement;
                         point.Problem = Join(point.Problem, clipNote);
                     }
                 }
                 catch (Exception ex)
                 {
                     point.IsValid = false;
+                    point.FaultSource = FaultMethod;
                     point.Problem = Join(point.Problem, "Analiz hatası: " + ex.Message);
                 }
             }
@@ -159,6 +196,26 @@ namespace AcousticMeasurements.Measurement
             int notFound = located.Count(l => !l.Found);
             if (notFound > 0) result.Warnings.Add($"{notFound} pulse RX kaydında bulunamadı.");
             return result;
+        }
+
+        /// <summary>C:\Repos SweepResultRow.SourceMeasurement / SourceMethod ile aynı metinler.</summary>
+        public const string FaultMeasurement = "Ölçüm";
+        public const string FaultMethod = "Yöntem";
+
+        /// <summary>Bulunamayan pulse için tahmini varış: bulunanların (varış − plan başlangıcı) medyanı.</summary>
+        private static LocatedPulse? EstimateLocation(LocatedPulse missing, IReadOnlyList<LocatedPulse> all, double fs)
+        {
+            var offsets = all.Where(l => l.Found).Select(l => l.ArrivalSec - l.PlannedStartSec).OrderBy(x => x).ToList();
+            if (offsets.Count == 0) return null;
+            double med = offsets[offsets.Count / 2];
+            return new LocatedPulse
+            {
+                SlotIndex = missing.SlotIndex, SegmentIndex = missing.SegmentIndex, FrequencyHz = missing.FrequencyHz,
+                PlannedStartSec = missing.PlannedStartSec,
+                ArrivalIndex = (long)Math.Round((missing.PlannedStartSec + med) * fs),
+                ArrivalSec = missing.PlannedStartSec + med,
+                Found = false, Problem = missing.Problem
+            };
         }
 
         /// <summary>Kurulum + sözleşme denetimi (sorun yoksa boş).</summary>
@@ -233,6 +290,7 @@ namespace AcousticMeasurements.Measurement
             if (kind == AcousticMeasurementKind.Rvs)
             {
                 var r = ((IPulseRecordConsumer<RvsPoint>)analyzer).Process(record);
+                point.AnalyzerPoint = r;
                 point.ValueDb = r.RvsDb;
                 point.DelaySec = r.DelaySec;
                 point.DistanceM = r.DistanceM;
@@ -247,6 +305,7 @@ namespace AcousticMeasurements.Measurement
             else
             {
                 var t = ((IPulseRecordConsumer<TvrPoint>)analyzer).Process(record);
+                point.AnalyzerPoint = t;
                 point.ValueDb = t.TvrDb;
                 point.DelaySec = t.DelaySec;
                 point.DistanceM = t.DistanceM;

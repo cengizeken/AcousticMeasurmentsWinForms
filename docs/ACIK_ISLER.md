@@ -34,6 +34,9 @@ Son güncelleme: 2026-12-05
 - [x] RVS / TVR seçimi + `ReferenceCalibrationMeasurementControl` adı (4. madde) — [Olcum-Turu-RVS-TVR.md](Olcum-Turu-RVS-TVR.md)
 - [x] `GetContext()` TX paketini dondurur (`TxPackage`, `DaqPlan`); `DAQ_LIMIT` / `PA_LIMIT`; `RxMeasurement`; rehber [Kendi-DAQ-Surucunuzle-RVS-TVR.md](Kendi-DAQ-Surucunuzle-RVS-TVR.md)
 - [x] Reçeteli analiz (W5.1): Analiz seçicisi, hazır olma kalemleri, `ToMeasurementSetup` reçeteyi taşır, simülasyonla doğrulandı — [Receteli-Analiz.md](Receteli-Analiz.md)
+- [x] Koşu kaydı C:\Repos biçiminde (Kayıtlar / Offline Analysis / yeniden analiz / yerine koyma okuyucusu ile doğrulandı) — [Kosu-Kaydi.md](Kosu-Kaydi.md)
+- [ ] Yerine koyma oturumu: referans → test, `ComparisonSubstitutionMethod`, kalibrasyon dosyası (2. adım)
+- [ ] Gerçek bir koşuyu Offline Analysis'te açarak doğrulama (kullanıcı)
 - [ ] Reçete: ManualTime penceresi (başlangıç + süre) > PW denetimi (C:\Repos RecipeSuitability'de de yok)
 - [ ] W5.2–5.4 (GUI'li): DUT bilgisi, limitler / geçti-kaldı, ürün tanımı — ayrı UserControl
 - [ ] PA çıkışının monitör kanalıyla ölçülmesi (AO/AI senkron, C:\Repos DaqSweepRunner yolu) — W6
