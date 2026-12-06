@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using AcousticMeasurements.Calibration.Catalog.FileNaming;
 using AcousticMeasurements.Measurement;
+using AcousticMeasurements.Measurement.Substitution;
 using AcousticMeasurements.Recipes;
 using AcousticMeasurements.Ui.CalibrationBrowser.Models;
 using AcousticMeasurements.Ui.Shared;
@@ -94,6 +95,10 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
         public RecipeChoice? Recipe { get; set; }
         /// <summary>Reçete uygunluk kontrolüne giren pulse'lar (frekans, PW, Tukey oranı, Fs).</summary>
         public IReadOnlyList<SegmentSpec> SegmentSpecs { get; set; } = Array.Empty<SegmentSpec>();
+
+        // ── Yerine koyma oturumu ──
+        /// <summary><see cref="SubstitutionSession.Check"/> sonucu (yalnız RVS + yerine koymada). null = kalem eklenmez.</summary>
+        public IReadOnlyList<SubstitutionIssue>? SubstitutionIssues { get; set; }
     }
 
     /// <summary>
@@ -110,6 +115,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
         public const string SrcPool = "Havuz / Konum";
         public const string SrcTx = "TX çıkışı";
         public const string SrcRecipe = "Reçete";
+        public const string SrcSubstitution = "Yerine koyma";
 
         /// <summary>DAQ / PA sınırına bu oranın üstü uyarıdır.</summary>
         public const double LimitWarnFraction = 0.95;
@@ -188,6 +194,9 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
                 items.Add(new ValidationItem("SIG_WARNINGS", ValidationSeverity.Warning, SrcSignal, "Pulse doğrulaması",
                     $"{input.SignalWarningCount} doğrulama uyarısı."));
 
+            // ── 1b) Yerine koyma oturumu: rol, etiket, yükleme, referans koşusu, konum / frekans / kazanç farkı ──
+            if (!direct) AddSubstitution(items, input);
+
             // ── 3) Bant kapsamı: bilinen tarafın kalibrasyon bandı pulse frekanslarını kapsamalı ──
             AddBandCoverage(items, input, cal);
 
@@ -204,6 +213,19 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
             AddTxLimits(items, input);
 
             return new ValidationReport(items, now);
+        }
+
+        private static void AddSubstitution(List<ValidationItem> items, RvsReadinessInputs input)
+        {
+            var list = input.SubstitutionIssues;
+            if (list == null) return;
+            foreach (var i in list)
+            {
+                var sev = i.Level == SubstitutionIssueLevel.Error ? ValidationSeverity.Error
+                        : i.Level == SubstitutionIssueLevel.Missing ? ValidationSeverity.Missing
+                        : i.Level == SubstitutionIssueLevel.Warning ? ValidationSeverity.Warning : ValidationSeverity.Info;
+                items.Add(new ValidationItem(i.Code, sev, SrcSubstitution, i.Title, i.Message));
+            }
         }
 
         private static void AddCalibrationItem(List<ValidationItem> items, RvsReadinessInputs input, string code, ReadinessItem item, CalibrationRole role, bool usedInResult, string? hint = null)

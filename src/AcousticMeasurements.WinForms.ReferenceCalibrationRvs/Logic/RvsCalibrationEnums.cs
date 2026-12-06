@@ -53,6 +53,9 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
         SignalEditor,
 
         /// <summary>Havuz / Konum (sonradan eklendi; kayıtlı sayısal değerler değişmesin diye sonda).</summary>
-        PoolGeometry
+        PoolGeometry,
+
+        /// <summary>Yerine Koyma oturumu (yalnız RVS + yerine koymada görünür).</summary>
+        Substitution
     }
 }

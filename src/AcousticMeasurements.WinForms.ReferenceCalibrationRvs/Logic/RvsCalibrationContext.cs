@@ -4,12 +4,15 @@ using System.Linq;
 using AcousticMeasurements.DaqSweep;
 using AcousticMeasurements.Measurement;
 using AcousticMeasurements.Measurement.Runs;
+using AcousticMeasurements.Measurement.Substitution;
+using AcousticMeasurements.Rvs.Methods;
 using AcousticMeasurements.Physics;
 using AcousticMeasurements.Ui.CalibrationBrowser.Models;
 using AcousticMeasurements.Ui.DaqSweep.Services;
 using AcousticMeasurements.Ui.RvsTxCalc.ViewModels;
 using AcousticMeasurements.Ui.Shared;
 using AcousticMeasurements.Ui.Shared.Signals;
+using AcousticMeasurements.Ui.SweepCommon.Services;
 using PulseSignalGenerator.Domain.Enums;
 using PulseSignalGenerator.Domain.Models;
 
@@ -119,6 +122,19 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
         /// <summary>Koşu klasörü kökü (boş = C:\Repos varsayılanı %AppData%\PulseSweep — Workbench "Kayıtlar" ile ortak).</summary>
         public string? RunRoot { get; internal set; }
 
+        // ── Yerine koyma ──
+        /// <summary>RVS + "Referans hidrofon ile karşılaştırma (yerine koyma)" seçili mi.</summary>
+        public bool IsSubstitution => Kind == AcousticMeasurementKind.Rvs && Method == RvsCalibrationMethod.ReferenceSubstitution;
+
+        /// <summary>Kontrolün yerine koyma oturumu (yerine koymada dolu; referans koşusu, test koşuları, etiketler, yükleme).</summary>
+        public SubstitutionSession? Substitution { get; internal set; }
+
+        /// <summary>
+        /// Bu koşunun yerine koyma anlık görüntüsü (rol, oturum, etiket, yükleme, testte referans koşusu) — <c>GetContext()</c> anında
+        /// donduruldu; kayıtta manifest "RvsComparison" bloğu olur. null = yerine koyma değil.
+        /// </summary>
+        public RvsComparisonSetup? Comparison { get; internal set; }
+
         /// <summary>
         /// Koşu kaydı isteği: bu bağlamdaki segmentler (dondurulmuş TX paketi), TX kaynağı, kalibrasyonlar, havuz ve su
         /// doldurulmuş olarak. Ek bilgi (cihaz, DUT, durum…) eklenip <see cref="MeasurementRunWriter.Write"/> çağrılır.
@@ -137,6 +153,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
                 Tank = Tank,
                 Water = Water,
                 Acquisition = acquisition,
+                Comparison = Comparison,
                 Root = string.IsNullOrWhiteSpace(RunRoot) ? null : RunRoot,
                 StartedAt = capture?.StartedUtc?.ToLocalTime() ?? DateTime.Now
             };
@@ -144,13 +161,35 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
         /// <summary>
         /// Ölçümü C:\Repos koşu klasörü biçiminde kaydeder (manifest.json + records.jsonl + results.json [+ recipe.json]) —
         /// Workbench "Kayıtlar", Offline Analysis ve yeniden analiz açar. Klasör yolu ve satırlar döner.
+        /// Yerine koymada koşu oturuma bağlanır: referans koşusundan sonra rol Test'e geçer, test koşusu listeye eklenir;
+        /// sıradaki adım <see cref="MeasurementRunInfo.SubstitutionMessage"/>'da.
         /// </summary>
         public MeasurementRunInfo SaveRun(MeasurementSetup setup, DigitalMeasurementResult result, RxCapture capture,
                                           RunAcquisition acquisition = RunAcquisition.DigitalSensor, string? root = null)
         {
             var req = CreateRunRequest(setup, result, capture, acquisition);
             if (!string.IsNullOrWhiteSpace(root)) req.Root = root;
-            return MeasurementRunWriter.Write(req);
+            return Save(req);
+        }
+
+        /// <summary><see cref="CreateRunRequest"/> ile hazırlanıp doldurulan isteği yazar; yerine koymada koşuyu oturuma bağlar.</summary>
+        public MeasurementRunInfo Save(MeasurementRunRequest request)
+        {
+            var info = MeasurementRunWriter.Write(request);
+            if (request.Comparison is { IsComparison: true } cmp && Substitution != null)
+                info.SubstitutionMessage = Substitution.OnRunSaved(cmp, info, completed: request.Status == "Tamamlandı");
+            return info;
+        }
+
+        /// <summary>
+        /// Yerine koyma sonucu: oturumun referans koşusu ile test koşusundan (C:\Repos ComparisonSubstitutionMethod,
+        /// M_test = M_ref + (L_test − L_ref)). <paramref name="testIndex"/> &lt; 0 = son test koşusu. M_ref = yüklü referans hidrofon.
+        /// </summary>
+        public SubstitutionResult ComputeSubstitution(int testIndex = -1, RvsMethodOptions? options = null, RvsUncertaintyInputs? uncertainty = null)
+        {
+            var s = Substitution ?? throw new InvalidOperationException("Yerine koyma oturumu yok (Yöntem: Referans hidrofon ile karşılaştırma seçili değil).");
+            int i = testIndex < 0 ? s.TestRuns.Count - 1 : testIndex;
+            return SubstitutionCalculator.Compute(s, i, Calibration, options, uncertainty);
         }
 
         /// <summary>C:\Repos CalibrationReadiness ile aynı varsayılanlar (kalibrasyon seçilmemişse).</summary>
@@ -182,7 +221,11 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
                 Plan = plan,
                 Calibrations = new CalibrationSet
                 {
-                    Projector = cal.ProjectorResponse,
+                    // Yerine koymada projektör bilinen taraf DEĞİL: yüklü değilse birim projektör (S = 1, C:\Repos AnalysisProjector);
+                    // V_hyd ve V_sürüş bundan etkilenmez, satır seviyesi L = 20·log(V_hyd / V_sürüş) olur.
+                    Projector = IsSubstitution && (kind ?? this.Kind) == AcousticMeasurementKind.Rvs
+                        ? RvsComparisonSupport.AnalysisProjector(cal, out _)
+                        : cal.ProjectorResponse,
                     Hydrophone = cal.HydrophoneSensitivity,
                     PowerAmplifier = cal.PowerAmplifierGain ?? new ConstantGain(DefaultPowerAmpGainDb),
                     RxChain = digitalRx ? null : (cal.FilterPreAmplifierGain ?? new ConstantGain(DefaultPreAmpGainDb))

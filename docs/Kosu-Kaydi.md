@@ -1,4 +1,4 @@
-# Koşu kaydı — C:\Repos biçimi (yerine koyma öncesi 1. adım)
+# Koşu kaydı — C:\Repos biçimi
 
 Sürüm 26.12.06.1 · `AcousticMeasurements.Measurement.Runs.MeasurementRunWriter` · kontrolden: `GetContext().SaveRun(...)`
 

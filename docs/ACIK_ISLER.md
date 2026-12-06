@@ -1,6 +1,6 @@
 # Açık İşler
 
-Son güncelleme: 2026-12-05
+Son güncelleme: 2026-12-06
 
 ## Karar bekleyen (kullanıcı)
 - [x] S1 – S7 yanıtlandı (2026-12-03, bkz. [PLAN.md §8](PLAN.md))
@@ -35,7 +35,12 @@ Son güncelleme: 2026-12-05
 - [x] `GetContext()` TX paketini dondurur (`TxPackage`, `DaqPlan`); `DAQ_LIMIT` / `PA_LIMIT`; `RxMeasurement`; rehber [Kendi-DAQ-Surucunuzle-RVS-TVR.md](Kendi-DAQ-Surucunuzle-RVS-TVR.md)
 - [x] Reçeteli analiz (W5.1): Analiz seçicisi, hazır olma kalemleri, `ToMeasurementSetup` reçeteyi taşır, simülasyonla doğrulandı — [Receteli-Analiz.md](Receteli-Analiz.md)
 - [x] Koşu kaydı C:\Repos biçiminde (Kayıtlar / Offline Analysis / yeniden analiz / yerine koyma okuyucusu ile doğrulandı) — [Kosu-Kaydi.md](Kosu-Kaydi.md)
-- [ ] Yerine koyma oturumu: referans → test, `ComparisonSubstitutionMethod`, kalibrasyon dosyası (2. adım)
+- [x] Yerine koyma oturumu: referans → test, `ComparisonSubstitutionMethod`, kalibrasyon dosyası, Yerine Koyma sekmesi (2. adım) — [Yerine-Koyma.md](Yerine-Koyma.md)
+- [ ] Yerine koyma: gerçek havuzda referans (D140H) + test hidrofonu denemesi (kullanıcı)
+- [ ] Yerine koyma: hidrofon başına hazır yükleme ayarı (C_h, kablo) saklama — şimdilik oturumda rol başına tek ayar
+- [ ] Yerine koyma: sonuç grafiği (M_test(f) ve M_ref(f)) — şimdilik tablo
+- [ ] `DigitalMeasurementResult.Points[i].ValueDb` yerine koymada birim projektörle hesaplanıyor; ileride L'ye çevrilmiş bir alan eklenebilir
+- [ ] Kendi-DAQ rehberinin sıfırdan yeniden yazılması (DLL listesi, veri yapıları, kurulum → ölçüm → Offline → reçete döngüsü) — sıradaki iş
 - [ ] Gerçek bir koşuyu Offline Analysis'te açarak doğrulama (kullanıcı)
 - [ ] Reçete: ManualTime penceresi (başlangıç + süre) > PW denetimi (C:\Repos RecipeSuitability'de de yok)
 - [ ] W5.2–5.4 (GUI'li): DUT bilgisi, limitler / geçti-kaldı, ürün tanımı — ayrı UserControl

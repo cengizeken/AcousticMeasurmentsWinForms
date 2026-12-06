@@ -95,6 +95,9 @@ namespace AcousticMeasurements.Measurement.Runs
 
         /// <summary>results.json satırları (C:\Repos SweepResultRow — Workbench tablosuyla aynı).</summary>
         public IReadOnlyList<SweepResultRow> Rows { get; init; } = Array.Empty<SweepResultRow>();
+
+        /// <summary>Yerine koyma oturumunun "sıradaki adım" mesajı (RvsCalibrationContext.SaveRun doldurur; null = oturum yok).</summary>
+        public string? SubstitutionMessage { get; set; }
     }
 
     /// <summary>
@@ -124,9 +127,10 @@ namespace AcousticMeasurements.Measurement.Runs
             var setup = req.Setup ?? throw new ArgumentException("Setup gerekli.", nameof(req));
             var result = req.Result ?? throw new ArgumentException("Result gerekli.", nameof(req));
             var plan = setup.Plan ?? throw new ArgumentException("Setup.Plan gerekli.", nameof(req));
-            var cal = req.Calibration ?? new MeasurementCalibrationContext();
-            var cmp = req.Comparison is { IsComparison: true } c0 ? c0 : null;
             bool digital = req.Acquisition == RunAcquisition.DigitalSensor;
+            // Manifest "Calibration" bloğu GERÇEKTE kullanılan zinciri yazsın (sayısal sensörde giriş kazancı; kalibrasyon yoksa varsayılan sabitler).
+            var cal = ManifestCalibration(req.Calibration ?? new MeasurementCalibrationContext(), setup, req.Capture, digital);
+            var cmp = req.Comparison is { IsComparison: true } c0 ? c0 : null;
 
             var pageProfile = setup.Kind == AcousticMeasurementKind.Tvr ? MeasurementModeProfile.Tvr : MeasurementModeProfile.Rvs;
             var prof = RvsComparisonSupport.ProfileFor(pageProfile, cmp);
@@ -397,6 +401,37 @@ namespace AcousticMeasurements.Measurement.Runs
             }
             return list;
         }
+
+        /// <summary>
+        /// Manifest için kalibrasyon bağlamı kopyası: yüklü eğriler aynen, ama zincirde gerçekte kullanılan kazançlar
+        /// (sayısal sensör giriş kazancı; PA / RX zinciri kalibrasyonu seçilmemişse kullanılan sabit) adlarıyla.
+        /// </summary>
+        private static MeasurementCalibrationContext ManifestCalibration(MeasurementCalibrationContext src, MeasurementSetup setup, RxCapture cap, bool digital)
+        {
+            var c = new MeasurementCalibrationContext();
+            if (src.HydrophoneSensitivity != null) c.SetHydrophone(src.HydrophoneSensitivity, src.HydrophoneSource, src.HydrophoneFrequencyUnit);
+            if (src.ProjectorResponse != null) c.SetProjector(src.ProjectorResponse, src.ProjectorSource, src.ProjectorFrequencyUnit);
+            if (src.ReferenceHydrophoneSensitivity != null)
+                c.SetReferenceHydrophone(src.ReferenceHydrophoneSensitivity, src.ReferenceHydrophoneSource, src.ReferenceHydrophoneFrequencyUnit);
+
+            var pa = src.PowerAmplifierGain ?? setup.Calibrations.PowerAmplifier;
+            if (pa != null)
+                c.SetPowerAmplifier(pa, src.PowerAmplifierGain != null ? src.PowerAmplifierSource : GainLabel(pa, "Sabit", "dB (varsayılan)"),
+                                    src.PowerAmplifierGain != null ? src.PowerAmplifierFrequencyUnit : "Hz");
+            c.SetPowerAmplifierMaxOutputVp(src.PowerAmplifierMaxOutputVp);
+
+            if (digital)
+                c.SetFilterPreAmplifier(new ConstantGain(cap?.InputGainDb ?? 0.0),
+                    string.Format(System.Globalization.CultureInfo.InvariantCulture, "Sayısal sensör giriş kazancı {0:0.##} dB", cap?.InputGainDb ?? 0.0));
+            else if (src.FilterPreAmplifierGain != null)
+                c.SetFilterPreAmplifier(src.FilterPreAmplifierGain, src.FilterPreAmplifierSource, src.FilterPreAmplifierFrequencyUnit);
+            else if (setup.Calibrations.RxChain != null)
+                c.SetFilterPreAmplifier(setup.Calibrations.RxChain, GainLabel(setup.Calibrations.RxChain, "Sabit", "dB (varsayılan)"));
+            return c;
+        }
+
+        private static string GainLabel(IGainResponse g, string prefix, string suffix) =>
+            prefix + " " + GainDb(g, 1000.0, double.NaN).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + " " + suffix;
 
         private static double GainDb(IGainResponse? g, double f, double fallbackDb)
         {
