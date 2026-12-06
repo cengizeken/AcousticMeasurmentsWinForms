@@ -35,12 +35,15 @@ Son güncelleme: 2026-12-06
 - [x] `GetContext()` TX paketini dondurur (`TxPackage`, `DaqPlan`); `DAQ_LIMIT` / `PA_LIMIT`; `RxMeasurement`; rehber [Kendi-DAQ-Surucunuzle-RVS-TVR.md](Kendi-DAQ-Surucunuzle-RVS-TVR.md)
 - [x] Reçeteli analiz (W5.1): Analiz seçicisi, hazır olma kalemleri, `ToMeasurementSetup` reçeteyi taşır, simülasyonla doğrulandı — [Receteli-Analiz.md](Receteli-Analiz.md)
 - [x] Koşu kaydı C:\Repos biçiminde (Kayıtlar / Offline Analysis / yeniden analiz / yerine koyma okuyucusu ile doğrulandı) — [Kosu-Kaydi.md](Kosu-Kaydi.md)
-- [x] Yerine koyma oturumu: referans → test, `ComparisonSubstitutionMethod`, kalibrasyon dosyası, Yerine Koyma sekmesi (2. adım) — [Yerine-Koyma.md](Yerine-Koyma.md)
+- [x] Yerine koyma oturumu: referans → test, `ComparisonSubstitutionMethod`, kalibrasyon dosyası, Yerine Koyma sekmesi (2. adım) — [Kendi-DAQ rehberi §7, Ek A](Kendi-DAQ-Surucunuzle-RVS-TVR.md)
 - [ ] Yerine koyma: gerçek havuzda referans (D140H) + test hidrofonu denemesi (kullanıcı)
 - [ ] Yerine koyma: hidrofon başına hazır yükleme ayarı (C_h, kablo) saklama — şimdilik oturumda rol başına tek ayar
 - [ ] Yerine koyma: sonuç grafiği (M_test(f) ve M_ref(f)) — şimdilik tablo
 - [ ] `DigitalMeasurementResult.Points[i].ValueDb` yerine koymada birim projektörle hesaplanıyor; ileride L'ye çevrilmiş bir alan eklenebilir
-- [ ] Kendi-DAQ rehberinin sıfırdan yeniden yazılması (DLL listesi, veri yapıları, kurulum → ölçüm → Offline → reçete döngüsü) — sıradaki iş
+- [x] Kendi-DAQ rehberi sıfırdan: kütüphaneler, TVR / RVS bilinen projektör / yerine koyma, kopyala-yapıştır örnek (`samples\OwnDaqIntegration`), Yerine-Koyma.md ile birleştirildi
+- [x] Düzeltme: PSG `TaperPercent` ORANDIR (0–1) — reçete uygunluk kontrolü ×1/100 alıyordu; koşu yazıcısının plan yolu ×100 yazıyordu
+- [ ] OwnDaqIntegration örneğinin Windows'ta çalıştırılması (SimulatedDaq ile) ve gerçek DAQ adaptörüyle denenmesi (kullanıcı / ekip)
+- [ ] NuGet paketinin 26.12.06.3 ile yeniden üretilmesi (yerine koyma ve rehber API'leri bu sürümde)
 - [ ] Gerçek bir koşuyu Offline Analysis'te açarak doğrulama (kullanıcı)
 - [ ] Reçete: ManualTime penceresi (başlangıç + süre) > PW denetimi (C:\Repos RecipeSuitability'de de yok)
 - [ ] W5.2–5.4 (GUI'li): DUT bilgisi, limitler / geçti-kaldı, ürün tanımı — ayrı UserControl

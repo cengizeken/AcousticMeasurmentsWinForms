@@ -394,7 +394,8 @@ namespace AcousticMeasurements.Measurement.Runs
                         PulseWindow.Tukey => WindowTypes.Tukey,
                         _ => WindowTypes.None
                     },
-                    TaperPercent = sl.Shape.Window == PulseWindow.Tukey ? sl.Shape.WindowAlpha * 100.0 : 0.0,
+                    // PSG / C:\Repos: TaperPercent adına rağmen ORAN (0–1) — Offline Analysis bunu WindowAlpha olarak kullanır.
+                    TaperPercent = sl.Shape.Window == PulseWindow.Tukey ? sl.Shape.WindowAlpha : 0.0,
                     PowerAmplifierGain = PaDb(sl.FrequencyHz),
                     FilterPreAmplifierGain = RxDb(sl.FrequencyHz)
                 });

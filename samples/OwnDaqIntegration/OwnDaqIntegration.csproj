@@ -1,0 +1,47 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- ─────────────────────────────────────────────────────────────────────
+       ÖRNEK: kendi DAQ sürücüsü + kendi ürün / sınır / sonuç yapısı olan bir uygulamaya kontrolü gömme.
+       Rehber: docs/Kendi-DAQ-Surucunuzle-RVS-TVR.md (kodun tamamı orada da var).
+
+       Bu repoda proje referanslarıyla derlenir. KENDİ projenizde bunların yerine TEK satır yeter:
+         <PackageReference Include="AcousticMeasurements.WinForms.Controls" Version="26.12.6.3" />
+       ───────────────────────────────────────────────────────────────────── -->
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <RootNamespace>OwnDaqIntegration</RootNamespace>
+    <AssemblyName>OwnDaqIntegration</AssemblyName>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <UsesCoreLibs>true</UsesCoreLibs>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\AcousticMeasurements.Production\AcousticMeasurements.Production.csproj" />
+    <ProjectReference Include="..\..\src\AcousticMeasurements.Production.Engine\AcousticMeasurements.Production.Engine.csproj" />
+    <ProjectReference Include="..\..\src\AcousticMeasurements.WinForms.Common\AcousticMeasurements.WinForms.Common.csproj" />
+    <ProjectReference Include="..\..\src\AcousticMeasurements.WinForms.Calibration\AcousticMeasurements.WinForms.Calibration.csproj" />
+    <ProjectReference Include="..\..\src\AcousticMeasurements.WinForms.RvsTxVp\AcousticMeasurements.WinForms.RvsTxVp.csproj" />
+    <ProjectReference Include="..\..\src\AcousticMeasurements.WinForms.SignalEditor\AcousticMeasurements.WinForms.SignalEditor.csproj" />
+    <ProjectReference Include="..\..\src\AcousticMeasurements.WinForms.Psg\AcousticMeasurements.WinForms.Psg.csproj" />
+    <ProjectReference Include="..\..\src\AcousticMeasurements.WinForms.PoolGeometry\AcousticMeasurements.WinForms.PoolGeometry.csproj" />
+    <ProjectReference Include="..\..\src\AcousticMeasurements.WinForms.ReferenceCalibrationRvs\AcousticMeasurements.WinForms.ReferenceCalibrationRvs.csproj" />
+    <ProjectReference Include="..\..\src\AcousticMeasurements.Measurement.Core\AcousticMeasurements.Measurement.Core.csproj" />
+  </ItemGroup>
+
+  <!-- lib\core HintPath referansları geçişli DEĞİL: örnekte doğrudan kullanılan türlerin DLL'leri. (NuGet paketinde gerekmez.) -->
+  <ItemGroup>
+    <Reference Include="AcousticMeasurements.Contracts"><HintPath>$(CoreLibDir)AcousticMeasurements.Contracts.dll</HintPath></Reference>
+    <Reference Include="AcousticMeasurements.Rvs.Methods"><HintPath>$(CoreLibDir)AcousticMeasurements.Rvs.Methods.dll</HintPath></Reference>
+    <Reference Include="AcousticMeasurements.Physics"><HintPath>$(CoreLibDir)AcousticMeasurements.Physics.dll</HintPath></Reference>
+    <Reference Include="AcousticMeasurements.DaqSweep"><HintPath>$(CoreLibDir)AcousticMeasurements.DaqSweep.dll</HintPath></Reference>
+    <Reference Include="AcousticMeasurements.Recipes"><HintPath>$(CoreLibDir)AcousticMeasurements.Recipes.dll</HintPath></Reference>
+    <Reference Include="AcousticMeasurements.Calibration.Catalog"><HintPath>$(CoreLibDir)AcousticMeasurements.Calibration.Catalog.dll</HintPath></Reference>
+    <Reference Include="AcousticMeasurements.SignalChain"><HintPath>$(CoreLibDir)AcousticMeasurements.SignalChain.dll</HintPath></Reference>
+    <Reference Include="PulseSignalGenerator.Domain"><HintPath>$(CoreLibDir)PulseSignalGenerator.Domain.dll</HintPath></Reference>
+  </ItemGroup>
+
+</Project>

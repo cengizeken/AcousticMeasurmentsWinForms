@@ -22,6 +22,7 @@ Bu repo, mühendislik arayüzünün (`C:\Repos`, .NET 10 + Avalonia) **tüketici
    - Bağımlılıklar okunur, kaynaklar `_snapshot\` klasörüne kopyalanır, kopya `dotnet build -c Release` ile derlenir ve `lib\core\` dolar.
    - Seçenekler: `-SkipCopy` mevcut kopyayı yeniden derler, `-SkipBuild` derlemeden yalnız `lib\core`'u yeniden toplar.
 3. `AcousticMeasurmentsWinForms.sln` dosyasını Visual Studio 2022 veya 2026'da açıp derleyin. Başlangıç projesi: `AcousticMeasurements.WinForms.DevHost`.
+   Kendi DAQ'ı olan yazılımlara gömme örneği: `samples\OwnDaqIntegration` (rehber: `docs\Kendi-DAQ-Surucunuzle-RVS-TVR.md`).
 
 `C:\Repos`'ta yapılan bir değişikliği üretim tarafına almak için 2. adımı tekrarlamanız yeterli.
 
