@@ -1076,6 +1076,8 @@ Sonuç: `o.Points[i].ValueDb` RVS'dir (dB re 1 V/µPa), `o.Unit` = `MeasurementR
 
 ## 7. RVS ölçümü: referans hidrofonla karşılaştırma (yerine koyma, IEC 60565-1)
 
+> Yöntemin IEC 60565-1:2020'ye göre doğrulaması, örnek hesap ve literatür: [Yerine-Koyma-IEC-60565-1.md](Yerine-Koyma-IEC-60565-1.md).
+
 Projektör kalibrasyonu **gerekmez**. Önce kalibre referans hidrofon, sonra test hidrofonu **aynı yerde** ölçülür:
 
 ```

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 320" font-family="Segoe UI, Arial, sans-serif" font-size="13">
+  <rect width="920" height="320" fill="#ffffff"/>
+  <text x="20" y="26" font-size="16" font-weight="bold" fill="#222">Tone-burst alım sinyali ve analiz penceresi (5.2.2, 5.4, 6.3.2) — örnek: d = 1 m, 6×6×5 m tank, 10 kHz</text>
+  <line x1="40" y1="160" x2="890" y2="160" stroke="#888"/>
+  <text x="860" y="180" fill="#555">t</text>
+  <!-- times: 0..3 ms mapped 60..860 -->
+  <line x1="60" y1="60" x2="60" y2="250" stroke="#555" stroke-dasharray="3 3"/><text x="44" y="268">t₀: direkt dalga</text>
+  <!-- transient growth -->
+  <path d="M60,160 C70,150 75,175 85,145 C95,185 100,130 110,190 C120,125 125,195 135,120 C145,200 150,120 160,200" fill="none" stroke="#854f0b" stroke-width="1.6"/>
+  <!-- steady sine -->
+  <path d="M160,200 C170,120 175,120 185,160 C195,200 200,200 210,160 C220,120 225,120 235,160 C245,200 250,200 260,160 C270,120 275,120 285,160 C295,200 300,200 310,160 C320,120 325,120 335,160 C345,200 350,200 360,160 C370,120 375,120 385,160 C395,200 400,200 410,160 C420,120 425,120 435,160 C445,200 450,200 460,160" fill="none" stroke="#185fa5" stroke-width="1.6"/>
+  <!-- reflection -->
+  <path d="M420,160 C430,140 440,185 450,150 C460,175 470,140 480,170 C490,150 500,175 510,155" fill="none" stroke="#a32d2d" stroke-width="1.6" stroke-dasharray="4 2"/>
+  <rect x="40" y="64" width="132" height="22" fill="#faeeda"/><text x="44" y="80" fill="#633806" font-size="12">geçici ≥ Q periyot (5.4)</text>
+  <rect x="178" y="64" width="226" height="22" fill="#eaf3de"/><text x="196" y="80" fill="#27500a" font-size="12">analiz penceresi (kararlı + yankısız)</text>
+  <line x1="175" y1="90" x2="175" y2="230" stroke="#3b6d11" stroke-width="2"/>
+  <line x1="405" y1="90" x2="405" y2="230" stroke="#3b6d11" stroke-width="2"/>
+  <line x1="420" y1="60" x2="420" y2="250" stroke="#a32d2d" stroke-dasharray="4 3"/>
+  <text x="426" y="58" fill="#a32d2d" font-size="12">ilk yansıma: t₀ + 1,35 ms (T₂ = 2d/c)</text>
+  <text x="410" y="246" fill="#555" font-size="11">uç payı</text>
+  <text x="40" y="292" font-size="12" fill="#333">Projektör Q = 5, f_r = 30 kHz → geçici ≈ 0,17 ms; 10 kHz'de kalan yankısız süre ≈ 1,18 ms ≈ 11,8 periyot.</text><text x="40" y="310" font-size="12" fill="#333">Uygulamadaki reçete denetimi: en az 4 kararlı periyot + 1 uç payı yoksa frekans "kesin geçersiz" (RecipeSuitability).</text>
+</svg>

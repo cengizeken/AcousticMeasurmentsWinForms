@@ -56,6 +56,13 @@ Son güncelleme: 2026-12-06
 - [x] Kart tasarımı 1: `UiTheme`, `CardPanel` (çerçeve rengi / çizgi türü / kalınlık / köşe / gölge), `StatusBadge`, özet şeridi (Tiles / Compact / StatusBar, göster/gizle, sağ tık menüsü, başka formda kullanım), Test Ayarları kartlı — [Kart-Tasarim.md](Kart-Tasarim.md)
 - [x] Kart tasarımı 1 düzeltmeleri: yüksek DPI'da kesilen alt kontroller, saydam zeminde siyah şerit, şeridi yeniden gösterememe, görünmeyen Son Değerlendirme; Ölçüm Bilgileri etiketleri kutunun solunda, kısa alanlar
 - [ ] Kart tasarımı 2: Kalibrasyon Arama/Gözlem sekmesi
+- [x] Yerine koyma yönteminin IEC 60565-1:2020'ye göre doğrulaması, örnek hesap ve literatür — [Yerine-Koyma-IEC-60565-1.md](Yerine-Koyma-IEC-60565-1.md)
+- [ ] Yerine koyma / IEC 60565-1 9.3.7: en az 4 bağımsız (sök-tak) tekrarın ortalaması ve s'si; Tür A bileşeni olarak bütçeye
+- [ ] Yerine koyma / 9.3.8: ikinci referans hidrofonla tekrar ve iki referansın karşılaştırılması
+- [ ] Yerine koyma / 9.3.5: projektör akımının izlenmesi (akım probu ya da seri direnç); en azından V_sürüş farkı için uyarı
+- [ ] Yerine koyma / 9.3.8 Not 1: harmonik distorsiyon denetimi (2. ve 3. harmonik temel frekansın 10 dB altında)
+- [ ] Yerine koyma / Ek C: karmaşık empedanslı yükleme düzeltmesi (C.1, C.4, C.5) — rezonansa yakın frekanslar için
+- [ ] Yerine koyma / 5.3: uzak alan denetimi (formül 9 ve 10) hazır olma listesine
 - [ ] Kart tasarımı 3: Signal Editor çevresi, Havuz / Konum, RVS Tx Vp Hesaplaması
 - [ ] Kart tasarımı 4: Yerine Koyma paneli ve sonuç penceresi
 - [ ] Kart tasarımı 5: başlık satırı (ölçüm seçiciler, Ölçümü Başlat), hazır olma listesi, sekme başlıkları (özel çizim)
