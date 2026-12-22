@@ -1,6 +1,6 @@
 # Açık İşler
 
-Son güncelleme: 2026-12-06
+Son güncelleme: 2026-12-22
 
 ## Karar bekleyen (kullanıcı)
 - [x] S1 – S7 yanıtlandı (2026-12-03, bkz. [PLAN.md §8](PLAN.md))
@@ -16,6 +16,10 @@ Son güncelleme: 2026-12-06
 - [ ] NEOS PLC register belgesi (yönlülük, W8)
 
 ## Teknik
+- [x] TX DAQ AO, RX sayısal sensör (2026-12-22): kontrolde `DigitalRxSensor`, örnek `samples/DaqTxSayisalRx` (`IDaqTx`, `IRxSource`, `ExternalRxSource`, `MeasurementFlow`), rehber §8 (TVR / RVS bilinen projektör / RVS yerine koyma). `RxPulseLocator` ilk pulse yanlış alarmı düzeltildi (`FirstPulseBelowPeakDb`).
+- [ ] Sayısal sensörlü akış gerçek sensörle denenecek (Ethernet / FTDI sürücüsüyle; `InputGainDb` ve volt dönüşümü bilinen bir sinyalle doğrulanmalı)
+- [ ] Sayısal sensörde frekansa bağlı iç kazanç: şimdilik `setup.Calibrations.RxChain` elle verilir; kontrolde bir "sensör kazanç dosyası" seçimi gerekli mi?
+
 - [ ] R0-2 ayrıntılı inceleme ([R0-Envanter.md §5](R0-Envanter.md#5-r0-2de-yapılacak-ayrıntılı-inceleme))
 - [ ] `C:\Repos\ReferenceKalibrasyonluRvsNet48UserControlDesign\ReferenceCalibrationRvsUserControl-Plan.md` dosyası, `C:\Repos` salt-okunur kuralından önce yazıldı. Güncel plan bu repodadır, eski dosya kullanıcı tarafından silinebilir.
 

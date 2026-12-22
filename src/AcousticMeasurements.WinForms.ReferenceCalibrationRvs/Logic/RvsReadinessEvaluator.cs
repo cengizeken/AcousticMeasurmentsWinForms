@@ -51,6 +51,12 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
         public SubstitutionStep Step { get; set; } = SubstitutionStep.Reference;
         public MeasurementCalibrationContext Calibration { get; set; } = new MeasurementCalibrationContext();
 
+        /// <summary>
+        /// RX sayısal sensörden (Ethernet, FTDI …): Filtre / Ön Amfi kalibrasyonu zincire girmez, RX kazancı
+        /// <c>RxCapture.InputGainDb</c>'dir. true iken CAL_FILTER kalemi bilgi olur.
+        /// </summary>
+        public bool DigitalRx { get; set; }
+
         /// <summary>Süresi geçmiş kalibrasyon hata mı (Engelle) yoksa uyarı mı (Uyar).</summary>
         public bool BlockExpiredCalibration { get; set; }
 
@@ -179,9 +185,13 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
             AddCalibrationItem(items, input, "CAL_HYDROPHONE", hyd, hydRole, usedInResult: hyd.IsRequired);
             AddCalibrationItem(items, input, "CAL_PROJECTOR", proj, CalibrationRole.Projector, usedInResult: proj.IsRequired);
             AddCalibrationItem(items, input, "CAL_POWER_AMP", pa, CalibrationRole.PowerAmplifier, usedInResult: true);
-            AddCalibrationItem(items, input, "CAL_FILTER", flt, CalibrationRole.FilterPreAmplifier, usedInResult: true,
-                hint: "Hidrofon DAQ girişine doğrudan bağlıysa (filtre / ön amfi yok) Filtre / Ön Amfi sekmesinde 0 dB sabit kazanç seçin; " +
-                      "aksi hâlde sonuç 20 dB kayar.");
+            if (input.DigitalRx)
+                items.Add(new ValidationItem("CAL_FILTER", ValidationSeverity.Info, SrcCalibration, flt.Title,
+                    "– RX sayısal sensörden: Filtre / Ön Amfi kullanılmaz; RX kazancı her ölçümde RxCapture.InputGainDb'den alınır."));
+            else
+                AddCalibrationItem(items, input, "CAL_FILTER", flt, CalibrationRole.FilterPreAmplifier, usedInResult: true,
+                    hint: "Hidrofon DAQ girişine doğrudan bağlıysa (filtre / ön amfi yok) Filtre / Ön Amfi sekmesinde 0 dB sabit kazanç seçin; " +
+                          "aksi hâlde sonuç 20 dB kayar.");
             AddTvrDriveEstimate(items, input, cal);
 
             // ── 2) Signal Editor ──

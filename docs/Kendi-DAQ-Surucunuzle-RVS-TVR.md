@@ -1,6 +1,6 @@
 # Kendi yazılımınızda RVS / TVR ölçümü: kendi DAQ sürücünüz, kendi ürün ve sınır yapınızla
 
-Sürüm 26.12.06.7 · paket `AcousticMeasurements.WinForms.Controls` · kontrol `ReferenceCalibrationMeasurementControl`
+Sürüm 26.12.06.8 · paket `AcousticMeasurements.WinForms.Controls` · kontrol `ReferenceCalibrationMeasurementControl`
 
 ## Bu rehber kimin için
 
@@ -42,6 +42,8 @@ Aşağıdakilerin hepsi sizde varsa bu rehber sizin içindir:
 TX ile RX arasında **ortak saat ya da tetik gerekmez**. Her pulse'un RX kaydındaki yeri, bilinen pulse planı kullanılarak sinyalin
 kendisinden bulunur. AI'nın AO'dan önce başlaması ve son pulse'tan sonra bitmesi yeterlidir.
 
+RX'i DAQ yerine bir **sayısal sensörden** (Ethernet, FTDI …, dışarıdan `double[]` volt) alıyorsanız akış aynıdır: bölüm 8.
+
 ### İçindekiler
 
 1. Kütüphaneler (proje kurulumu)
@@ -51,7 +53,7 @@ kendisinden bulunur. AI'nın AO'dan önce başlaması ve son pulse'tan sonra bit
 5. TVR ölçümü
 6. RVS, bilinen projektör
 7. RVS, referans hidrofonla karşılaştırma (yerine koyma)
-8. Sayısal sensörle RX
+8. TX DAQ'tan, RX sayısal sensörden: TVR, RVS bilinen projektör, RVS yerine koyma
 9. Kayıt, Offline Analysis ve reçete döngüsü
 10. Hazır olma listesi
 11. Sınırlar, sık hatalar, derleme hataları
@@ -83,8 +85,8 @@ System.IO.Ports bağımlılıkları kendiliğinden gelir. Paketi kuran bilgisaya
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
   </PropertyGroup>
   <ItemGroup>
-    <!-- NuGet 26.12.06.7 sürümünü 26.12.6.7 olarak yazar -->
-    <PackageReference Include="AcousticMeasurements.WinForms.Controls" Version="26.12.6.7" />
+    <!-- NuGet 26.12.06.8 sürümünü 26.12.6.8 olarak yazar -->
+    <PackageReference Include="AcousticMeasurements.WinForms.Controls" Version="26.12.6.8" />
   </ItemGroup>
 </Project>
 ```
@@ -1172,18 +1174,879 @@ Console.WriteLine(file.Path);                    // D70_MS-PE-70001_SN777_CalDat
 
 ---
 
-## 8. RX'i sayısal sensörden alıyorsanız
+## 8. TX DAQ'tan, RX sayısal sensörden (Ethernet, FTDI …)
 
-TX yine DAQ'tan gider; RX'i bir sayısal sensör (Ethernet, FTDI …) verir. Farklar üç satırdır:
+Bu bölüm şu kurulum içindir:
 
-| Yer | DAQ (bölüm 4) | Sayısal sensör |
+- **TX** sizin DAQ'ınızın analog çıkışından (AO) gider: güç amfisi, oradan projektör.
+- **RX**, hidrofona bağlı bir **sayısal sensörden** gelir: Ethernet, FTDI, USB … Sensör sürücünüz alınan veriyi **volt olarak `double[]`** verir.
+
+Bölüm 4'teki örnekte TX ile RX'i aynı DAQ yapıyordu. Burada iki ayrı cihaz var ve **aralarında ortak saat ya da tetik yok**. Kütüphane buna göre çalışır: her pulse, bilinen pulse planı kullanılarak RX kaydının **içinden** bulunur. Sensörün DAQ'tan önce başlaması ve son pulse'tan sonra durması yeterlidir. Sensörün örnekleme hızı DAQ'ınkinden farklı olabilir; saatler arasındaki küçük kayma (ppm) da izlenir.
+
+Kodun tamamı depoda `samples/DaqTxSayisalRx` projesinde; bu bölümde de var.
+
+```mermaid
+flowchart LR
+    subgraph Kontrol["ReferenceCalibrationMeasurementControl (forma bırakılır)"]
+      K1["Kalibrasyon · Signal Editor · Havuz/Konum<br/>DigitalRxSensor = true"] --> K2{{"Ölçümü Başlat ▶"}}
+    end
+    K2 -- "MeasurementRequested(ctx)" --> F
+    subgraph F["MeasurementFlow.Run (sizin kodunuz)"]
+      direction TB
+      F1["1 · ctx.TxPackage.Samples<br/>TX dalgası, volt"] --> F2["2 · rx.Start → tx.Generate → bekle → rx.Stop"]
+      F2 --> F3["3 · RxMeasurement.Analyze(ctx.ToMeasurementSetup(), capture)"]
+      F3 --> F4["4 · ctx.Save(ctx.CreateRunRequest(…, ctx.Acquisition))<br/>…_DIG-TVR / …_DIG-RVS"]
+      F4 --> F5["5 · run.Rows → sonuç"]
+    end
+    DAQ["IDaqTx<br/>DAQ AO"] -. "volt" .-> F2
+    SEN["IRxSource<br/>ExternalRxSource ← sensör double[] volt"] -. "RxCapture" .-> F2
+```
+
+### 8.1 Ne değişir
+
+| | Bölüm 4: TX ve RX aynı DAQ'ta | Bu bölüm: TX DAQ'ta, RX sayısal sensörde |
 |---|---|---|
-| `RxCapture.InputGainDb` | 0 (kullanılmaz) | Hidrofon çıkışı ile `Samples` arasındaki kazanç (dB), ör. sensörün iç ön yükselteci |
-| `ctx.ToMeasurementSetup(digitalRx: …)` | `false`: Filtre / Ön Amfi kalibrasyonu | `true`: `InputGainDb` kullanılır, Filtre / Ön Amfi zincire girmez |
-| `ctx.CreateRunRequest(…, RunAcquisition.…)` | `Daq` (klasör `…_DAQ-RVS`) | `DigitalSensor` (klasör `…_DIG-RVS`) |
+| Kontrolde | `DigitalRxSensor = false` (varsayılan) | **`DigitalRxSensor = true`** |
+| RX zinciri kazancı | Filtre / Ön Amfi kalibrasyonu (seçilmezse 20 dB varsayılır) | **`RxCapture.InputGainDb`**: sensörün iç kazancı. Filtre / Ön Amfi zincire girmez. |
+| Hazır olma listesi, `CAL_FILTER` | Seçilmemişse uyarı verir | **Bilgi**: "RX sayısal sensörden: Filtre / Ön Amfi kullanılmaz" |
+| `ctx.ToMeasurementSetup()` | Analog zincir | Sayısal zincir; kontrolün ayarından gelir |
+| Kayıt (`ctx.Acquisition`) | `RunAcquisition.Daq` → `…_DAQ-TVR` | `RunAcquisition.DigitalSensor` → **`…_DIG-TVR`**, `…_DIG-RVS` |
+| Örnekleme | AI hızı | Sensörün kendi hızı (DAQ'tan farklı olabilir) |
+| Mesafe | Havuz / Konum geometrisinden | Aynı. Ortak zaman tabanı olmadığı için uçuş süresinden (TOF) bağımsız bir mesafe ölçülemez; geometri doğru girilmeli. |
 
-Sensörde almayı DAQ katarından **önce** başlatıp katar bittikten **sonra** durdurun; RX volt dizisini ve sensörün gerçek örnekleme
-hızını `RxCapture`'a verin. Ayrıntı: [Sayisal-Sensor-Sozlesmesi.md](Sayisal-Sensor-Sozlesmesi.md).
+Üç ölçüm (TVR, RVS bilinen projektör, RVS yerine koyma) **aynı akış koduyla** yapılır. Hangisinin yapılacağını kontrolün **Ölçüm** ve **Yöntem** seçicileri belirler; farklar ekrandaki hazırlıktadır (§8.5–8.7).
+
+### 8.2 Kontrolü forma koymak (sürükle-bırak)
+
+1. Paketi projenize ekleyin (§1.1): `AcousticMeasurements.WinForms.Controls` **26.12.6.8** ya da sonrası. `DigitalRxSensor` özelliği bu sürümle geldi.
+2. Formu tasarımcıda açın. **Araç kutusu (Toolbox) ▸ ReferenceCalibrationMeasurementControl**'ü forma sürükleyip bırakın.
+3. Özellikler (Properties) penceresinde şu ayarları yapın:
+
+   | Özellik | Değer | Neden |
+   |---|---|---|
+   | **`DigitalRxSensor`** (kategori Ölçüm) | **True** | RX sayısal sensörden |
+   | `Dock` | Fill | — |
+   | `StateKey` | ör. `dig-rx-istasyon-1` | Ekran ayarları bu anahtarla saklanır |
+   | `DaqMaxOutputVp` | DAQ AO sınırınız | TX dalgası buna göre denetlenir |
+   | `ConfirmWarningsBeforeStart` | True | Uyarı varken başlatmadan önce sorar |
+
+4. Olaylar (Events, şimşek simgesi) sekmesinde **`MeasurementRequested`** olayına çift tıklayın. Ölçüm kodu bu olayda çalışır (§8.3, `MainForm.cs`).
+
+Tasarımcı bu ayarları `MainForm.Designer.cs`'e yazar. İlgili kısım şöyle görünür:
+
+```csharp
+referenceCalibrationMeasurementControl1 = new AcousticMeasurements.WinForms.ReferenceCalibrationRvs.ReferenceCalibrationMeasurementControl();
+// …
+referenceCalibrationMeasurementControl1.Dock = System.Windows.Forms.DockStyle.Fill;
+referenceCalibrationMeasurementControl1.StateKey = "dig-rx-istasyon-1";
+referenceCalibrationMeasurementControl1.DigitalRxSensor = true;               // ★ RX sayısal sensörden
+referenceCalibrationMeasurementControl1.DaqMaxOutputVp = 10D;
+referenceCalibrationMeasurementControl1.ConfirmWarningsBeforeStart = true;
+```
+
+Örnekte bütün tasarımcı dosyası var: `samples/DaqTxSayisalRx/MainForm.Designer.cs`.
+
+### 8.3 Kod
+
+Projeye şu dört dosyayı ekleyin (`Simulation.cs` donanımsız deneme içindir, isteğe bağlı):
+
+| Dosya | İçinde |
+|---|---|
+| `DaqTx.cs` | `IDaqTx`: DAQ AO'nun ölçüme açılan yüzü; `TxSettings` |
+| `RxSources.cs` | `IRxSource`; sayısal sensör için `IDigitalSensor`, `ExternalRxSource`, `StreamingVoltageBuffer`; DAQ AI için `IDaqAi`, `DaqRxSource` |
+| `MeasurementFlow.cs` | Ölçüm akışı (`Run`), yerine koyma sonucu (`FinishSubstitution`), sonuç tipleri |
+| `MainForm.cs` | Sizin form kodunuz: donanımı bağlar, `MeasurementRequested`'te ölçümü yürütür |
+| `Simulation.cs` | `SimulatedWater`, `SimulatedDaqTx`, `SimulatedSensor`: donanımsız deneme |
+
+#### `DaqTx.cs`
+
+```csharp
+using System;
+
+namespace DaqTxSayisalRx
+{
+    /// <summary>
+    /// TX tarafı: SİZİN DAQ'ınızın analog çıkışı (AO). Ölçüm kodu yalnız bunu görür; kendi sürücünüzü bununla sarın.
+    ///
+    /// Sözleşme:
+    ///  • Örnekler VOLT: DAQ çıkış gerilimi = güç amfisi girişi. Kontrol bu dalgayı Signal Editor + RVS Tx Vp'den üretir
+    ///    ve doğrular (ctx.TxPackage); siz yalnız gönderirsiniz.
+    ///  • Dalga bir kez (sonlu, finite) gönderilir. <see cref="Generate"/> beklemeden döner, <see cref="WaitGenerationDone"/> bekler.
+    ///  • RX sensörüyle ortak saat ya da tetik GEREKMEZ (pulse'lar RX kaydının içinden bulunur).
+    /// </summary>
+    public interface IDaqTx
+    {
+        /// <summary>Kayıtta görünür (manifest "Acquisition" bloğu).</summary>
+        string Model { get; }
+        string SerialNumber { get; }
+
+        /// <summary>AO kanalına dalgayı yazar ve gönderimi BAŞLATIR. Beklemez.</summary>
+        void Generate(string aoChannel, double[] samplesVolts, double sampleRateHz);
+
+        /// <summary>Gönderim bitene kadar bekler.</summary>
+        void WaitGenerationDone(TimeSpan timeout);
+    }
+
+    /// <summary>
+    /// ÖRNEK adaptör iskeleti: kendi DAQ sürücünüzü <see cref="IDaqTx"/>'e bağlar. <c>MyDaqDriver</c> yerine kendi sınıfınızı,
+    /// yöntem adları yerine kendi sürücünüzün yöntemlerini yazın. (Bu örnek derlenmez durumda bırakılmasın diye yorumdadır.)
+    /// </summary>
+    /// <example>
+    /// <code>
+    /// public sealed class MyDaqTx : IDaqTx
+    /// {
+    ///     private readonly MyDaqDriver _drv;
+    ///     public MyDaqTx(MyDaqDriver drv) { _drv = drv; }
+    ///     public string Model => _drv.ModelName;
+    ///     public string SerialNumber => _drv.Serial;
+    ///     public void Generate(string ao, double[] volts, double rate)
+    ///     {
+    ///         _drv.ConfigureAo(ao, rate, finiteSamples: volts.Length);   // sonlu üretim
+    ///         _drv.WriteAo(volts);
+    ///         _drv.StartAo();                                              // beklemeden dön
+    ///     }
+    ///     public void WaitGenerationDone(TimeSpan timeout) => _drv.WaitAoDone(timeout);
+    /// }
+    /// </code>
+    /// </example>
+    internal static class DaqTxExample { }
+
+    /// <summary>TX kanal ve zamanlama ayarları.</summary>
+    public sealed class TxSettings
+    {
+        /// <summary>AO kanalı (sürücünüzün adlandırması: "ao0", "Dev1/ao0" …).</summary>
+        public string AoChannel { get; set; } = "ao0";
+
+        /// <summary>TX'ten ÖNCE RX'in sessiz kaydettiği süre (s). Gürültü tabanı için gerekir (10–50 ms).</summary>
+        public double PreRecordSec { get; set; } = 0.05;
+
+        /// <summary>Son pulse'un varışından (d/c) SONRA ek kayıt payı (s).</summary>
+        public double TailMarginSec { get; set; } = 0.02;
+    }
+}
+```
+
+#### `RxSources.cs`
+
+Ölçüm akışı RX'in nereden geldiğini bilmez; yalnız `IRxSource`'u görür. Her kaynak sonunda kütüphanenin tek veri sözleşmesini üretir: `RxCapture` ([Sayisal-Sensor-Sozlesmesi.md](Sayisal-Sensor-Sozlesmesi.md)).
+
+```csharp
+using System;
+using System.Collections.Generic;
+using AcousticMeasurements.Measurement;
+
+namespace DaqTxSayisalRx
+{
+    // ═══════════════════════════════════════════════════════════════════════════
+    //  RX KAYNAĞI — ölçüm akışı RX'in nereden geldiğini bilmez; yalnız IRxSource'u görür.
+    //
+    //    IRxSource ─┬─ ExternalRxSource : sayısal sensör (Ethernet, FTDI, USB …) → dışarıdan double[] VOLT
+    //               └─ DaqRxSource      : DAQ analog girişi (AI) — karşılaştırma ve analog zincir için
+    //
+    //  Her ikisi de sonunda kütüphanenin tek veri sözleşmesini üretir: RxCapture (Measurement.Core).
+    // ═══════════════════════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// Alma tarafı. Sözleşme:
+    ///  1. <see cref="Start"/>: almayı BAŞLAT (TX'ten önce çağrılır; tam başlama anı önemli değil).
+    ///  2. TX katarı gönderilir.
+    ///  3. <see cref="Stop"/>: son pulse'un varışından sonra almayı DURDUR ve tüm kaydı <see cref="RxCapture"/> olarak ver.
+    /// Arada örnekler KESİNTİSİZ olmalı (boşluk, tekrar yok). Değerler VOLT.
+    /// </summary>
+    public interface IRxSource
+    {
+        /// <summary>Rapor ve kayıt için ad (ör. "XYZ-100 kanal 1").</summary>
+        string Name { get; }
+        string SerialNumber { get; }
+
+        /// <summary>
+        /// true: sayısal sensör → kontrolde <c>DigitalRxSensor = true</c> olmalı; RX kazancı <see cref="RxCapture.InputGainDb"/>,
+        /// kayıt klasörü …_DIG-RVS / …_DIG-TVR. false: DAQ AI → Filtre / Ön Amfi kalibrasyonu, …_DAQ-….
+        /// </summary>
+        bool IsDigital { get; }
+
+        /// <summary>Almayı başlatır. <paramref name="expectedDurationSec"/>: beklenen toplam kayıt süresi (arabellek boyutu için ipucu).</summary>
+        void Start(double expectedDurationSec);
+
+        /// <summary>Almayı durdurur ve başlangıçtan beri alınan TÜM örnekleri döner.</summary>
+        RxCapture Stop();
+    }
+
+    // ───────────────────────────────────────────────────────────────────────────
+    //  Sayısal sensör
+    // ───────────────────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// SİZİN sayısal sensör sürücünüzün açılan yüzü. Byte katarını VOLTA çevirmek sizin işinizdir (sensörün ölçek katsayısı,
+    /// işaret, bit sayısı); bu arayüz yalnız sonucu (double[] volt) ister.
+    /// </summary>
+    public interface IDigitalSensor
+    {
+        string Name { get; }
+        string SerialNumber { get; }
+
+        /// <summary>Sensörün GERÇEK örnekleme hızı (Hz). DAQ'ınkinden farklı olabilir; küçük saat sapmaları (ppm) izlenir.</summary>
+        double SampleRateHz { get; }
+
+        /// <summary>
+        /// Hidrofon çıkışı → <see cref="StopCapture"/> değerleri arası kazanç (dB, V/V). Sensörün içinde ön yükselteç varsa
+        /// onun kazancı; volt değerleri zaten hidrofon çıkışı ise 0. Analizde BÖLÜNÜR (RX ön amfisi gibi).
+        /// </summary>
+        double InputGainDb { get; }
+
+        /// <summary>ADC tam ölçeği (V, tepe; volt cinsinden). Verilirse kırpılan pulse geçersiz sayılır. null = denetlenmez.</summary>
+        double? FullScaleVolts { get; }
+
+        /// <summary>Almayı başlat (sürekli kip).</summary>
+        void StartCapture();
+
+        /// <summary>Almayı durdur; başlangıçtan beri alınan TÜM örnekleri VOLT olarak döndür.</summary>
+        double[] StopCapture();
+    }
+
+    /// <summary>
+    /// Sayısal sensörü <see cref="IRxSource"/> yapar: sensörden gelen double[] volt dizisini <see cref="RxCapture"/>'a koyar.
+    /// İki kullanım:
+    ///  • <c>new ExternalRxSource(sensor)</c> — sürücünüz <see cref="IDigitalSensor"/> uygular.
+    ///  • <c>ExternalRxSource.FromDelegates(...)</c> — arayüz yazmadan: başlat / durdur-ve-oku işlevlerinizi verin.
+    /// </summary>
+    public sealed class ExternalRxSource : IRxSource
+    {
+        private readonly IDigitalSensor _sensor;
+        private DateTime _startedUtc;
+
+        public ExternalRxSource(IDigitalSensor sensor) => _sensor = sensor ?? throw new ArgumentNullException(nameof(sensor));
+
+        public string Name => _sensor.Name;
+        public string SerialNumber => _sensor.SerialNumber;
+        public bool IsDigital => true;
+
+        public void Start(double expectedDurationSec)
+        {
+            _startedUtc = DateTime.UtcNow;
+            _sensor.StartCapture();
+        }
+
+        public RxCapture Stop()
+        {
+            double[] volts = _sensor.StopCapture() ?? Array.Empty<double>();
+            var capture = new RxCapture
+            {
+                Samples = volts,                          // kesintisiz, VOLT
+                SampleRateHz = _sensor.SampleRateHz,      // sensörün gerçek hızı
+                InputGainDb = _sensor.InputGainDb,        // hidrofon çıkışı → Samples kazancı (dB)
+                FullScaleVolts = _sensor.FullScaleVolts,  // kırpma denetimi
+                SensorName = _sensor.Name,
+                SerialNumber = _sensor.SerialNumber,
+                StartedUtc = _startedUtc,                 // yalnız bilgi; hesapta kullanılmaz
+                StoppedUtc = DateTime.UtcNow
+            };
+            var problems = capture.Validate();            // boş dizi, NaN, geçersiz hız …
+            if (problems.Length > 0)
+                throw new InvalidOperationException("Sensör verisi geçersiz: " + string.Join(" ", problems));
+            return capture;
+        }
+
+        /// <summary>
+        /// Arayüz yazmadan sayısal sensör: <paramref name="start"/> almayı başlatır, <paramref name="stopAndRead"/> durdurup
+        /// TÜM örnekleri VOLT olarak döndürür.
+        /// </summary>
+        public static ExternalRxSource FromDelegates(string name, string serialNumber, double sampleRateHz,
+                                                     Action start, Func<double[]> stopAndRead,
+                                                     double inputGainDb = 0, double? fullScaleVolts = null) =>
+            new ExternalRxSource(new DelegateSensor(name, serialNumber, sampleRateHz, inputGainDb, fullScaleVolts, start, stopAndRead));
+
+        private sealed class DelegateSensor : IDigitalSensor
+        {
+            private readonly Action _start;
+            private readonly Func<double[]> _stop;
+            public DelegateSensor(string n, string sn, double fs, double g, double? fsv, Action start, Func<double[]> stop)
+            {
+                Name = n; SerialNumber = sn; SampleRateHz = fs; InputGainDb = g; FullScaleVolts = fsv; _start = start; _stop = stop;
+            }
+            public string Name { get; }
+            public string SerialNumber { get; }
+            public double SampleRateHz { get; }
+            public double InputGainDb { get; }
+            public double? FullScaleVolts { get; }
+            public void StartCapture() => _start();
+            public double[] StopCapture() => _stop();
+        }
+    }
+
+    /// <summary>
+    /// Olay (event) ile blok blok veri veren sürücüler için arabellek: sürücünüzün "veri geldi" olayında <see cref="Append"/>
+    /// çağırın; <see cref="Begin"/> almayı başlatırken, <see cref="End"/> durdururken. İş parçacığı güvenli.
+    /// </summary>
+    /// <example>
+    /// <code>
+    /// var buf = new StreamingVoltageBuffer();
+    /// myDriver.DataReceived += bytes => buf.Append(MyConvertToVolts(bytes));   // SİZİN dönüşümünüz
+    /// var rx = ExternalRxSource.FromDelegates("XYZ-100", "SN123", 250_000,
+    ///     start: () => { buf.Begin(); myDriver.Start(); },
+    ///     stopAndRead: () => { myDriver.Stop(); return buf.End(); },
+    ///     inputGainDb: 20, fullScaleVolts: 2.5);
+    /// </code>
+    /// </example>
+    public sealed class StreamingVoltageBuffer
+    {
+        private readonly List<double> _samples = new List<double>();
+        private readonly object _lock = new object();
+        private bool _active;
+
+        /// <summary>Arabelleği boşaltır ve kabul etmeye başlar.</summary>
+        public void Begin() { lock (_lock) { _samples.Clear(); _active = true; } }
+
+        /// <summary>Bir blok VOLT örnek ekler (Begin ile End arasında).</summary>
+        public void Append(double[] voltsBlock)
+        {
+            if (voltsBlock == null) return;
+            lock (_lock) { if (_active) _samples.AddRange(voltsBlock); }
+        }
+
+        /// <summary>Kabulü durdurur ve toplanan tüm örnekleri döner.</summary>
+        public double[] End() { lock (_lock) { _active = false; return _samples.ToArray(); } }
+    }
+
+    // ───────────────────────────────────────────────────────────────────────────
+    //  DAQ analog girişi (karşılaştırma için: aynı akış, RX DAQ AI'dan)
+    // ───────────────────────────────────────────────────────────────────────────
+
+    /// <summary>DAQ analog girişi (AI). Kendi sürücünüzü bununla sarın.</summary>
+    public interface IDaqAi
+    {
+        string Model { get; }
+        string SerialNumber { get; }
+        void StartAcquisition(string aiChannel, double sampleRateHz, double rangeVolts);
+        double[] StopAcquisition();
+    }
+
+    /// <summary>RX = DAQ AI. Analog zincirde RX kazancı Filtre / Ön Amfi kalibrasyonudur (kontrolde <c>DigitalRxSensor = false</c>).</summary>
+    public sealed class DaqRxSource : IRxSource
+    {
+        private readonly IDaqAi _ai;
+        private readonly string _channel;
+        private readonly double _rate, _range;
+        private DateTime _startedUtc;
+
+        public DaqRxSource(IDaqAi ai, string aiChannel, double sampleRateHz, double rangeVolts)
+        {
+            _ai = ai ?? throw new ArgumentNullException(nameof(ai));
+            _channel = aiChannel; _rate = sampleRateHz; _range = rangeVolts;
+        }
+
+        public string Name => _ai.Model + " " + _channel;
+        public string SerialNumber => _ai.SerialNumber;
+        public bool IsDigital => false;
+
+        public void Start(double expectedDurationSec)
+        {
+            _startedUtc = DateTime.UtcNow;
+            _ai.StartAcquisition(_channel, _rate, _range);
+        }
+
+        public RxCapture Stop() => new RxCapture
+        {
+            Samples = _ai.StopAcquisition(),
+            SampleRateHz = _rate,
+            FullScaleVolts = _range,
+            InputGainDb = 0,                  // analog yolda kullanılmaz (Filtre / Ön Amfi kalibrasyonu geçerli)
+            SensorName = Name,
+            SerialNumber = SerialNumber,
+            StartedUtc = _startedUtc,
+            StoppedUtc = DateTime.UtcNow
+        };
+    }
+}
+```
+
+#### `MeasurementFlow.cs`
+
+```csharp
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text;
+using System.Threading;
+using AcousticMeasurements.Measurement;
+using AcousticMeasurements.Measurement.Runs;
+using AcousticMeasurements.Measurement.Substitution;
+using AcousticMeasurements.Rvs.Methods;
+using AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic;
+
+namespace DaqTxSayisalRx
+{
+    /// <summary>
+    /// TX = DAQ AO, RX = sayısal sensör ölçüm akışı. TVR · RVS bilinen projektör · RVS yerine koyma — üçünde de AYNI:
+    ///
+    ///   1. TX dalgası   ctx.TxPackage — kontrolün doğruladığı, dondurulmuş dalga (VOLT, DAQ çıkışı)
+    ///   2. Gönder / al  rx.Start → tx.Generate → tx.WaitGenerationDone → d/c + pay bekle → rx.Stop  (ortak saat GEREKMEZ)
+    ///   3. Analiz       ctx.ToMeasurementSetup() + RxMeasurement.Analyze (C:\Repos analizörleri, reçete seçiliyse reçeteyle)
+    ///   4. Kayıt        ctx.Save — C:\Repos koşu klasörü …_DIG-TVR / …_DIG-RVS (Offline Analysis açar);
+    ///                   yerine koymada koşu oturuma bağlanır; Test Ayarları doluysa geçti/kaldı + test-result.json
+    ///   5. Sonuç        frekans başına değer (TVR / RVS / yerine koymada L)
+    ///
+    /// Ölçüm türünü ve yöntemi KONTROL belirler (ctx.Kind, ctx.IsSubstitution); bu sınıf türden bağımsızdır.
+    /// UI iş parçacığı DIŞINDA çağrılabilir: ctx bir anlık görüntüdür.
+    /// </summary>
+    public static class MeasurementFlow
+    {
+        public static FlowResult Run(RvsCalibrationContext ctx, IDaqTx tx, IRxSource rx, TxSettings? settings = null,
+                                     Action<string>? log = null, CancellationToken ct = default)
+        {
+            if (ctx == null) throw new ArgumentNullException(nameof(ctx));
+            if (tx == null) throw new ArgumentNullException(nameof(tx));
+            if (rx == null) throw new ArgumentNullException(nameof(rx));
+            settings ??= new TxSettings();
+
+            // Kontrolün ayarı ile RX kaynağı uyuşmalı: hazır olma listesi ve RX zinciri kazancı buna göre kuruldu.
+            if (ctx.DigitalRx != rx.IsDigital)
+                throw new InvalidOperationException(rx.IsDigital
+                    ? "RX sayısal sensör ama kontrolde DigitalRxSensor = false. Özellikler penceresinde DigitalRxSensor'ı açın."
+                    : "RX DAQ AI ama kontrolde DigitalRxSensor = true. DigitalRxSensor'ı kapatın.");
+            if (!ctx.CanMeasure) throw new InvalidOperationException("Ölçüme hazır değil:\n" + ctx.Validation.ToText());
+
+            // ── 1. TX dalgası ─────────────────────────────────────────────
+            var pkg = ctx.TxPackage ?? throw new InvalidOperationException("TX dalgası üretilemedi (Signal Editor / RVS Tx Vp).");
+            double[] ao = pkg.Samples;          // VOLT — DAQ çıkışı = güç amfisi girişi
+            double aoRate = pkg.SampleRate;     // Sa/s
+            double aoSec = ao.Length / aoRate;
+
+            // ── 2. Gönder / al ─────────────────────────────────────────────
+            double c = ctx.Water != null && ctx.Water.SoundSpeedMps > 0 ? ctx.Water.SoundSpeedMps : 1480.0;
+            double d = ctx.TxRxDistanceM > 0 ? ctx.TxRxDistanceM : 1.0;
+            double acousticDelay = d / c;                                  // son pulse'un hidrofona varması için
+            double total = settings.PreRecordSec + aoSec + acousticDelay + settings.TailMarginSec;
+
+            rx.Start(total);                                               // (a) RX ÖNCE başlar
+            RxCapture capture;
+            try
+            {
+                Thread.Sleep(TimeSpan.FromSeconds(Math.Max(0, settings.PreRecordSec)));   // (b) sessiz ön kayıt: gürültü tabanı
+                ct.ThrowIfCancellationRequested();
+                tx.Generate(settings.AoChannel, ao, aoRate);               // (c) TX katarı
+                tx.WaitGenerationDone(TimeSpan.FromSeconds(aoSec + 5));
+                Thread.Sleep(TimeSpan.FromSeconds(Math.Max(0, acousticDelay + settings.TailMarginSec)));   // (d) son varış + pay
+            }
+            catch
+            {
+                try { rx.Stop(); } catch { /* asıl hata gösterilsin */ }    // iptal / hata: sensör açık kalmasın
+                throw;
+            }
+            capture = rx.Stop();                                           // (e) RX SONRA durur
+            ct.ThrowIfCancellationRequested();
+            log?.Invoke(string.Format(CultureInfo.InvariantCulture,
+                "Alındı: {0} örnek · {1:0} Sa/s · {2:0.000} s (TX {3:0.000} s) · RX kazancı {4:0.0} dB · {5}",
+                capture.Samples.Length, capture.SampleRateHz, capture.DurationSec, aoSec, capture.InputGainDb, capture.SensorName));
+
+            // ── 3. Analiz ─────────────────────────────────────────────────
+            // ctx.DigitalRx = true → RX zinciri = RxCapture.InputGainDb (Filtre / Ön Amfi kalibrasyonu zincire GİRMEZ).
+            // Tür (TVR / RVS), reçete, kalibrasyonlar, mesafe, ses hızı, yankısız süre kontrolden gelir.
+            var setup = ctx.ToMeasurementSetup();
+            var problems = RxMeasurement.Check(setup, capture);
+            if (problems.Count > 0) throw new InvalidOperationException("Analiz yapılamaz: " + string.Join(" ", problems));
+            var result = RxMeasurement.Analyze(setup, capture);
+            log?.Invoke($"Analiz: {result.ValidCount}/{result.Points.Count} geçerli · {result.MethodKey}");
+            foreach (var lp in result.Located.Where(l => !l.Found))
+                log?.Invoke($"  pulse {lp.SlotIndex} ({lp.FrequencyHz:0} Hz) bulunamadı: {lp.Problem}");
+
+            // ── 4. Kayıt ──────────────────────────────────────────────────
+            var req = ctx.CreateRunRequest(setup, result, capture, ctx.Acquisition);   // DigitalSensor → …_DIG-…
+            req.DeviceModel = tx.Model + " (TX) + " + rx.Name + " (RX)";
+            req.DeviceSerialNumber = tx.SerialNumber + " / " + rx.SerialNumber;
+            req.TxChannel = settings.AoChannel;
+            req.RxChannel = rx.Name;
+            req.FinishedAt = DateTime.Now;
+            var run = ctx.Save(req);
+            log?.Invoke("Koşu kaydedildi: " + run.Folder);
+
+            // ── 5. Sonuç ──────────────────────────────────────────────────
+            bool substitution = ctx.Comparison is { IsComparison: true };
+            var o = new FlowResult
+            {
+                RunFolder = run.Folder,
+                MethodKey = result.MethodKey,
+                NextStep = run.SubstitutionMessage,
+                Evaluation = run.TestEvaluation?.Summary,
+                What = ctx.Kind == AcousticMeasurementKind.Tvr ? "TVR"
+                     : !substitution ? "RVS — bilinen projektör"
+                     : "RVS — yerine koyma (" + ctx.Comparison!.RoleText.ToLowerInvariant() + " koşusu)",
+                Unit = ctx.Kind == AcousticMeasurementKind.Tvr ? FlowResult.UnitTvr
+                     : substitution ? FlowResult.UnitLevel : FlowResult.UnitRvs
+            };
+            o.Warnings.AddRange(result.Warnings);
+            // run.Rows = results.json satırları. LevelDb: TVR → TVR · RVS bilinen projektör → RVS · yerine koyma → L (RVS DEĞİL)
+            foreach (var r in run.Rows)
+                o.Points.Add(new FlowPoint(r.FrequencyHz, r.LevelDb, r.Quality == "OK",
+                                           r.Quality == "OK" ? "" : (r.FaultSource + " " + r.QualityReason).Trim()));
+            return o;
+        }
+
+        /// <summary>
+        /// Yerine koyma SONUCU: oturumun referans koşusu + son test koşusu → M_test(f) = M_ref + (L_test − L_ref).
+        /// Koşular sayısal sensörle alındıysa her koşunun kendi InputGainDb'si kayıttan okunur (RunGainTable).
+        /// </summary>
+        public static FlowResult FinishSubstitution(RvsCalibrationContext ctx, RvsUncertaintyInputs? uncertainty = null)
+        {
+            if (ctx == null) throw new ArgumentNullException(nameof(ctx));
+            SubstitutionResult sr = ctx.ComputeSubstitution(-1, null, uncertainty);
+            var o = new FlowResult
+            {
+                What = "RVS — yerine koyma sonucu (" + sr.TestLabel + ")",
+                Unit = FlowResult.UnitRvs,
+                RunFolder = sr.Test.Folder,
+                MethodKey = sr.Calibration.MethodKey
+            };
+            foreach (var p in sr.Points)
+                o.Points.Add(new FlowPoint(p.FrequencyHz, p.SensitivityDb, p.IsValid, string.Join("; ", p.Reasons)));
+            o.Warnings.AddRange(sr.Warnings);
+            o.Warnings.AddRange(sr.Notes);
+            try
+            {
+                var ev = ctx.EvaluateSubstitution(sr);                    // Test Ayarları kriteri varsa
+                if (ev != null) { o.Evaluation = ev.Summary; ctx.WriteSubstitutionTestResult(sr, null, ev); }
+            }
+            catch (Exception ex) { o.Warnings.Add("Geçti/kaldı değerlendirmesi yapılamadı: " + ex.Message); }
+            return o;
+        }
+    }
+
+    public sealed record FlowPoint(double FrequencyHz, double ValueDb, bool IsValid, string Reason);
+
+    public sealed class FlowResult
+    {
+        public const string UnitTvr = "dB re 1 µPa·m/V";
+        public const string UnitRvs = "dB re 1 V/µPa";
+        public const string UnitLevel = "dB (L = 20·log(U_uç/V_sürüş))";
+
+        public string What { get; set; } = "";
+        public string Unit { get; set; } = "";
+        public string? RunFolder { get; set; }
+        public string? MethodKey { get; set; }
+        public string? NextStep { get; set; }
+        public string? Evaluation { get; set; }
+        public List<FlowPoint> Points { get; } = new List<FlowPoint>();
+        public List<string> Warnings { get; } = new List<string>();
+
+        public string ToText()
+        {
+            var sb = new StringBuilder();
+            sb.AppendLine($"{What} · {Unit} · {MethodKey}");
+            foreach (var p in Points)
+                sb.AppendLine(string.Format(CultureInfo.InvariantCulture, "  {0,8:0} Hz  {1,9:0.00}  {2}", p.FrequencyHz, p.ValueDb,
+                                            p.IsValid ? "OK" : "HATALI " + p.Reason));
+            if (Evaluation != null) sb.AppendLine("Geçti/kaldı: " + Evaluation);
+            foreach (var w in Warnings) sb.AppendLine("Uyarı: " + w);
+            if (RunFolder != null) sb.AppendLine("Klasör: " + RunFolder);
+            if (!string.IsNullOrEmpty(NextStep)) sb.AppendLine("Sıradaki adım: " + NextStep);
+            return sb.ToString();
+        }
+    }
+}
+```
+
+#### `MainForm.cs`
+
+Kontrol tasarımcıyla bırakıldığı için alanın adı `referenceCalibrationMeasurementControl1`. Gerçek kullanımda yalnız **Donanım** bölümündeki satırları değiştirirsiniz.
+
+```csharp
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+using AcousticMeasurements.WinForms.ReferenceCalibrationRvs;
+
+namespace DaqTxSayisalRx
+{
+    /// <summary>
+    /// Kontrol (ReferenceCalibrationMeasurementControl) araç kutusundan forma bırakıldı — bkz. MainForm.Designer.cs.
+    /// Bu dosya SİZİN kodunuz: donanımı bağlar, "Ölçümü Başlat ▶" olayında ölçümü yürütür, sonucu gösterir.
+    /// TVR · RVS bilinen projektör · RVS yerine koyma — üçü de aynı olaydan geçer; türü kontrol seçer.
+    /// </summary>
+    public partial class MainForm : Form
+    {
+        // ── Donanım ─────────────────────────────────────────────────────────
+        // GERÇEK kullanımda yalnız bu üç satırı değiştirin:
+        //   _tx = new MyDaqTx(myDaqDriver);                         // DaqTx.cs'deki iskelet
+        //   _rx = new ExternalRxSource(new MySensorAdapter(...));   // ya da ExternalRxSource.FromDelegates(...)
+        private static readonly SimulatedWater Water = new SimulatedWater { AcousticGainDb = -10, DelaySec = 1.0 / 1480.0 };
+        private readonly IDaqTx _tx = new SimulatedDaqTx(Water);
+        private readonly IRxSource _rx = new ExternalRxSource(new SimulatedSensor(Water) { SampleRateHz = 250_000, SensorGainDb = 20 });
+        private readonly TxSettings _txSettings = new TxSettings { AoChannel = "ao0", PreRecordSec = 0.05, TailMarginSec = 0.02 };
+
+        private CancellationTokenSource? _cts;
+
+        public MainForm()
+        {
+            InitializeComponent();
+
+            // RX sayısal ise kontrol de bunu bilmeli (tasarımcıda DigitalRxSensor = true). Kod ile güvenceye alın:
+            referenceCalibrationMeasurementControl1.DigitalRxSensor = _rx.IsDigital;
+            labelRx.Text = $"TX: {_tx.Model} · RX: {_rx.Name} ({(_rx.IsDigital ? "sayısal" : "DAQ AI")})";
+
+            // Kontrolün "Ölçümü Başlat ▶" düğmesi: hazır olma listesi izin veriyorsa bu olay gelir.
+            referenceCalibrationMeasurementControl1.MeasurementRequested += OnMeasurementRequested;
+            referenceCalibrationMeasurementControl1.MethodChanged += (s, e) => UpdateButtons();
+            buttonSubstitutionResult.Click += (s, e) => FinishSubstitution();
+            buttonCancel.Click += (s, e) => _cts?.Cancel();
+            Load += (s, e) => UpdateButtons();
+        }
+
+        private void UpdateButtons() =>
+            buttonSubstitutionResult.Enabled = referenceCalibrationMeasurementControl1.IsSubstitution && _cts == null;
+
+        private async void OnMeasurementRequested(object? sender, MeasurementRequestedEventArgs e)
+        {
+            if (_cts != null) return;                                   // ölçüm sürüyor
+            var ctx = e.Context;                                        // UI iş parçacığında alınmış anlık görüntü
+            _cts = new CancellationTokenSource();
+            referenceCalibrationMeasurementControl1.Enabled = false;
+            buttonCancel.Enabled = true;
+            UpdateButtons();
+            Write($"── {DateTime.Now:HH:mm:ss} {ctx.MethodDisplayName}");
+            try
+            {
+                var token = _cts.Token;
+                FlowResult r = await Task.Run(() => MeasurementFlow.Run(ctx, _tx, _rx, _txSettings, Write, token));
+                Write(r.ToText());
+            }
+            catch (OperationCanceledException) { Write("İptal edildi."); }
+            catch (Exception ex)
+            {
+                Write("HATA: " + ex.Message);
+                MessageBox.Show(this, ex.Message, "Ölçüm", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _cts.Dispose();
+                _cts = null;
+                referenceCalibrationMeasurementControl1.Enabled = true;
+                buttonCancel.Enabled = false;
+                UpdateButtons();
+            }
+        }
+
+        /// <summary>Yerine koyma: oturumun referans koşusu + SON test koşusu → M_test(f).</summary>
+        private void FinishSubstitution()
+        {
+            try
+            {
+                var r = MeasurementFlow.FinishSubstitution(referenceCalibrationMeasurementControl1.GetContext());
+                Write(r.ToText());
+            }
+            catch (Exception ex)
+            {
+                Write("HATA: " + ex.Message);
+                MessageBox.Show(this, ex.Message, "Yerine koyma sonucu", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        }
+
+        private void Write(string text)
+        {
+            if (IsDisposed) return;
+            if (InvokeRequired) { BeginInvoke(new Action(() => Write(text))); return; }
+            textOutput.AppendText(text.Replace("\r\n", "\n").TrimEnd('\n').Replace("\n", Environment.NewLine) + Environment.NewLine);
+        }
+    }
+}
+```
+
+### 8.4 Kendi sensörünüzü bağlamak
+
+Sensör sürücünüzden istenen tek şey, almanın başlatılıp durdurulabilmesi ve durdurulunca **tüm örneklerin volt olarak** alınabilmesidir. Sürücünüzün yapısına göre üç yol var:
+
+**a) Sürücünüz "başlat / durdur ve hepsini ver" şeklindeyse:** `IDigitalSensor`'u uygulayın.
+
+```csharp
+public sealed class MySensorAdapter : IDigitalSensor
+{
+    private readonly MySensorDriver _drv;                          // SİZİN sürücünüz
+    public MySensorAdapter(MySensorDriver drv) { _drv = drv; }
+
+    public string Name => "XYZ-100 kanal 1";
+    public string SerialNumber => _drv.Serial;
+    public double SampleRateHz => _drv.SampleRate;                 // sensörün GERÇEK hızı
+    public double InputGainDb => _drv.PreampGainDb;                // sensör içi ön yükselteç; yoksa 0
+    public double? FullScaleVolts => 2.5;                          // ADC tam ölçeği (V tepe)
+
+    public void StartCapture() => _drv.Start();
+    public double[] StopCapture()
+    {
+        byte[] raw = _drv.StopAndReadAll();
+        return ToVolts(raw);                                       // SİZİN dönüşümünüz
+    }
+
+    // Örnek: 16 bit işaretli, küçük-endian, tam ölçek ±2,5 V
+    private static double[] ToVolts(byte[] raw)
+    {
+        var v = new double[raw.Length / 2];
+        for (int i = 0; i < v.Length; i++)
+            v[i] = BitConverter.ToInt16(raw, 2 * i) * (2.5 / 32768.0);
+        return v;
+    }
+}
+
+// MainForm.cs → Donanım:
+private readonly IRxSource _rx = new ExternalRxSource(new MySensorAdapter(myDriver));
+```
+
+**b) Arayüz yazmak istemiyorsanız:** `ExternalRxSource.FromDelegates` kullanın.
+
+```csharp
+private readonly IRxSource _rx = ExternalRxSource.FromDelegates(
+    name: "XYZ-100", serialNumber: "SN123", sampleRateHz: 250_000,
+    start: () => myDriver.Start(),
+    stopAndRead: () => myDriver.StopAndReadVolts(),               // double[] volt
+    inputGainDb: 20, fullScaleVolts: 2.5);
+```
+
+**c) Sürücünüz veriyi olayla, blok blok veriyorsa:** `StreamingVoltageBuffer` kullanın.
+
+```csharp
+var buf = new StreamingVoltageBuffer();
+myDriver.DataReceived += bytes => buf.Append(ToVolts(bytes));    // her blok
+var rx = ExternalRxSource.FromDelegates("XYZ-100", "SN123", 250_000,
+    start: () => { buf.Begin(); myDriver.Start(); },
+    stopAndRead: () => { myDriver.Stop(); return buf.End(); },
+    inputGainDb: 20, fullScaleVolts: 2.5);
+```
+
+**Sensör değerleri neyi anlatmalı:**
+
+| Değer | Ne olmalı | Yanlışsa |
+|---|---|---|
+| `double[]` örnekler | **Volt**, tüm kayıt boyunca **kesintisiz**. Boşluk, tekrar ya da yeniden sıralama olmamalı. | Pulse'lar yanlış yerde aranır ya da bulunmaz |
+| `SampleRateHz` | Sensörün **gerçek** örnekleme hızı. ppm düzeyindeki kayma sorun değil. En yüksek pulse frekansının en az 2 katı olmalı, tercihen 5 katı. | %0,1'lik bir hata bile frekans ve konum hatası demektir; nominal hız yerine sensörün bildirdiği hızı verin |
+| `InputGainDb` | Hidrofon çıkışından volt değerlerine kadar olan kazanç (dB). Sensörün içinde ön yükselteç yoksa ve değerler hidrofon gerilimiyse **0**. | Sonuç **birebir** kayar: 3 dB hata, 3 dB yanlış TVR/RVS demektir |
+| `FullScaleVolts` | ADC tam ölçeği (V tepe, volt cinsinden) | Bilinmiyorsa `null`; o zaman kırpma denetlenmez |
+
+**Frekansa bağlı sensör kazancı.** Sensörün iç filtresi frekansa bağlıysa tek bir `InputGainDb` yetmez. Bu durumda kurulumu aldıktan sonra RX zincirine frekansa bağlı bir kazanç verin. `IGainResponse`, C:\Repos `AcousticMeasurements.Contracts` arayüzüdür; sensörünüzün kalibrasyon tablosuyla doldurun:
+
+```csharp
+var setup = ctx.ToMeasurementSetup();
+setup.Calibrations.RxChain = mySensorGainCurve;    // IGainResponse; verilirse InputGainDb yerine bu kullanılır
+```
+
+### 8.5 TVR ölçümü (RX: sayısal sensör)
+
+**Kurulum.** Projektör (ölçülen) DAQ AO → güç amfisi ile sürülür. **Referans hidrofon** (bilinen) sayısal sensöre bağlanır.
+
+**Ekranda:**
+
+| Yer | Ayar |
+|---|---|
+| Başlık | Ölçüm: **TVR** |
+| Kalibrasyon Arama/Gözlem ▸ Hidrofon | Referans hidrofonun kalibrasyon dosyası (M(f)), **zorunlu** |
+| Kalibrasyon Arama/Gözlem ▸ Güç Amfisi | PA kalibrasyonu (seçilmezse 40 dB varsayılır) |
+| Kalibrasyon Arama/Gözlem ▸ Filtre / Ön Amfi | **Gerekmez.** Hazır olma listesinde bilgi olarak görünür. |
+| Signal Editor / RVS Tx Vp / Havuz / Konum | Bölüm 3'teki gibi |
+
+**Kod:** §8.3'teki akış; değişiklik yok. `MeasurementFlow.Run(ctx, _tx, _rx, …)`.
+
+**Sonuç:** `run.Rows[i].LevelDb` = TVR, dB re 1 µPa·m/V. Kayıt `…_DIG-TVR` klasörüne gider.
+
+```
+TVR = 20·lg( p·d / V_sürüş )        p = (U_sensör / 10^(InputGainDb/20)) / M_ref(f)
+                                     V_sürüş = TX komutu × PA kazancı
+```
+
+### 8.6 RVS ölçümü, bilinen projektör (RX: sayısal sensör)
+
+**Kurulum.** Kalibre projektör (bilinen) DAQ AO → güç amfisi ile sürülür. **Ölçülen hidrofon** sayısal sensöre bağlanır.
+
+**Ekranda:**
+
+| Yer | Ayar |
+|---|---|
+| Başlık | Ölçüm: **RVS**, Yöntem: **Bilinen projektör** |
+| Kalibrasyon Arama/Gözlem ▸ Projektör | Projektörün kalibrasyon dosyası (S(f)), **zorunlu** |
+| Kalibrasyon Arama/Gözlem ▸ Güç Amfisi | PA kalibrasyonu |
+| Kalibrasyon Arama/Gözlem ▸ Filtre / Ön Amfi | **Gerekmez** |
+
+**Kod:** aynı akış.
+
+**Sonuç:** `LevelDb` = RVS, dB re 1 V/µPa. Kayıt `…_DIG-RVS`.
+
+```
+RVS = 20·lg( U_hidrofon / p )       U_hidrofon = U_sensör / 10^(InputGainDb/20)
+                                     p = S(f) · V_sürüş / d
+```
+
+Bu yöntemde mesafe d sonuca doğrudan girer (bkz. [Yerine-Koyma-IEC-60565-1.md](Yerine-Koyma-IEC-60565-1.md) §2). Sayısal sensörde mesafe yalnız geometriden gelir; Havuz / Konum'u doğru girin.
+
+### 8.7 RVS ölçümü, yerine koyma (RX: sayısal sensör)
+
+**Kurulum.** Herhangi bir projektör (kalibrasyonu gerekmez) DAQ AO ile sürülür. Önce **referans hidrofon**, sonra **test hidrofonu** aynı noktada sayısal sensöre bağlanır.
+
+**Ekranda:**
+
+| Yer | Ayar |
+|---|---|
+| Başlık | Ölçüm: **RVS**, Yöntem: **Referans hidrofonla karşılaştırma** |
+| Kalibrasyon Arama/Gözlem ▸ RVS Karşılaştırma Referansı | Referans hidrofonun kalibrasyon dosyası (M_ref(f)), **zorunlu** |
+| Kalibrasyon Arama/Gözlem ▸ Güç Amfisi | PA kalibrasyonu (iki koşuda aynı olmalı) |
+| Yerine Koyma sekmesi | Referans ve test etiketleri (ör. "D140H SN57771", "DUT SN2") |
+
+**Adımlar:**
+
+1. Referans hidrofonu sensöre bağlayın ve noktaya yerleştirin → **Ölçümü Başlat ▶**. Koşu oturuma **referans** olarak bağlanır. `FlowResult.NextStep` ne yapılacağını söyler.
+2. Referansı çıkarın, test hidrofonunu **aynı yere ve aynı yöne** takın. Havuz / Konum'u **değiştirmeyin** → **Ölçümü Başlat ▶**. Koşu **test** olarak eklenir.
+3. **Yerine koyma sonucu** (`MeasurementFlow.FinishSubstitution`) → M_test(f).
+
+```
+M_test = M_ref(f) + (L_test − L_ref)        L = 20·lg( U_hidrofon / V_sürüş ),  U_hidrofon = U_sensör / 10^(InputGainDb/20)
+```
+
+**Her koşunun kendi `InputGainDb`'si** kayda yazılır ve hesapta o koşunun değeri kullanılır. İki hidrofonun duyarlılığı çok farklıysa sensör kazancını koşular arasında değiştirebilirsiniz. Sonuçta bunu belirten bir uyarı çıkar; bu durumda iki kazanç değerinin de doğru olması gerekir.
+
+Koşu satırlarındaki `LevelDb` değeri **L**'dir, RVS değildir. Geçti/kaldı kriteri **sonuca** (M_test) uygulanır.
+
+### 8.8 Doğrulama (benzetim)
+
+Kod, `Simulation.cs` ile uçtan uca çalıştırıldı. Benzetimde sensörün DAQ'la ortak saati yok ve şu özellikler verildi:
+
+| Benzetim ayarı | Değer |
+|---|---|
+| Sensör | 250 kHz, DAQ saatine göre **+80 ppm** kayık |
+| Sensör iç kazancı | 20 dB |
+| ADC | 16 bit, ±2,5 V |
+| Gürültü | 20 µV rms |
+| TX | DAQ 1 MS/s, 5 / 10 / 20 / 40 kHz, PW 1 ms, PRI 40 ms, 0,5 Vp |
+| Zincir | PA 40 dB, mesafe 1 m |
+| Toplam kazanç | DAQ AO → hidrofon çıkışı −10 dB |
+
+| Deneme | Beklenen | Sonuç |
+|---|---|---|
+| TVR, referans hidrofon −190 dB | 140,00 dB | 140,00 / 140,00 / 139,99 / 139,94 · kayıt `…_DIG-TVR`, manifest `DigitalSensor` |
+| RVS bilinen projektör, S = 140 dB | −190,00 dB | −190,00 / −190,00 / −190,01 / −190,05 · kayıt `…_DIG-RVS` |
+| Sensör iç kazancı 16 dB (`InputGainDb` = 16) | −190,00 dB (değişmemeli) | −190,00 … −190,04 |
+| Sensör iç kazancı 26 dB → 3,16 V > 2,5 V tam ölçek | kırpma | 4/4 HATALI: "RX kırpılmış (ADC tam ölçeğe ulaştı)" |
+| 10 ardışık TVR koşusu | 10/10 tam ve doğru | 10/10 |
+| Yerine koyma: referans −190, test −185, test koşusunda sensör kazancı 14 dB | −185,00 dB | −185,00 / −185,00 / −185,00 / −184,96 · kazanç farkı uyarısı |
+| Kontrolde `DigitalRxSensor = false`, RX sayısal | Anlaşılır hata | "RX sayısal sensör ama kontrolde DigitalRxSensor = false …" |
+| Sensör son 80 ms'yi vermedi | Son pulse HATALI, öncekiler geçerli | "Beklenen konum kaydın dışında — alma katar bitmeden durdurulmuş olabilir." |
+| Hazır olma, `DigitalRx = true` | `CAL_FILTER` bilgi | Bilgi: "RX sayısal sensörden: Filtre / Ön Amfi kullanılmaz …" |
+
+40 kHz'deki 0,05 dB'lik küçük sapma, 250 kHz'de periyot başına yalnız 6,25 örnek düşmesinden gelir. Sensör hızı en yüksek frekansın 10 katı ve üstünde olursa bu fark kaybolur.
+
+**Bu denemede bulunup düzeltilen hata.** Uzun ve sessiz bir ön kayıtta (örnekte 50 ms) **ilk pulse** zaman zaman bir gürültü tepesine kilitleniyordu. Eşik yalnız "gürültü tabanının 12 dB üstü" idi; on binlerce örneklik bir gürültü bölgesinde bu eşik rastgele aşılabiliyor. Yanlış ilk tespitten sonra diğer pulse'lar da yanlış yerde aranıyor ve "bulunamadı" çıkıyordu. Benzetimde kabaca iki koşudan birinde oldu. Artık ilk pulse'un **kayıttaki en güçlü tepenin en çok 20 dB altında** olması da isteniyor (`LocatorOptions.FirstPulseBelowPeakDb = 20`). Direkt varış kaydın en güçlü sinyali olduğundan bu koşul onu kaçırmaz, gürültü tepelerini ise eler. Düzeltmeden sonra 10 ardışık koşunun hepsi doğru çıktı. Bu düzeltme DAQ AI ile yapılan ölçümleri de (bölüm 4) kapsar.
+
+### 8.9 Sık hatalar
+
+| Belirti | Neden | Çözüm |
+|---|---|---|
+| "RX sayısal sensör ama kontrolde DigitalRxSensor = false" | Kontrol ayarı ile RX kaynağı uyuşmuyor | Özellikler ▸ `DigitalRxSensor = True`. `MainForm` bunu kodla da eşitler. |
+| Sonuç sabit bir dB kadar kayık | `InputGainDb` yanlış ya da volt dönüşümü hatalı | Sensörün iç kazancını ve ölçek katsayısını denetleyin. Bilinen bir sinyali sensörle ölçüp volt değerini doğrulayın. |
+| Bütün noktalar "RX kırpılmış" | Sensör girişi tam ölçeği aşıyor | Sensör kazancını düşürün ya da TX genliğini azaltın |
+| İlk pulse "kayıtta bulunamadı" | Sensör TX'ten sonra başladı ya da hiç veri gelmedi | `rx.Start` TX'ten **önce** çağrılmalı. Sensörün gerçekten veri aldığını denetleyin. |
+| Son pulse "kayıt dışında" | Sensör erken durdu ya da son bloğu vermedi | `TxSettings.TailMarginSec`'i artırın. Sürücü durdurulurken arabellekteki son bloğu da vermeli. |
+| Pulse'lar "bulunamadı", düzey düşük | SNR yetersiz ya da yanlış frekans/hız | `SampleRateHz` sensörün gerçek hızı mı? Sinyal düzeyi gürültünün 12 dB üstünde mi? |
+| Yerine koymada kazanç farkı uyarısı | Koşular arasında `InputGainDb` değişti | Kasıtlıysa sorun değil; iki kazancın da doğru olduğundan emin olun |
+| Frekansa göre dalgalanan sapma | Sensörün iç filtresi | Frekansa bağlı kazancı `setup.Calibrations.RxChain` ile verin (§8.4) |
+
+Veri sözleşmesinin ayrıntısı (ortak saat neden gerekmiyor, pulse nasıl bulunuyor, sonuç alanları): [Sayisal-Sensor-Sozlesmesi.md](Sayisal-Sensor-Sozlesmesi.md).
+
 
 ---
 

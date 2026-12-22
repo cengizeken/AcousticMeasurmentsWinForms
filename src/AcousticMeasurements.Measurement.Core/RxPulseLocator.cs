@@ -12,6 +12,14 @@ namespace AcousticMeasurements.Measurement
         public double DetectionThresholdDb { get; set; } = 12.0;
 
         /// <summary>
+        /// İLK pulse için ek koşul: eşiği aşan bölge, o frekanstaki en güçlü tepenin en çok bu kadar dB altında olmalı.
+        /// Uzun sessiz ön kayıtta gürültü tepelerinin <see cref="DetectionThresholdDb"/>'yi rastgele aşıp direkt varış
+        /// sanılmasını önler (direkt varış kaydın en güçlü sinyalidir; yansımalar ondan sonra ve daha zayıf gelir).
+        /// SNR bu değerden düşükse yalnız <see cref="DetectionThresholdDb"/> geçerlidir. 0 ya da NaN = kapalı.
+        /// </summary>
+        public double FirstPulseBelowPeakDb { get; set; } = 20.0;
+
+        /// <summary>
         /// İlk pulse'tan sonra her pulse'un beklenen yerinin çevresinde arama yarı genişliği (s).
         /// NaN = otomatik: min(0,4·PRI, max(2·PW, 2 ms)). Sensör/DAQ saat sapması bu pencereyle izlenir.
         /// </summary>
@@ -51,7 +59,8 @@ namespace AcousticMeasurements.Measurement
     ///
     /// Yöntem: her pulse'un frekansında karmaşık demodülasyon + PW uzunluğunda kayan toplam (dikdörtgen eşlenik süzgeç).
     ///   1. İlk pulse tüm kayıtta aranır: gürültü tabanının <see cref="LocatorOptions.DetectionThresholdDb"/> üzerine
-    ///      çıkan İLK bölgenin tepesi = direkt varış (yansımalar daha sonra gelir).
+    ///      VE en güçlü tepenin <see cref="LocatorOptions.FirstPulseBelowPeakDb"/> altından yukarı çıkan İLK bölgenin
+    ///      tepesi = direkt varış (yansımalar daha sonra gelir; gürültü tepeleri ikinci koşulu geçemez).
     ///   2. Sonraki pulse'lar plandaki aralıklarla beklenen yerin çevresinde aranır; her bulunan pulse kaymayı
     ///      günceller (sensör ile DAQ saatleri arasındaki ppm düzeyi sapma böylece izlenir).
     /// Gürültü tabanı, kaydın katardan önceki sessiz bölümünden (sensör katardan önce başlatıldığı için) ölçülür.
@@ -90,9 +99,16 @@ namespace AcousticMeasurements.Measurement
             int L0 = WindowLength(first.Shape.PulseWidthSec, fs);
             var env0 = ToneEnvelope(x, 0, x.Length, first.FrequencyHz, fs, L0);
             double floor0 = Median(env0, step: Math.Max(1, L0 / 4));
+            double level0 = floor0 * thrLin;
+            if (options.FirstPulseBelowPeakDb > 0)
+            {
+                double max0 = 0;
+                for (int i = L0 - 1; i < env0.Length; i++) if (env0[i] > max0) max0 = env0[i];
+                level0 = Math.Max(level0, max0 * Math.Pow(10.0, -options.FirstPulseBelowPeakDb / 20.0));
+            }
             int cross = -1;
             for (int i = L0 - 1; i < env0.Length; i++)
-                if (env0[i] > floor0 * thrLin) { cross = i; break; }
+                if (env0[i] > level0) { cross = i; break; }
             if (cross < 0)
             {
                 result[0].Problem = $"İlk pulse ({first.FrequencyHz / 1000:0.###} kHz) kayıtta bulunamadı — " +
