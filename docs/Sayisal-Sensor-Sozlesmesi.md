@@ -25,6 +25,11 @@ foreach (var p in result.Points)
     Console.WriteLine($"{p.FrequencyHz} Hz  {p.ValueDb:F2} {result.Unit}  {(p.IsValid ? "" : p.Problem)}");
 ```
 
+**Kontrolle birlikte kullanıyorsanız** `RxCapture`'ı elle kurmanız gerekmez. Kütüphanedeki `ExternalRxSource`
+(`AcousticMeasurements.Measurement.Acquisition`) sensörünüzden gelen `double[]` volt dizisini `RxCapture`'a koyar ve doğrular;
+`RvsMeasurementFlow` (ReferenceCalibrationRvs) gönder / al, analiz ve kayıt adımlarını yürütür. Ayrıntı ve tam örnek:
+[Kendi-DAQ-Surucunuzle-RVS-TVR.md §8](Kendi-DAQ-Surucunuzle-RVS-TVR.md).
+
 ## Sizden istenenler (`RxCapture`)
 
 | Alan | Zorunlu | Açıklama |

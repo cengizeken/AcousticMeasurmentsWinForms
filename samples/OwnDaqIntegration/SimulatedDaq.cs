@@ -1,54 +1,9 @@
 using System;
 using System.Threading;
+using AcousticMeasurements.Measurement.Acquisition;   // IMeasurementDaq (kütüphanede)
 
 namespace OwnDaqIntegration
 {
-    /// <summary>
-    /// SİZİN DAQ sürücünüzün ölçüme açılan yüzü. Kendi sürücünüzü bu arayüzle sarın (adaptör); ölçüm kodu yalnız bunu görür.
-    ///
-    /// Sözleşme:
-    ///  • Tüm değerler VOLT. AO örnekleri DAQ çıkış gerilimi (= güç amfisi girişi), AI örnekleri DAQ giriş gerilimi.
-    ///  • AI kaydı AO'dan ÖNCE başlar, AO bittikten SONRA durur; arada KESİNTİSİZ örnek alınır.
-    ///  • TX ile RX arasında ortak saat / tetik GEREKMEZ: pulse'lar RX kaydında sinyalin kendisinden bulunur.
-    /// </summary>
-    public interface IMeasurementDaq
-    {
-        /// <summary>Kayıtta görünür (manifest "Acquisition" bloğu).</summary>
-        string Model { get; }
-        string SerialNumber { get; }
-
-        /// <summary>AI kaydını başlatır: kesintisiz, <paramref name="sampleRateHz"/> hızında, ±<paramref name="rangeVolts"/> aralığında.</summary>
-        void StartAcquisition(string aiChannel, double sampleRateHz, double rangeVolts);
-
-        /// <summary>AO'ya dalgayı bir kez (sonlu) yazar ve gönderimi BAŞLATIR. Beklemez.</summary>
-        void Generate(string aoChannel, double[] samplesVolts, double sampleRateHz);
-
-        /// <summary>AO gönderimi bitene kadar bekler.</summary>
-        void WaitGenerationDone(TimeSpan timeout);
-
-        /// <summary>AI kaydını durdurur ve başlangıçtan beri alınan TÜM örnekleri (volt) döner.</summary>
-        double[] StopAcquisition();
-    }
-
-    /// <summary>Kanal ve zamanlama ayarları (sizin donanımınıza göre).</summary>
-    public sealed class DaqChannels
-    {
-        public string AoChannel { get; set; } = "ao0";
-        public string AiChannel { get; set; } = "ai0";
-
-        /// <summary>AI örnekleme hızı (Hz). 0 = AO ile aynı. Farklı olabilir; analiz AI hızını kullanır.</summary>
-        public double AiSampleRateHz { get; set; }
-
-        /// <summary>AI aralığı (±V). Analiz kırpılan pulse'ları "HATALI (Ölçüm)" sayar.</summary>
-        public double AiRangeVolts { get; set; } = 10.0;
-
-        /// <summary>AO'dan önce sessiz ön kayıt (s) — gürültü tabanı için gerekir (10–50 ms).</summary>
-        public double PreRecordSec { get; set; } = 0.02;
-
-        /// <summary>Son pulse'un varışından sonra ek kayıt payı (s).</summary>
-        public double TailMarginSec { get; set; } = 0.005;
-    }
-
     /// <summary>
     /// DONANIMSIZ DENEME için benzetim DAQ'ı: AI = AO × 10^(AcousticGainDb/20), DelaySec gecikmeli, + gürültü.
     /// Gerçek sürücünüz hazır olana kadar akışı uçtan uca denemek için kullanın; ölçümde KULLANMAYIN.

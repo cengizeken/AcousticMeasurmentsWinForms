@@ -1,5 +1,6 @@
 using System;
 using System.Threading;
+using AcousticMeasurements.Measurement.Acquisition;   // IDaqTx, IDigitalSensor (kütüphanede)
 
 namespace DaqTxSayisalRx
 {

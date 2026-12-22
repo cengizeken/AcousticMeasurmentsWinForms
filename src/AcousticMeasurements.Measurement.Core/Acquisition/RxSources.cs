@@ -1,17 +1,26 @@
 using System;
 using System.Collections.Generic;
-using AcousticMeasurements.Measurement;
 
-namespace DaqTxSayisalRx
+namespace AcousticMeasurements.Measurement.Acquisition
 {
     // ═══════════════════════════════════════════════════════════════════════════
     //  RX KAYNAĞI — ölçüm akışı RX'in nereden geldiğini bilmez; yalnız IRxSource'u görür.
     //
     //    IRxSource ─┬─ ExternalRxSource : sayısal sensör (Ethernet, FTDI, USB …) → dışarıdan double[] VOLT
-    //               └─ DaqRxSource      : DAQ analog girişi (AI) — karşılaştırma ve analog zincir için
+    //               └─ DaqRxSource      : DAQ analog girişi (AI)
     //
-    //  Her ikisi de sonunda kütüphanenin tek veri sözleşmesini üretir: RxCapture (Measurement.Core).
+    //  İkisi de sonunda tek veri sözleşmesini üretir: RxCapture.
     // ═══════════════════════════════════════════════════════════════════════════
+
+    /// <summary><see cref="IRxSource.Start"/>'a verilen bilgi.</summary>
+    public sealed class RxStartInfo
+    {
+        /// <summary>Beklenen toplam kayıt süresi (s): ön kayıt + TX + akustik gecikme + pay. Arabellek boyutu için ipucu.</summary>
+        public double ExpectedDurationSec { get; init; }
+
+        /// <summary>TX dalgasının örnekleme hızı (Hz). RX hızı verilmemiş DAQ AI kaynağı bunu kullanır.</summary>
+        public double TxSampleRateHz { get; init; }
+    }
 
     /// <summary>
     /// Alma tarafı. Sözleşme:
@@ -27,13 +36,13 @@ namespace DaqTxSayisalRx
         string SerialNumber { get; }
 
         /// <summary>
-        /// true: sayısal sensör → kontrolde <c>DigitalRxSensor = true</c> olmalı; RX kazancı <see cref="RxCapture.InputGainDb"/>,
-        /// kayıt klasörü …_DIG-RVS / …_DIG-TVR. false: DAQ AI → Filtre / Ön Amfi kalibrasyonu, …_DAQ-….
+        /// true: sayısal sensör → ölçüm kontrolünde <c>DigitalRxSensor = true</c> olmalı; RX kazancı <see cref="RxCapture.InputGainDb"/>,
+        /// kayıt klasörü …_DIG-…. false: DAQ AI → Filtre / Ön Amfi kalibrasyonu, kayıt klasörü …_DAQ-….
         /// </summary>
         bool IsDigital { get; }
 
-        /// <summary>Almayı başlatır. <paramref name="expectedDurationSec"/>: beklenen toplam kayıt süresi (arabellek boyutu için ipucu).</summary>
-        void Start(double expectedDurationSec);
+        /// <summary>Almayı başlatır.</summary>
+        void Start(RxStartInfo info);
 
         /// <summary>Almayı durdurur ve başlangıçtan beri alınan TÜM örnekleri döner.</summary>
         RxCapture Stop();
@@ -44,8 +53,8 @@ namespace DaqTxSayisalRx
     // ───────────────────────────────────────────────────────────────────────────
 
     /// <summary>
-    /// SİZİN sayısal sensör sürücünüzün açılan yüzü. Byte katarını VOLTA çevirmek sizin işinizdir (sensörün ölçek katsayısı,
-    /// işaret, bit sayısı); bu arayüz yalnız sonucu (double[] volt) ister.
+    /// SİZİN sayısal sensör sürücünüzün açılan yüzü. Byte katarını VOLTA çevirmek sizin işinizdir (ölçek katsayısı, işaret,
+    /// bit sayısı); bu arayüz yalnız sonucu (double[] volt) ister.
     /// </summary>
     public interface IDigitalSensor
     {
@@ -61,7 +70,7 @@ namespace DaqTxSayisalRx
         /// </summary>
         double InputGainDb { get; }
 
-        /// <summary>ADC tam ölçeği (V, tepe; volt cinsinden). Verilirse kırpılan pulse geçersiz sayılır. null = denetlenmez.</summary>
+        /// <summary>ADC tam ölçeği (V, tepe). Verilirse kırpılan pulse geçersiz sayılır. null = denetlenmez.</summary>
         double? FullScaleVolts { get; }
 
         /// <summary>Almayı başlat (sürekli kip).</summary>
@@ -72,8 +81,8 @@ namespace DaqTxSayisalRx
     }
 
     /// <summary>
-    /// Sayısal sensörü <see cref="IRxSource"/> yapar: sensörden gelen double[] volt dizisini <see cref="RxCapture"/>'a koyar.
-    /// İki kullanım:
+    /// Sayısal sensörü <see cref="IRxSource"/> yapar: sensörden gelen double[] volt dizisini <see cref="RxCapture"/>'a koyar
+    /// ve doğrular. İki kullanım:
     ///  • <c>new ExternalRxSource(sensor)</c> — sürücünüz <see cref="IDigitalSensor"/> uygular.
     ///  • <c>ExternalRxSource.FromDelegates(...)</c> — arayüz yazmadan: başlat / durdur-ve-oku işlevlerinizi verin.
     /// </summary>
@@ -84,11 +93,12 @@ namespace DaqTxSayisalRx
 
         public ExternalRxSource(IDigitalSensor sensor) => _sensor = sensor ?? throw new ArgumentNullException(nameof(sensor));
 
+        public IDigitalSensor Sensor => _sensor;
         public string Name => _sensor.Name;
         public string SerialNumber => _sensor.SerialNumber;
         public bool IsDigital => true;
 
-        public void Start(double expectedDurationSec)
+        public void Start(RxStartInfo info)
         {
             _startedUtc = DateTime.UtcNow;
             _sensor.StartCapture();
@@ -120,8 +130,12 @@ namespace DaqTxSayisalRx
         /// </summary>
         public static ExternalRxSource FromDelegates(string name, string serialNumber, double sampleRateHz,
                                                      Action start, Func<double[]> stopAndRead,
-                                                     double inputGainDb = 0, double? fullScaleVolts = null) =>
-            new ExternalRxSource(new DelegateSensor(name, serialNumber, sampleRateHz, inputGainDb, fullScaleVolts, start, stopAndRead));
+                                                     double inputGainDb = 0, double? fullScaleVolts = null)
+        {
+            if (start == null) throw new ArgumentNullException(nameof(start));
+            if (stopAndRead == null) throw new ArgumentNullException(nameof(stopAndRead));
+            return new ExternalRxSource(new DelegateSensor(name, serialNumber, sampleRateHz, inputGainDb, fullScaleVolts, start, stopAndRead));
+        }
 
         private sealed class DelegateSensor : IDigitalSensor
         {
@@ -164,7 +178,7 @@ namespace DaqTxSayisalRx
         /// <summary>Arabelleği boşaltır ve kabul etmeye başlar.</summary>
         public void Begin() { lock (_lock) { _samples.Clear(); _active = true; } }
 
-        /// <summary>Bir blok VOLT örnek ekler (Begin ile End arasında).</summary>
+        /// <summary>Bir blok VOLT örnek ekler (Begin ile End arasında; dışındaki bloklar yok sayılır).</summary>
         public void Append(double[] voltsBlock)
         {
             if (voltsBlock == null) return;
@@ -176,48 +190,54 @@ namespace DaqTxSayisalRx
     }
 
     // ───────────────────────────────────────────────────────────────────────────
-    //  DAQ analog girişi (karşılaştırma için: aynı akış, RX DAQ AI'dan)
+    //  DAQ analog girişi
     // ───────────────────────────────────────────────────────────────────────────
 
-    /// <summary>DAQ analog girişi (AI). Kendi sürücünüzü bununla sarın.</summary>
-    public interface IDaqAi
-    {
-        string Model { get; }
-        string SerialNumber { get; }
-        void StartAcquisition(string aiChannel, double sampleRateHz, double rangeVolts);
-        double[] StopAcquisition();
-    }
-
-    /// <summary>RX = DAQ AI. Analog zincirde RX kazancı Filtre / Ön Amfi kalibrasyonudur (kontrolde <c>DigitalRxSensor = false</c>).</summary>
+    /// <summary>
+    /// RX = DAQ AI. Analog zincirde RX kazancı Filtre / Ön Amfi kalibrasyonudur (kontrolde <c>DigitalRxSensor = false</c>).
+    /// TX ve RX aynı DAQ'taysa: <c>new DaqRxSource(daq, "ai0")</c> (daq: <see cref="IMeasurementDaq"/>).
+    /// </summary>
     public sealed class DaqRxSource : IRxSource
     {
-        private readonly IDaqAi _ai;
-        private readonly string _channel;
-        private readonly double _rate, _range;
+        private readonly double _rate;
+        private double _effectiveRate;
         private DateTime _startedUtc;
 
-        public DaqRxSource(IDaqAi ai, string aiChannel, double sampleRateHz, double rangeVolts)
+        /// <param name="ai">DAQ'ınızın AI adaptörü.</param>
+        /// <param name="aiChannel">AI kanalı (sürücünüzün adlandırması).</param>
+        /// <param name="sampleRateHz">AI örnekleme hızı (Hz). 0 = TX ile aynı.</param>
+        /// <param name="rangeVolts">AI aralığı (±V); kırpma denetimi için tam ölçek olarak da kullanılır.</param>
+        public DaqRxSource(IDaqAi ai, string aiChannel = "ai0", double sampleRateHz = 0, double rangeVolts = 10.0)
         {
-            _ai = ai ?? throw new ArgumentNullException(nameof(ai));
-            _channel = aiChannel; _rate = sampleRateHz; _range = rangeVolts;
+            Daq = ai ?? throw new ArgumentNullException(nameof(ai));
+            Channel = aiChannel ?? "";
+            _rate = sampleRateHz;
+            RangeVolts = rangeVolts;
         }
 
-        public string Name => _ai.Model + " " + _channel;
-        public string SerialNumber => _ai.SerialNumber;
+        public IDaqAi Daq { get; }
+        public string Channel { get; }
+        public double RangeVolts { get; }
+
+        public string Name => Daq.Model + " " + Channel;
+        public string SerialNumber => Daq.SerialNumber;
         public bool IsDigital => false;
 
-        public void Start(double expectedDurationSec)
+        public void Start(RxStartInfo info)
         {
+            _effectiveRate = _rate > 0 ? _rate : info?.TxSampleRateHz ?? 0;
+            if (!(_effectiveRate > 0))
+                throw new InvalidOperationException("DaqRxSource: AI örnekleme hızı belirlenemedi (sampleRateHz = 0 ve TX hızı bilinmiyor).");
             _startedUtc = DateTime.UtcNow;
-            _ai.StartAcquisition(_channel, _rate, _range);
+            Daq.StartAcquisition(Channel, _effectiveRate, RangeVolts);
         }
 
         public RxCapture Stop() => new RxCapture
         {
-            Samples = _ai.StopAcquisition(),
-            SampleRateHz = _rate,
-            FullScaleVolts = _range,
-            InputGainDb = 0,                  // analog yolda kullanılmaz (Filtre / Ön Amfi kalibrasyonu geçerli)
+            Samples = Daq.StopAcquisition() ?? Array.Empty<double>(),
+            SampleRateHz = _effectiveRate,     // AI'nın GERÇEK hızı
+            FullScaleVolts = RangeVolts,       // kırpma denetimi
+            InputGainDb = 0,                   // analog yolda kullanılmaz (Filtre / Ön Amfi kalibrasyonu geçerli)
             SensorName = Name,
             SerialNumber = SerialNumber,
             StartedUtc = _startedUtc,

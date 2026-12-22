@@ -2,7 +2,9 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using AcousticMeasurements.Measurement.Acquisition;           // IDaqTx, IRxSource, ExternalRxSource, TxSettings
 using AcousticMeasurements.WinForms.ReferenceCalibrationRvs;
+using AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic;    // RvsMeasurementFlow
 
 namespace DaqTxSayisalRx
 {
@@ -14,9 +16,10 @@ namespace DaqTxSayisalRx
     public partial class MainForm : Form
     {
         // ── Donanım ─────────────────────────────────────────────────────────
-        // GERÇEK kullanımda yalnız bu üç satırı değiştirin:
-        //   _tx = new MyDaqTx(myDaqDriver);                         // DaqTx.cs'deki iskelet
+        // GERÇEK kullanımda yalnız bu satırları değiştirin (arayüzler ve RX kaynakları kütüphanede: Measurement.Acquisition):
+        //   _tx = new MyDaqTx(myDaqDriver);                         // SİZİN IDaqTx adaptörünüz
         //   _rx = new ExternalRxSource(new MySensorAdapter(...));   // ya da ExternalRxSource.FromDelegates(...)
+        //   RX'i DAQ AI'dan almak için: _rx = new DaqRxSource(myDaqAi, "ai0", 0, 10) ve tasarımcıda DigitalRxSensor = false
         private static readonly SimulatedWater Water = new SimulatedWater { AcousticGainDb = -10, DelaySec = 1.0 / 1480.0 };
         private readonly IDaqTx _tx = new SimulatedDaqTx(Water);
         private readonly IRxSource _rx = new ExternalRxSource(new SimulatedSensor(Water) { SampleRateHz = 250_000, SensorGainDb = 20 });
@@ -55,7 +58,8 @@ namespace DaqTxSayisalRx
             try
             {
                 var token = _cts.Token;
-                FlowResult r = await Task.Run(() => MeasurementFlow.Run(ctx, _tx, _rx, _txSettings, Write, token));
+                var options = new RvsFlowOptions { Tx = _txSettings, Log = Write };
+                RvsFlowResult r = await Task.Run(() => RvsMeasurementFlow.Run(ctx, _tx, _rx, options, token));
                 Write(r.ToText());
             }
             catch (OperationCanceledException) { Write("İptal edildi."); }
@@ -79,7 +83,7 @@ namespace DaqTxSayisalRx
         {
             try
             {
-                var r = MeasurementFlow.FinishSubstitution(referenceCalibrationMeasurementControl1.GetContext());
+                var r = RvsMeasurementFlow.FinishSubstitution(referenceCalibrationMeasurementControl1.GetContext());
                 Write(r.ToText());
             }
             catch (Exception ex)

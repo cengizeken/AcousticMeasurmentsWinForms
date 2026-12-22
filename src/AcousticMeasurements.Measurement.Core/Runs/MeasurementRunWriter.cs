@@ -379,7 +379,8 @@ namespace AcousticMeasurements.Measurement.Runs
         {
             var cals = req.Setup.Calibrations;
             double PaDb(double f) => GainDb(cals.PowerAmplifier, f, 40.0);
-            double RxDb(double f) => digital ? req.Capture.InputGainDb : GainDb(cals.RxChain, f, 20.0);
+            // Sayısal sensörde frekansa bağlı eğri verildiyse (setup.Calibrations.RxChain) analiz onu kullandı; yoksa InputGainDb.
+            double RxDb(double f) => digital && cals.RxChain == null ? req.Capture.InputGainDb : GainDb(cals.RxChain, f, 20.0);
 
             var src = req.Segments;
             var list = new List<PulseSegment>();
@@ -444,7 +445,11 @@ namespace AcousticMeasurements.Measurement.Runs
                                     src.PowerAmplifierGain != null ? src.PowerAmplifierFrequencyUnit : "Hz");
             c.SetPowerAmplifierMaxOutputVp(src.PowerAmplifierMaxOutputVp);
 
-            if (digital)
+            if (digital && setup.Calibrations.RxChain != null)
+                // Sayısal sensör + frekansa bağlı kazanç eğrisi: analiz InputGainDb yerine bu eğriyi kullandı → kayıt da onu taşımalı
+                // (yerine koyma ve yeniden analiz her koşunun RX kazancını buradan okur).
+                c.SetFilterPreAmplifier(setup.Calibrations.RxChain, GainLabel(setup.Calibrations.RxChain, "Sayısal sensör kazanç eğrisi", "dB (1 kHz)"));
+            else if (digital)
                 c.SetFilterPreAmplifier(new ConstantGain(cap?.InputGainDb ?? 0.0),
                     string.Format(System.Globalization.CultureInfo.InvariantCulture, "Sayısal sensör giriş kazancı {0:0.##} dB", cap?.InputGainDb ?? 0.0));
             else if (src.FilterPreAmplifierGain != null)
