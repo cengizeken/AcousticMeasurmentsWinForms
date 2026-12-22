@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using AcousticMeasurements.Measurement;
+using AcousticMeasurements.Measurement.Acquisition;   // IMeasurementDaq
 using AcousticMeasurements.Measurement.Substitution;
 using AcousticMeasurements.WinForms.ReferenceCalibrationRvs;
 using AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic;

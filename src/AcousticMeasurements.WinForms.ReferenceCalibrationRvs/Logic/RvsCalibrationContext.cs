@@ -123,6 +123,15 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
         /// <summary>Koşu klasörü kökü (boş = C:\Repos varsayılanı %AppData%\PulseSweep — Workbench "Kayıtlar" ile ortak).</summary>
         public string? RunRoot { get; internal set; }
 
+        /// <summary>
+        /// Kontrolün <c>DigitalRxSensor</c> ayarı: RX sayısal sensörden. <see cref="ToMeasurementSetup"/>'ın varsayılanı
+        /// (Filtre / Ön Amfi yerine <c>RxCapture.InputGainDb</c>) ve önerilen kayıt türü (<see cref="Acquisition"/>) buna göre.
+        /// </summary>
+        public bool DigitalRx { get; internal set; }
+
+        /// <summary>Kayıt türü: <see cref="DigitalRx"/> ise <see cref="RunAcquisition.DigitalSensor"/> (klasör …_DIG-…), değilse <see cref="RunAcquisition.Daq"/>.</summary>
+        public RunAcquisition Acquisition => DigitalRx ? RunAcquisition.DigitalSensor : RunAcquisition.Daq;
+
         // ── Yerine koyma ──
         /// <summary>RVS + "Referans hidrofon ile karşılaştırma (yerine koyma)" seçili mi.</summary>
         public bool IsSubstitution => Kind == AcousticMeasurementKind.Rvs && Method == RvsCalibrationMethod.ReferenceSubstitution;
@@ -272,9 +281,11 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
         /// <param name="digitalRx">
         /// true: RX sayısal sensörden (RxCapture.InputGainDb kullanılır, Filtre/Ön Amfi kalibrasyonu zincire girmez).
         /// false: analog DAQ zinciri (Filtre/Ön Amfi; seçilmemişse sabit 20 dB).
+        /// null (varsayılan): kontrolün <c>DigitalRxSensor</c> ayarı (<see cref="DigitalRx"/>).
         /// </param>
-        public MeasurementSetup ToMeasurementSetup(AcousticMeasurementKind? kind = null, bool digitalRx = false)
+        public MeasurementSetup ToMeasurementSetup(AcousticMeasurementKind? kind = null, bool? digitalRx = null)
         {
+            bool digital = digitalRx ?? DigitalRx;
             var cal = Calibration;
             var plan = DaqPlan ?? (Segments.Count > 0
                 ? PsgDaqPlanMapper.Describe(Segments, SampleRate, OutputAmplitudeSource)
@@ -296,7 +307,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
                         : cal.ProjectorResponse,
                     Hydrophone = cal.HydrophoneSensitivity,
                     PowerAmplifier = cal.PowerAmplifierGain ?? new ConstantGain(DefaultPowerAmpGainDb),
-                    RxChain = digitalRx ? null : (cal.FilterPreAmplifierGain ?? new ConstantGain(DefaultPreAmpGainDb))
+                    RxChain = digital ? null : (cal.FilterPreAmplifierGain ?? new ConstantGain(DefaultPreAmpGainDb))
                 },
                 Acoustics = new AcousticSetup
                 {

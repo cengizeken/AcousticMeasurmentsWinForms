@@ -49,6 +49,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
         private readonly TableLayoutPanel _root;
         private readonly TableLayoutPanel _header;
         private readonly MeasurementSummaryStrip _strip;
+        private bool _digitalRx;
         private bool _showStrip = true, _allowStripMenu = true, _stripTouched;
         private readonly Label _recipeLabel;
         private readonly ComboBox _recipeCombo;
@@ -312,6 +313,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
             }
             ctx.Recipe = _recipe;
             ctx.RunRoot = string.IsNullOrWhiteSpace(_runRoot) ? null : _runRoot;
+            ctx.DigitalRx = _digitalRx;
             ctx.TxPackage = _txPackage;
             ctx.DaqPlan = _txPlan;
             if (_usePoolGeometry)
@@ -627,6 +629,10 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
         [Category("Görünüm"), DefaultValue(true), Description("'Havuz / Konum' sekmesi.")]
         public bool ShowPoolGeometryTab { get => _showPoolTab; set { _showPoolTab = value; ApplyVisibility(); } }
 
+        [Category("Ölçüm"), DefaultValue(false), Description("RX sayısal sensörden (Ethernet, FTDI …), TX DAQ'tan. Açıkken Filtre / Ön Amfi kalibrasyonu " +
+            "zincire girmez (RX kazancı RxCapture.InputGainDb), hazır olma listesi bunu bilir; GetContext().ToMeasurementSetup() ve ctx.Acquisition buna göre.")]
+        public bool DigitalRxSensor { get => _digitalRx; set { _digitalRx = value; RequestEvaluate(); } }
+
         [Category("Görünüm"), DefaultValue(true), Description("En üstteki özet şeridi (ölçüm, ürün, seri no, kriter, hazır olma, son sonuç).")]
         public bool ShowSummaryStrip { get => _showStrip; set { _showStrip = value; ApplyVisibility(); } }
 
@@ -935,6 +941,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
             if (_recipeDirty) ResolveRecipe();
             return new RvsReadinessInputs
             {
+                DigitalRx = _digitalRx,
                 TxLimits = _txLimits,
                 EchoFreeTimeSec = _usePoolGeometry ? _pool.EchoFreeTimeSec : double.NaN,
                 Recipe = _recipe,
