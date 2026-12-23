@@ -1,6 +1,6 @@
 # Açık İşler
 
-Son güncelleme: 2026-12-22
+Son güncelleme: 2026-12-23
 
 ## Karar bekleyen (kullanıcı)
 - [x] S1 – S7 yanıtlandı (2026-12-03, bkz. [PLAN.md §8](PLAN.md))
@@ -16,6 +16,8 @@ Son güncelleme: 2026-12-22
 - [ ] NEOS PLC register belgesi (yönlülük, W8)
 
 ## Teknik
+- [x] Gönder / al dışarıda (2026-12-23): `RvsMeasurementFlow.Run(ctx, tx[], rx[], …)` ve `Run(ctx, TxRxData)`; `TxRxData` (EventArgs, `WaitForAsync`); TX denetimi (`TxCheck` Strict / Warn / Off); örnek `samples/DisTxRxOlay`; rehber §9 (eski 9–11 → 10–12).
+- [ ] Dış dizilerle ölçüm gerçek dış sistemle denenecek (olay iş parçacığı, zaman aşımı, TX denetimi toleransı)
 - [x] TX DAQ AO, RX sayısal sensör (2026-12-22): kontrolde `DigitalRxSensor`, RX kaynakları ve DAQ arayüzleri kütüphanede (Measurement.Core `Acquisition`: `IDaqTx`, `IDaqAi`, `IMeasurementDaq`, `IRxSource`, `ExternalRxSource`, `DaqRxSource`, `TxRxAcquisition`), akış ReferenceCalibrationRvs'te (`RvsMeasurementFlow`; Bölüm 4 örneği de buna bağlandı), örnek `samples/DaqTxSayisalRx`, rehber §8 (TVR / RVS bilinen projektör / RVS yerine koyma). `RxPulseLocator` ilk pulse yanlış alarmı düzeltildi (`FirstPulseBelowPeakDb`). Sayısal sensörde frekansa bağlı RX eğrisi (`RvsFlowOptions.ConfigureSetup`) artık koşu kaydına da yazılıyor.
 - [ ] Sayısal sensörlü akış gerçek sensörle denenecek (Ethernet / FTDI sürücüsüyle; `InputGainDb` ve volt dönüşümü bilinen bir sinyalle doğrulanmalı)
 - [ ] Sayısal sensörde frekansa bağlı iç kazanç: şimdilik `RvsFlowOptions.ConfigureSetup` ile koddan verilir; kontrolde bir "sensör kazanç dosyası" seçimi gerekli mi?
