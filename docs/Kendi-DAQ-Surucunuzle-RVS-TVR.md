@@ -2681,6 +2681,346 @@ Dış sistem benzetimi: DAQ AO 1 MS/s; kendi saati olan 250 kHz sayısal sensör
 | Sonuç sabit bir dB kadar kayık | `RxInputGainDb` ya da volt dönüşümü hatalı | §8.9'daki gibi |
 | "Ölçüme hazır değil" (§9.6) | Veri geldiğinde ekranda eksik ayar vardı | Hazır olma listesini tamamlayın |
 
+### 9.10 "Ölçümü Başlat" başka bir formdaysa (`samples/DisTxRxOlayAyriForm`)
+
+§9.5'te ölçüm, kontrolün kendi "Ölçümü Başlat ▶" butonuyla başlıyordu: kontrol `MeasurementRequested` olayını tetikliyor, ölçüm
+kodu o olayın işleyicisinde çalışıyordu. Buton başka bir formdaysa (ayrı bir kumanda penceresi, ana menü, araç çubuğu …) bu olaya
+gerek yoktur. Ölçüm için gereken tek şey `ctx`'tir ve `ctx` her zaman `control.GetContext()` ile alınabilir.
+
+Kütüphane tarafında değişen bir şey yok; `RvsMeasurementFlow.Run` aynıdır. Değişen yalnız sizin kodunuzun yeridir: ölçüm kodu olay
+işleyicisinden çıkıp **formlardan bağımsız bir sınıfa** taşınır ve her form o sınıfı çağırır.
+
+```mermaid
+flowchart LR
+    subgraph MF["MainForm"]
+      C["ReferenceCalibrationMeasurementControl<br/>ShowStartButton = false"]
+    end
+    subgraph KF["KumandaForm"]
+      B{{"Ölçümü Başlat ▶"}}
+    end
+    B -- "MeasureAsync(this)" --> S
+    subgraph S["MeasurementService (sizin)"]
+      direction TB
+      S1["1 · ctx = control.GetContext()<br/>hazır mı · uyarı onayı"] --> S2["2 · dış sistem: StartMeasurement → DataReady"]
+      S2 --> S3["3 · RvsMeasurementFlow.Run(ctx, data)"]
+    end
+    C -. "GetContext()" .-> S1
+    C -. "ReadinessChanged · MethodChanged" .-> KF
+```
+
+| Adım | Kontrolün kendi butonuyla (§9.5) | Başka formdan (bu bölüm) |
+|---|---|---|
+| Başlatma | Kontrol `MeasurementRequested(ctx)` tetikler | Sizin butonunuz `MeasurementService.MeasureAsync()` çağırır |
+| `ctx` | `e.Context` | `control.GetContext()`, UI iş parçacığında |
+| "Hazır değil" ve uyarı sorusu | Kontrol yapar (`ConfirmWarningsBeforeStart`) | **Sizin kodunuz** yapar: `ctx.CanMeasure`, `ctx.State == ReadyWithWarnings` |
+| Butonun açık / kapalı olması | Kontrol yapar | Siz: `control.ReadinessChanged`, `control.MethodChanged`, `control.CanMeasure` |
+| Kontrolün butonu | Görünür | Tasarımcıda `ShowStartButton = false` |
+| Gönder / al + analiz | Aynı | Aynı |
+
+İki formun aynı uygulamada olması yeterli. Kumanda formu, kontrolün bulunduğu formun sahipliğinde açılır (`Show(this)`). Bu yüzden
+`GetContext()` her iki formun butonundan da aynı UI iş parçacığında çağrılır.
+
+**Dosyalar:**
+
+| Dosya | İçinde |
+|---|---|
+| `MeasurementService.cs` | Ölçümü yürüten sınıf: hazır olma ve uyarı onayı, dış sistem, `RvsMeasurementFlow.Run`, iptal, yerine koyma sonucu |
+| `MainForm.cs`, `MainForm.Designer.cs` | Kontrolün olduğu form (`ShowStartButton = false`); servisi kurar ve kumanda formunu açar |
+| `KumandaForm.cs`, `KumandaForm.Designer.cs` | "Ölçümü Başlat", "İptal", "Yerine koyma sonucu" butonları, hazır olma satırı, sonuç |
+| `ExternalSystem.cs` | `DisTxRxOlay`'dan bağlantıyla alınır (`IExternalTxRxSystem` + benzetim) |
+| `Simulation.cs` | `DaqTxSayisalRx`'ten bağlantıyla alınır (yalnız benzetim) |
+
+#### `MeasurementService.cs`
+
+`RunMeasurementAsync`, §9.5'teki `OnMeasurementRequested`'in `try` bloğundaki kodun aynısıdır; tek fark `ctx`'in dışarıdan
+gelmesidir. Bu metot kütüphanede değil, bu sınıftadır (sizin kodunuz).
+
+```csharp
+using System;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+using AcousticMeasurements.Measurement.Acquisition;               // TxRxData
+using AcousticMeasurements.WinForms.ReferenceCalibrationRvs;
+using AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic;  // RvsMeasurementFlow
+using DisTxRxOlay;                                                // IExternalTxRxSystem (ExternalSystem.cs, bağlantılı)
+
+namespace DisTxRxOlayAyriForm
+{
+    /// <summary>
+    /// Ölçümü YÜRÜTEN sınıf — formlardan bağımsız. Ölçüm ayarları kontrolde, "Ölçümü Başlat" hangi formda olursa olsun
+    /// o form yalnız <see cref="MeasureAsync"/>'i çağırır.
+    ///
+    /// Bu sınıf SİZİN kodunuzdur (kütüphanede değil). İçinde üç adım var:
+    ///   1. ctx = control.GetContext()               ölçüm ayarlarının anlık görüntüsü (UI iş parçacığında)
+    ///      + hazır mı / uyarılar onaylandı mı         (kontrolün kendi butonu bunu kendisi yapıyordu)
+    ///   2. dış sistem: StartMeasurement → DataReady  gönder / al DIŞARIDA; TX ve RX dizileri olayla gelir
+    ///   3. RvsMeasurementFlow.Run(ctx, data)         KÜTÜPHANE: TX denetimi → analiz → kayıt → sonuç
+    /// </summary>
+    public sealed class MeasurementService
+    {
+        private readonly ReferenceCalibrationMeasurementControl _control;
+        private readonly IExternalTxRxSystem _system;
+        private CancellationTokenSource? _cts;
+
+        public MeasurementService(ReferenceCalibrationMeasurementControl control, IExternalTxRxSystem system)
+        {
+            _control = control ?? throw new ArgumentNullException(nameof(control));
+            _system = system ?? throw new ArgumentNullException(nameof(system));
+        }
+
+        /// <summary>Gönder / al bu süre içinde bitmezse ölçüm zaman aşımıyla düşer.</summary>
+        public TimeSpan DataTimeout { get; set; } = TimeSpan.FromSeconds(30);
+
+        /// <summary>Ölçüm sürüyor.</summary>
+        public bool IsRunning => _cts != null;
+
+        /// <summary>Ölçüm başlatılabilir: ölçüm sürmüyor ve kontrolün hazır olma listesi tamam.</summary>
+        public bool CanStart => !IsRunning && _control.CanMeasure;
+
+        /// <summary>Yerine koyma sonucu istenebilir (RVS · referans hidrofonla karşılaştırma seçili).</summary>
+        public bool CanFinishSubstitution => !IsRunning && _control.IsSubstitution;
+
+        /// <summary><see cref="IsRunning"/> / <see cref="CanStart"/> değişmiş olabilir (UI iş parçacığında tetiklenir).</summary>
+        public event EventHandler? StateChanged;
+
+        /// <summary>İlerleme ve sonuç satırları (herhangi bir iş parçacığından gelebilir).</summary>
+        public event EventHandler<string>? Output;
+
+        /// <summary>
+        /// Ölçümü başlatır ve bitmesini bekler. UI iş parçacığından çağırın (herhangi bir formun butonundan).
+        /// Hazır değilse ya da kullanıcı uyarıları onaylamazsa null döner.
+        /// </summary>
+        /// <param name="owner">Mesaj kutularının sahibi olacak form (butonun bulunduğu form).</param>
+        public async Task<RvsFlowResult?> MeasureAsync(IWin32Window? owner = null)
+        {
+            if (IsRunning) return null;
+
+            // ── 1. Ayarlar + hazır olma ─────────────────────────────────────
+            RvsCalibrationContext ctx = _control.GetContext();          // UI iş parçacığında
+            if (!ctx.CanMeasure)
+            {
+                Write("Ölçüme hazır değil:\n" + ctx.Validation.ToText());
+                MessageBox.Show(owner, ctx.Validation.ToText(), "Ölçüme hazır değil", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return null;
+            }
+            // Kontrolün kendi butonu uyarıları ConfirmWarningsBeforeStart'a göre soruyordu; başka formdan başlatınca biz soruyoruz.
+            if (ctx.State == ReadinessState.ReadyWithWarnings && _control.ConfirmWarningsBeforeStart)
+            {
+                string text = string.Join(Environment.NewLine, ctx.Validation.Problems.Select(p => "• " + p.Title + ": " + p.Message));
+                if (MessageBox.Show(owner, "Uyarılar var:" + Environment.NewLine + Environment.NewLine + text +
+                                    Environment.NewLine + Environment.NewLine + "Ölçüme yine de başlansın mı?",
+                                    "Ölçümü Başlat", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+                    return null;
+            }
+
+            _cts = new CancellationTokenSource();
+            _control.Enabled = false;                                   // ölçüm sürerken ayarlar değişmesin
+            StateChanged?.Invoke(this, EventArgs.Empty);
+            Write($"── {DateTime.Now:HH:mm:ss} {ctx.MethodDisplayName}");
+            try
+            {
+                RvsFlowResult r = await RunMeasurementAsync(ctx, _cts.Token);
+                Write(r.ToText());
+                return r;
+            }
+            catch (OperationCanceledException) { Write("İptal edildi."); return null; }
+            catch (Exception ex)
+            {
+                Write("HATA: " + ex.Message);
+                MessageBox.Show(owner, ex.Message, "Ölçüm", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return null;
+            }
+            finally
+            {
+                _cts.Dispose();
+                _cts = null;
+                _control.Enabled = true;
+                StateChanged?.Invoke(this, EventArgs.Empty);
+            }
+        }
+
+        /// <summary>Sürmekte olan ölçümü iptal eder (veri beklenirken ya da analizde).</summary>
+        public void Cancel() => _cts?.Cancel();
+
+        /// <summary>Yerine koyma: oturumun referans koşusu + SON test koşusu → M_test(f).</summary>
+        public RvsFlowResult? FinishSubstitution(IWin32Window? owner = null)
+        {
+            try
+            {
+                var r = RvsMeasurementFlow.FinishSubstitution(_control.GetContext());
+                Write(r.ToText());
+                return r;
+            }
+            catch (Exception ex)
+            {
+                Write("HATA: " + ex.Message);
+                MessageBox.Show(owner, ex.Message, "Yerine koyma sonucu", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return null;
+            }
+        }
+
+        // ── 2–3. Dış sistem + kütüphane ─────────────────────────────────────
+        // DisTxRxOlay/MainForm.OnMeasurementRequested'in try bloğundaki kodun aynısı; yalnız ctx dışarıdan geliyor.
+        private async Task<RvsFlowResult> RunMeasurementAsync(RvsCalibrationContext ctx, CancellationToken token)
+        {
+            var pkg = ctx.TxPackage ?? throw new InvalidOperationException("TX dalgası yok: " + ctx.Validation.ToText());
+            double c = ctx.Water != null && ctx.Water.SoundSpeedMps > 0 ? ctx.Water.SoundSpeedMps : 1480.0;
+
+            // Olaya ÖNCE abone ol, SONRA başlat: veri çok hızlı gelse bile kaçmaz. Failed da beklemeyi bitirir.
+            var failed = new TaskCompletionSource<TxRxData>(TaskCreationOptions.RunContinuationsAsynchronously);
+            EventHandler<Exception> onFailed = (s, ex) => failed.TrySetException(ex);
+            _system.Failed += onFailed;
+            TxRxData data;
+            try
+            {
+                Task<TxRxData> wait = TxRxData.WaitForAsync(h => _system.DataReady += h, h => _system.DataReady -= h,
+                                                            DataTimeout, token);
+                _system.StartMeasurement(pkg.Samples, pkg.SampleRate, ctx.TxRxDistanceM / c);
+                Write($"Dış sisteme gönderildi: TX {pkg.Samples.Length} örnek · {pkg.SampleRate:0} Sa/s; veri bekleniyor…");
+                data = await await Task.WhenAny(wait, failed.Task);
+            }
+            finally { _system.Failed -= onFailed; }
+
+            // KÜTÜPHANE: TX denetimi (kontrolün dalgasıyla aynı mı) → analiz → kayıt → sonuç.
+            var options = new RvsFlowOptions { Log = Write };            // TxCheck = Strict (varsayılan)
+            return await Task.Run(() => RvsMeasurementFlow.Run(ctx, data, options, token));
+        }
+
+        private void Write(string text) => Output?.Invoke(this, text);
+    }
+}
+```
+
+#### `KumandaForm.cs`
+
+```csharp
+using System;
+using System.Windows.Forms;
+using AcousticMeasurements.WinForms.ReferenceCalibrationRvs;
+using AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic;  // RvsFlowResult
+
+namespace DisTxRxOlayAyriForm
+{
+    /// <summary>
+    /// "Ölçümü Başlat" BAŞKA BİR FORMDA. Bu form ölçüm ayarlarını bilmez; yalnız <see cref="MeasurementService"/>'i çağırır.
+    /// Kontrolün hazır olma durumunu izlemek için kontrolün olaylarına abone olur (butonların açık / kapalı olması için).
+    /// </summary>
+    public partial class KumandaForm : Form
+    {
+        private readonly MeasurementService _service;
+        private readonly ReferenceCalibrationMeasurementControl _control;
+
+        public KumandaForm(MeasurementService service, ReferenceCalibrationMeasurementControl control)
+        {
+            InitializeComponent();
+            _service = service;
+            _control = control;
+
+            buttonStart.Click += async (s, e) =>
+            {
+                RvsFlowResult? r = await _service.MeasureAsync(this);   // ayarlar kontrolden, mesajlar bu formun önünde
+                if (r != null) textResult.Text = r.ToText().Replace("\n", Environment.NewLine);
+            };
+            buttonCancel.Click += (s, e) => _service.Cancel();
+            buttonSubstitutionResult.Click += (s, e) =>
+            {
+                RvsFlowResult? r = _service.FinishSubstitution(this);
+                if (r != null) textResult.Text = r.ToText().Replace("\n", Environment.NewLine);
+            };
+
+            // Buton durumları: kontrolün hazır olma durumu, ölçüm türü / yöntemi ve ölçümün sürüp sürmediği.
+            _control.ReadinessChanged += OnControlChanged;
+            _control.MethodChanged += OnControlChanged;
+            _service.StateChanged += OnControlChanged;
+            FormClosed += (s, e) =>
+            {
+                _control.ReadinessChanged -= OnControlChanged;
+                _control.MethodChanged -= OnControlChanged;
+                _service.StateChanged -= OnControlChanged;
+            };
+            Load += (s, e) => UpdateUi();
+        }
+
+        private void OnControlChanged(object? sender, EventArgs e) => UpdateUi();
+
+        private void UpdateUi()
+        {
+            if (IsDisposed) return;
+            buttonStart.Enabled = _service.CanStart;
+            buttonCancel.Enabled = _service.IsRunning;
+            buttonSubstitutionResult.Enabled = _service.CanFinishSubstitution;
+            labelReadiness.Text = _service.IsRunning
+                ? "Ölçüm sürüyor…"
+                : "Hazır olma: " + _control.ReadinessState + " — " + _control.Report.Summary;
+        }
+    }
+}
+```
+
+#### `MainForm.cs`
+
+```csharp
+using System;
+using System.Drawing;
+using System.Windows.Forms;
+using DaqTxSayisalRx;                                             // SimulatedWater (yalnız benzetim)
+using DisTxRxOlay;                                                // IExternalTxRxSystem, SimulatedExternalSystem
+
+namespace DisTxRxOlayAyriForm
+{
+    /// <summary>
+    /// Ölçüm AYARLARININ olduğu form: kontrol burada, kendi "Ölçümü Başlat" butonu gizli (tasarımcıda ShowStartButton = false).
+    /// Ölçümü <see cref="KumandaForm"/> başlatır; ikisi de aynı <see cref="MeasurementService"/>'i kullanır.
+    /// </summary>
+    public partial class MainForm : Form
+    {
+        // ── Dış sistem ──────────────────────────────────────────────────────
+        // GERÇEK kullanımda: _system = new MyExternalSystem(...);   // SİZİN IExternalTxRxSystem uygulamanız
+        private static readonly SimulatedWater Water = new SimulatedWater { AcousticGainDb = -10, DelaySec = 1.0 / 1480.0 };
+        private readonly IExternalTxRxSystem _system = new SimulatedExternalSystem(Water);
+
+        private readonly MeasurementService _service;
+        private KumandaForm? _kumanda;
+
+        public MainForm()
+        {
+            InitializeComponent();
+
+            _service = new MeasurementService(referenceCalibrationMeasurementControl1, _system);
+            _service.Output += (s, text) => Write(text);
+
+            // Kumanda formu: bu formun sahipliğinde (önünde durur, bununla kapanır), sağ kenarına yerleşir.
+            Shown += (s, e) =>
+            {
+                _kumanda = new KumandaForm(_service, referenceCalibrationMeasurementControl1);
+                _kumanda.Location = new Point(Right - _kumanda.Width - 24, Top + 80);
+                _kumanda.Show(this);
+            };
+        }
+
+        private void Write(string text)
+        {
+            if (IsDisposed) return;
+            if (InvokeRequired) { BeginInvoke(new Action(() => Write(text))); return; }
+            textOutput.AppendText(text.Replace("\r\n", "\n").TrimEnd('\n').Replace("\n", Environment.NewLine) + Environment.NewLine);
+        }
+    }
+}
+```
+
+**Kendi uygulamanızda:**
+- **Dış sistem:** `MainForm`'daki `_system` satırını kendi `IExternalTxRxSystem` uygulamanızla değiştirin.
+- **Başlatma:** "Ölçümü Başlat" hangi formdaysa o form `_service.MeasureAsync(this)` çağırsın. Formlar servise kurucu üzerinden
+  erişir (örnekte `new KumandaForm(_service, control)`).
+- **Kontrolün butonunu da kullanmak isterseniz:** `ShowStartButton` açık kalsın ve olayı servise bağlayın. Bu durumda
+  `MeasureAsync` yerine `ctx`'i alan bir metot gerekir, çünkü kontrol hazır olma denetimini ve uyarı sorusunu zaten yapmıştır.
+  Bunun için `RunMeasurementAsync`'i `public` yapıp olay işleyicisinden çağırmanız yeterli:
+  `control.MeasurementRequested += async (s, e) => await service.RunMeasurementAsync(e.Context, CancellationToken.None);` (iptal gerekiyorsa servisteki `_cts`'i burada da kurun).
+- **TX'i DAQ'tan, RX'i sensörden kendiniz yönetiyorsanız** (bölüm 8): aynı yapı geçerli. `RunMeasurementAsync` içinde 2–3. adımların
+  yerine `RvsMeasurementFlow.Run(ctx, _tx, _rx, options, token)` çağrılır.
+
 ---
 
 ## 10. Kayıt, Offline Analysis ve reçete döngüsü

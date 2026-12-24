@@ -1,0 +1,55 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- ─────────────────────────────────────────────────────────────────────
+       ÖRNEK: DisTxRxOlay ile aynı ölçüm; "Ölçümü Başlat" BAŞKA BİR FORMDA (KumandaForm).
+       Rehber: docs/Kendi-DAQ-Surucunuzle-RVS-TVR.md §9.10 (kodun tamamı orada da var).
+
+       Bu repoda proje referanslarıyla derlenir. KENDİ projenizde bunların yerine TEK satır yeter:
+         <PackageReference Include="AcousticMeasurements.WinForms.Controls" Version="26.12.6.9" />
+       ───────────────────────────────────────────────────────────────────── -->
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <RootNamespace>DisTxRxOlayAyriForm</RootNamespace>
+    <AssemblyName>DisTxRxOlayAyriForm</AssemblyName>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <UsesCoreLibs>true</UsesCoreLibs>
+  </PropertyGroup>
+
+  <!-- Dış sistem arayüzü + benzetimi DisTxRxOlay örneğinden, su / AO / sensör benzetimi DaqTxSayisalRx örneğinden:
+       dosyalar bağlantıyla alınır. Gerçek sistemde ExternalSystem.cs yerine kendi IExternalTxRxSystem uygulamanız,
+       Simulation.cs hiç gerekmez. -->
+  <ItemGroup>
+    <Compile Include="..\DisTxRxOlay\ExternalSystem.cs" Link="ExternalSystem.cs" />
+    <Compile Include="..\DaqTxSayisalRx\Simulation.cs" Link="Simulation.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\AcousticMeasurements.Production\AcousticMeasurements.Production.csproj" />
+    <ProjectReference Include="..\..\src\AcousticMeasurements.Production.Engine\AcousticMeasurements.Production.Engine.csproj" />
+    <ProjectReference Include="..\..\src\AcousticMeasurements.WinForms.Common\AcousticMeasurements.WinForms.Common.csproj" />
+    <ProjectReference Include="..\..\src\AcousticMeasurements.WinForms.Calibration\AcousticMeasurements.WinForms.Calibration.csproj" />
+    <ProjectReference Include="..\..\src\AcousticMeasurements.WinForms.RvsTxVp\AcousticMeasurements.WinForms.RvsTxVp.csproj" />
+    <ProjectReference Include="..\..\src\AcousticMeasurements.WinForms.SignalEditor\AcousticMeasurements.WinForms.SignalEditor.csproj" />
+    <ProjectReference Include="..\..\src\AcousticMeasurements.WinForms.Psg\AcousticMeasurements.WinForms.Psg.csproj" />
+    <ProjectReference Include="..\..\src\AcousticMeasurements.WinForms.PoolGeometry\AcousticMeasurements.WinForms.PoolGeometry.csproj" />
+    <ProjectReference Include="..\..\src\AcousticMeasurements.WinForms.ReferenceCalibrationRvs\AcousticMeasurements.WinForms.ReferenceCalibrationRvs.csproj" />
+    <ProjectReference Include="..\..\src\AcousticMeasurements.Measurement.Core\AcousticMeasurements.Measurement.Core.csproj" />
+  </ItemGroup>
+
+  <!-- lib\core HintPath referansları geçişli DEĞİL: örnekte doğrudan kullanılan türlerin DLL'leri. (NuGet paketinde gerekmez.) -->
+  <ItemGroup>
+    <Reference Include="AcousticMeasurements.Contracts"><HintPath>$(CoreLibDir)AcousticMeasurements.Contracts.dll</HintPath></Reference>
+    <Reference Include="AcousticMeasurements.Rvs.Methods"><HintPath>$(CoreLibDir)AcousticMeasurements.Rvs.Methods.dll</HintPath></Reference>
+    <Reference Include="AcousticMeasurements.Physics"><HintPath>$(CoreLibDir)AcousticMeasurements.Physics.dll</HintPath></Reference>
+    <Reference Include="AcousticMeasurements.DaqSweep"><HintPath>$(CoreLibDir)AcousticMeasurements.DaqSweep.dll</HintPath></Reference>
+    <Reference Include="AcousticMeasurements.Recipes"><HintPath>$(CoreLibDir)AcousticMeasurements.Recipes.dll</HintPath></Reference>
+    <Reference Include="AcousticMeasurements.Calibration.Catalog"><HintPath>$(CoreLibDir)AcousticMeasurements.Calibration.Catalog.dll</HintPath></Reference>
+    <Reference Include="AcousticMeasurements.SignalChain"><HintPath>$(CoreLibDir)AcousticMeasurements.SignalChain.dll</HintPath></Reference>
+    <Reference Include="PulseSignalGenerator.Domain"><HintPath>$(CoreLibDir)PulseSignalGenerator.Domain.dll</HintPath></Reference>
+  </ItemGroup>
+
+</Project>
