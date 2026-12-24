@@ -1,6 +1,6 @@
 # Açık İşler
 
-Son güncelleme: 2026-12-23
+Son güncelleme: 2026-12-24
 
 ## Karar bekleyen (kullanıcı)
 - [x] S1 – S7 yanıtlandı (2026-12-03, bkz. [PLAN.md §8](PLAN.md))
@@ -16,6 +16,8 @@ Son güncelleme: 2026-12-23
 - [ ] NEOS PLC register belgesi (yönlülük, W8)
 
 ## Teknik
+- [x] "Ölçümü Başlat" başka formda (2026-12-24): örnek `samples/DisTxRxOlayAyriForm` (`MeasurementService`, `KumandaForm`), rehber §9.10. Kütüphane değişmedi.
+- [ ] Karar: kontrole public `RequestMeasurement()` eklensin mi? (Başka formdan başlatırken hazır olma / uyarı sorusu kontrolün kendisinde kalır; şimdilik `MeasurementService` yapıyor.)
 - [x] Gönder / al dışarıda (2026-12-23): `RvsMeasurementFlow.Run(ctx, tx[], rx[], …)` ve `Run(ctx, TxRxData)`; `TxRxData` (EventArgs, `WaitForAsync`); TX denetimi (`TxCheck` Strict / Warn / Off); örnek `samples/DisTxRxOlay`; rehber §9 (eski 9–11 → 10–12).
 - [ ] Dış dizilerle ölçüm gerçek dış sistemle denenecek (olay iş parçacığı, zaman aşımı, TX denetimi toleransı)
 - [x] TX DAQ AO, RX sayısal sensör (2026-12-22): kontrolde `DigitalRxSensor`, RX kaynakları ve DAQ arayüzleri kütüphanede (Measurement.Core `Acquisition`: `IDaqTx`, `IDaqAi`, `IMeasurementDaq`, `IRxSource`, `ExternalRxSource`, `DaqRxSource`, `TxRxAcquisition`), akış ReferenceCalibrationRvs'te (`RvsMeasurementFlow`; Bölüm 4 örneği de buna bağlandı), örnek `samples/DaqTxSayisalRx`, rehber §8 (TVR / RVS bilinen projektör / RVS yerine koyma). `RxPulseLocator` ilk pulse yanlış alarmı düzeltildi (`FirstPulseBelowPeakDb`). Sayısal sensörde frekansa bağlı RX eğrisi (`RvsFlowOptions.ConfigureSetup`) artık koşu kaydına da yazılıyor.
