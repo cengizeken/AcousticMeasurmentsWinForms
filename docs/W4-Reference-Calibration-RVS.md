@@ -16,6 +16,17 @@ Tasarım kaynağı: `ReferenceKalibrasyonluRvsNet48UserControlDesign.md` (bkz. `
 └─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
+**Başlık satırı daralınca (26.12.06.10):** rozet ("HAZIR") ve sağdaki düğmeler ("Ayrıntılar", "Ölçümü Başlat") her
+zaman görünür kalır. Kontrol daraldıkça sırasıyla:
+1. Rozetin yanındaki özet metni kısalır ("…"), sonra gizlenir. Tam metin rozetin ipucunda (tooltip) görünür.
+2. Seçici grupları ("Ölçüm:", "Yöntem:", "Adım:", "Analiz:") sağdan başlayarak alt satıra iner. Etiket ve kutusu hiç ayrılmaz.
+3. Çok dar durumda ilk satırda yalnız rozet ve düğmeler kalır; seçiciler alt satırlarda olur.
+
+![Başlık satırı: 1400, 1150, 950, 700 ve 480 px genişlikte (Mono WinForms ile alınmış görüntü; Windows görünümü farklı çizilir, yerleşim aynıdır)](img/baslik-daraltma.png)
+
+Başlığın yüksekliği satır sayısına göre kendiliğinden ayarlanır. Yerleşimi `Ui/HeaderFlowPanel` (hesabı `Ui/HeaderFlowLayout`) yapar.
+Önceden başlık tek satırlık bir `TableLayoutPanel`'di: yer kalmayınca özet harf harf alt alta kırılıyor ve düğmeler sağdan kesiliyordu.
+
 Üç sekme DevHost'taki kablolamayla birbirine bağlıdır:
 - Kalibrasyon Arama `Context` → RVS Tx Vp ve Signal Editor (PA/Filtre)
 - Signal Editor `SignalPlanContext` → RVS Tx Vp
