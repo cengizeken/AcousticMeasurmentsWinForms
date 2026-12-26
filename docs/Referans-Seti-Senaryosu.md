@@ -1,6 +1,6 @@
 # Referans Seti ile çok konumlu yerine koyma (Y1 senaryosu)
 
-Durum: **tasarım: kararlar alındı, geliştirme başlamadı** · 2026-12-26
+Durum: **PR 1 (model, kayıt, denetimler) tamam · PR 2–4 bekliyor** · 2026-12-26
 Soru-cevap kaynağı: `docs/Referans-Hidrofon-ile-karsilastirma-yontemi-senaryo-sorulari.md` (Cengiz)
 Yöntem arka planı: [Yerine-Koyma-IEC-60565-1.md](Yerine-Koyma-IEC-60565-1.md)
 
@@ -216,7 +216,23 @@ olarak yer alır.
 
 | PR | Kapsam |
 |---|---|
-| 1 | Measurement.Core: `ReferenceSet` modeli, `reference-set.json` okuma / yazma, eşleştirme ve denetimler (UI'sız, testli) |
+| 1 ✓ | Measurement.Core: `ReferenceSet` modeli, `reference-set.json` okuma / yazma, eşleştirme ve denetimler (UI'sız, testli). Bkz. §11. |
 | 2 | Seri API'si: `BeginReferenceSet` / `BeginHutSeries`, `AddPosition`, `Complete`; seri başına RX zinciri; konum başına M_test ve dosyalar |
 | 3 | Kalibrasyon Arama: "Referans Setleri" grubu, L_ref / TVR_k çizimi, seçim ve geçersiz işaretleme |
 | 4 | Örnek proje (Y1 benzetimi: robot + DAQ + sayısal hidrofon) ve rehber bölümü |
+
+## 11. PR 1: yapılanlar (Measurement.Core, `AcousticMeasurements.Measurement.ReferenceSets`)
+
+| Tip | Görevi |
+|---|---|
+| `ReferenceSet`, `ReferencePosition`, `ReferencePoint` | reference-set.json içeriği: kimlik, durum, geçerlilik, cihazlar, kalibrasyon parmak izleri, sinyal planı, su, konumlar (d, koordinat, RO koşu klasörü, frekans başına L_ref · M_ref · TVR_k), TVR tutarlılığı |
+| `DeviceIdentity`, `CalibrationFingerprint`, `SignalPlanFingerprint` | Karşılaştırma: ad + SN (büyük / küçük harf yok sayılır); kalibrasyonda SHA-256 varsa SHA, yoksa etiket + yol |
+| `ReferenceSetBuilder` | Konum konum kurma. `AddOrReplace` (aynı konum → yerine geçer), `Check`, `Complete` (engel varsa `ReferenceSetException`). TVR_k = L_ref − M_ref + 20·lg d; konumlar arası TVR farkı. |
+| `ReferenceSetStore` | `<RunRoot>\ReferenceSets\<Id>\reference-set.json`. `Save` / `Load` / `List` / `Latest` / `Invalidate` / `Revalidate`. Koşu klasörleri RunRoot altındaysa göreli yazılır. Dosya önce geçici adla yazılıp sonra değiştirilir. |
+| `ReferenceSetChecks` | `CheckHutSeries` (§6'daki engel ve uyarılar), `MatchPosition` (konum kimliği + d toleransı), `ComparePlans` (HUT frekansları set içinde; PW, PRI, Vp, fs aynı) |
+| `ReferenceSetLimits` | Eşikler: d ±5 mm, su 2 °C, frekans 0,5 Hz, PW / PRI 1 µs, Vp 0,05 dB, süre bildirimi 30 gün |
+
+Yerine koyma hesabı (M_test,k) bu PR'da yok. PR 2'de, eşleşen RO koşu klasörü ile HUT koşu klasörü mevcut
+`SubstitutionCalculator`'a verilerek yapılacak; böylece RX kazancı, elektriksel yükleme ve belirsizlik bugünkü hesapla aynı kalır.
+
+**Denetimler:** `dotnet run --project tests\ReferenceSetChecks` → 43 denetim, "TÜMÜ GEÇTİ".
