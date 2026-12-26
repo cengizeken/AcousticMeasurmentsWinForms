@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- UI'sız denetimler: Referans Seti modeli, kayıt, eşleştirme (docs/Referans-Seti-Senaryosu.md).
-       Çalıştırma:  dotnet run --project tests\ReferenceSetChecks   → "TÜMÜ GEÇTİ" ve çıkış kodu 0. -->
+       Çalıştırma (repo kökünde): dotnet run, project seçeneği tests\ReferenceSetChecks.
+       Ayrıntı: docs/Referans-Seti-Senaryosu.md §11. Beklenen: "TÜMÜ GEÇTİ" ve çıkış kodu 0. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <RootNamespace>ReferenceSetChecksRunner</RootNamespace>
