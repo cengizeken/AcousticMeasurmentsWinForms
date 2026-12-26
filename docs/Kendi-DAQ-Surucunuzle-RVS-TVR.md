@@ -42,7 +42,7 @@ Aşağıdakilerin hepsi sizde varsa bu rehber sizin içindir:
 TX ile RX arasında **ortak saat ya da tetik gerekmez**. Her pulse'un RX kaydındaki yeri, bilinen pulse planı kullanılarak sinyalin
 kendisinden bulunur. AI'nın AO'dan önce başlaması ve son pulse'tan sonra bitmesi yeterlidir.
 
-RX'i DAQ yerine bir **sayısal sensörden** (Ethernet, FTDI …, dışarıdan `double[]` volt) alıyorsanız akış aynıdır: bölüm 8. Gönderme ve almayı kendi sisteminiz yapıyor, elinize TX ve RX dizileri bir olayla geliyorsa: bölüm 9.
+RX'i DAQ yerine bir **sayısal sensörden** (Ethernet, FTDI …, dışarıdan `double[]` volt) alıyorsanız akış aynıdır: bölüm 8. Gönderme ve almayı kendi sisteminiz yapıyor, elinize TX ve RX dizileri bir olayla geliyorsa: bölüm 9. Ölçümü n konumda, referans ve test hidrofonu ayrı zamanlarda olacak şekilde bir robotla yapıyorsanız: bölüm 10.
 
 ### İçindekiler
 
@@ -55,9 +55,10 @@ RX'i DAQ yerine bir **sayısal sensörden** (Ethernet, FTDI …, dışarıdan `d
 7. RVS, referans hidrofonla karşılaştırma (yerine koyma)
 8. TX DAQ'tan, RX sayısal sensörden: TVR, RVS bilinen projektör, RVS yerine koyma
 9. Gönder / al dışarıda: TX ve RX dizileri bir olayla gelir
-10. Kayıt, Offline Analysis ve reçete döngüsü
-11. Hazır olma listesi
-12. Sınırlar, sık hatalar, derleme hataları
+10. Çok konumlu karşılaştırma: Referans Seti ve HUT serisi (robot / konumlama sistemiyle)
+11. Kayıt, Offline Analysis ve reçete döngüsü
+12. Hazır olma listesi
+13. Sınırlar, sık hatalar, derleme hataları
 - Ek A: Yerine koyma, teknik ayrıntı ve doğrulama
 - Ek B: Bu rehberin kodunun doğrulanması
 
@@ -92,7 +93,7 @@ System.IO.Ports bağımlılıkları kendiliğinden gelir. Paketi kuran bilgisaya
 </Project>
 ```
 
-> **Paket sürümü:** Yerine koyma (PR #23) **26.12.06.3**, Test Ayarları (§10.1, `ctx.Test`, `run.TestEvaluation`) **26.12.06.4 ve sonrası** paketlerde vardır. Paketi üreten kişi
+> **Paket sürümü:** Yerine koyma (PR #23) **26.12.06.3**, Test Ayarları (§11.1, `ctx.Test`, `run.TestEvaluation`) **26.12.06.4 ve sonrası** paketlerde vardır. Paketi üreten kişi
 > `tools\Pack-Controls.ps1` ile yeni sürümü yayımlamalıdır. Eski bir paket kullanılırsa `ctx.Save`, `ComputeSubstitution` ve
 > `SubstitutionExport` bulunamaz (CS1061 / CS0246).
 
@@ -174,7 +175,7 @@ Kullanacağınız olaylar ve yöntemler:
 | Havuz / Konum | Tank boyutları, TX ve RX konumları, su → TX–RX mesafesi ve yankısız süre |
 
 Hazır olma listesi yeşil ya da yalnız sarı (uyarı) ise "Ölçümü Başlat ▶" açılır. Kırmızı kalemler (eksik / hata) ölçümü engeller.
-Kalemlerin anlamı bölüm 11'de.
+Kalemlerin anlamı bölüm 12'de.
 
 ---
 
@@ -870,7 +871,7 @@ Geçersiz noktalarda `FaultSource`'un iki değeri vardır:
 
 - **"Ölçüm"**: pulse bulunamadı, kırpıldı ya da SNR düşük. Yeniden **ölçmek** gerekir.
 - **"Yöntem"**: reçetenin kalite kuralı ya da reçetesizde "PW > yankısız süre". Kayıt sağlamdır; başka bir reçeteyle **yeniden analiz**
-  edilebilir (bölüm 10).
+  edilebilir (bölüm 11).
 
 **İş parçacığı:** `GetContext()` UI iş parçacığında çağrılır; `MeasurementRequested` olayı zaten UI'dadır. `MeasurementRunner.Run`
 (dolayısıyla `RvsMeasurementFlow.Run`)
@@ -3023,7 +3024,245 @@ namespace DisTxRxOlayAyriForm
 
 ---
 
-## 10. Kayıt, Offline Analysis ve reçete döngüsü
+## 10. Çok konumlu karşılaştırma: Referans Seti ve HUT serisi (robot / konumlama sistemiyle)
+
+Bölüm 7 tek konumda, iki koşuyla (referans + test) yerine koymadır. Bu bölüm aynı yöntemi **n konumda** ve **iki ayrı zamanda**
+yapar. Örneğin konumları bir robot ya da konumlama sistemi yönetir; referans hidrofon bugün ölçülür, test hidrofonu (HUT) 22 gün
+sonra ölçülür.
+
+| Adım | Ne olur | RX | Sonuç |
+|---|---|---|---|
+| **1 · Referans Seti** | Referans hidrofon n konumda ölçülür. TX sabit, d konuma göre değişir. | DAQ AI | `reference-set.json`: konum başına L_ref, TVR_k = L_ref − M_ref + 20·lg d. 1 yıl geçerli. |
+| **2 · HUT serisi** | HUT, setteki konumların hepsinde ya da bir kısmında, istediğiniz sırada ölçülür. | Sayısal hidrofon (FTDI …), kazanç 0 dB | Konum başına M_test,k(f) = M_ref + (L_HUT,k − L_ref,k) ve kalibrasyon dosyası; `hut-series.json` özeti |
+
+Referans hidrofon ile HUT havuzda aynı anda bulunmaz. Ayrıca bir doğrulama ölçümü yapılmaz. Tasarımın tamamı (sorular, kararlar,
+denetimler): [Referans-Seti-Senaryosu.md](Referans-Seti-Senaryosu.md). Çalışan örnek: **`samples/ReferansSetiY1Benzetim`**
+(robot, DAQ ve FTDI benzetimi; adımlar aynı belgenin §13'ünde).
+
+> **Paket sürümü:** seri API'si 26.12.06.12, Kalibrasyon Arama ▸ Referans Setleri sekmesi 26.12.06.13 ve sonrası.
+
+### 10.1 Ekranda hazırlık (bir kez)
+
+| Yer | Ayar |
+|---|---|
+| Başlık | Ölçüm **RVS** · Yöntem **Referans hidrofon ile karşılaştırma**. "Adım" seçicisi seride kullanılmaz. |
+| Kalibrasyon Arama/Gözlem ▸ RVS Karşılaştırma Referansı | Referans hidrofonun kalibrasyon dosyası (zorunlu) |
+| Kalibrasyon Arama/Gözlem ▸ Güç Amfisi | PA dosyası ya da sabit kazanç (set ile HUT serisinde aynı olmalı; farklıysa uyarı) |
+| Kalibrasyon Arama/Gözlem ▸ Filtre / Ön Amfi | **Referans zincirinin** (DAQ AI önündeki) kazancı. HUT zinciri bunu kullanmaz: HUT kazancı `HutSeriesStart.HutGainDb`'dir. |
+| Signal Editor, RVS Tx Vp | Pulse planı ve genlik. **Set ile HUT serisinde aynı plan** olmalı (frekans, PW, PRI, Vp); HUT planı setinkinin alt kümesi olabilir. |
+| Havuz / Konum | Su sıcaklığı ve geometri. Mesafe (d) buradan değil, seride her konum için **sizden** gelir. |
+| Yerine Koyma sekmesi | Yalnız elektriksel yükleme (kablo, kapasitans) ayarları kullanılır; oturum ve koşu listesi seriye karışmaz. |
+
+Hazır olma rozeti "HAZIR" ya da "UYARILARLA HAZIR" olmalıdır. Seri başlarken kontrol bunu yeniden denetler, ayarları **dondurur**
+ve kendini kilitler (`Enabled = false`). Kilit `Complete` ya da `Cancel` ile açılır.
+
+### 10.2 Akış
+
+```
+ Sizin uygulamanız (robot + DAQ + FTDI)                         Kontrol / kütüphane
+ ───────────────────────────────────────────────                ─────────────────────────────────────────────
+ "Referans Seti ölç"
+   rs = control.BeginReferenceSet(start)  ───────────────────►  ayarlar donar, kontrol kilitlenir
+   her konum k:
+     robot → k
+     DAQ: rs.TxSamples gönder, AI ile al → TxRxData
+     rs.AddPosition(k.Id, d_k, data)      ───────────────────►  analiz, …_DAQ-RVS koşusu, L_ref, TVR_k
+     (geçersizse aynı k'yı yeniden ölç: yerine geçer)
+   set = rs.Complete()                    ───────────────────►  ReferenceSets\RS_…\reference-set.json
+
+ … günler sonra …
+
+ "HUT ölç"
+   hut = control.BeginHutSeries(start)    ───────────────────►  set seçimi + denetimler (engel → ReferenceSetException)
+   her konum k (sette olanlar, sıra serbest):
+     robot → k
+     DAQ: hut.TxSamples gönder, FTDI ile al → TxRxData
+     hut.AddPosition(k.Id, d_k, data)     ───────────────────►  eşleştirme (kimlik + d ±5 mm), …_DIG-RVS koşusu,
+                                                                M_test,k, kalibrasyon dosyası
+   res = hut.Complete()                   ───────────────────►  HutSeries\HUT_…\hut-series.json
+```
+
+### 10.3 Kod
+
+Aşağıdaki kod örnekteki `MainForm.cs`'in sadeleştirilmiş hâlidir. `MoveTo`, `SendAndReceiveDaq` ve `SendAndReceiveFtdi`
+sizin sürücülerinizdir; geri kalanı aynen kalır.
+
+```csharp
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using AcousticMeasurements.Measurement.Acquisition;               // TxRxData
+using AcousticMeasurements.Measurement.ReferenceSets;             // ReferenceSet, ReferenceSetException
+using AcousticMeasurements.WinForms.ReferenceCalibrationRvs;       // ReferenceCalibrationMeasurementControl
+using AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic;  // ReferenceSetSeries, HutSeries, …
+
+public sealed record Position(string Id, double DistanceM);
+
+public sealed class SubstitutionSeriesRunner
+{
+    private readonly ReferenceCalibrationMeasurementControl _control;
+    public SubstitutionSeriesRunner(ReferenceCalibrationMeasurementControl control) => _control = control;
+
+    // ── Sizin sürücüleriniz ──
+    public Func<Position, Task> MoveTo = _ => Task.CompletedTask;                        // robot
+    public Func<double[], double, TxRxData> SendAndReceiveDaq = null!;                   // TX: DAQ AO, RX: DAQ AI (referans)
+    public Func<double[], double, TxRxData> SendAndReceiveFtdi = null!;                  // TX: DAQ AO, RX: FTDI (HUT)
+    public Action<string> Log = _ => { };
+
+    /// <summary>1 · Referans Seti. UI iş parçacığından çağırın.</summary>
+    public async Task<ReferenceSet> MeasureReferenceSetAsync(IReadOnlyList<Position> positions, string projectorName,
+                                                             string projectorSerial, CancellationToken ct)
+    {
+        ReferenceSetSeries rs = _control.BeginReferenceSet(new ReferenceSetSeriesStart
+        {
+            Label = "Havuz ortası",
+            ProjectorName = projectorName,                     // zorunlu: setin kimliğinin parçası
+            ProjectorSerial = projectorSerial
+        });
+        try
+        {
+            foreach (var k in positions)
+            {
+                SeriesPositionResult r = await MeasureAsync(rs, k, ct);
+                if (!r.IsValid) r = await MeasureAsync(rs, k, ct);          // aynı konum → yerine geçer
+                Log(r.ToText());
+            }
+            ReferenceSet set = rs.Complete();                              // geçersiz konum kaldıysa ReferenceSetException
+            Log($"Referans Seti: {set.Id} · TVR farkı {set.TvrConsistency?.MaxSpreadDb:0.00} dB");
+            return set;
+        }
+        finally { if (rs.IsActive) rs.Cancel(); }                          // hata / iptal: kaydetmeden bitir, kilidi aç
+    }
+
+    private async Task<SeriesPositionResult> MeasureAsync(ReferenceSetSeries rs, Position k, CancellationToken ct)
+    {
+        await MoveTo(k);
+        TxRxData data = await Task.Run(() => SendAndReceiveDaq(rs.TxSamples, rs.TxSampleRateHz), ct);
+        return await rs.AddPositionAsync(k.Id, k.DistanceM, data, ct: ct);
+    }
+
+    /// <summary>2 · HUT serisi. UI iş parçacığından çağırın.</summary>
+    public async Task<HutSeriesResult> MeasureHutAsync(IReadOnlyList<Position> positions, string hutLabel, string projectorName,
+                                                       string projectorSerial, bool setupUnchangedConfirmed, CancellationToken ct)
+    {
+        HutSeries hut = _control.BeginHutSeries(new HutSeriesStart     // engel varsa ReferenceSetException (Issues listesiyle)
+        {
+            ReferenceSet = null,                               // null = Referans Setleri sekmesinde seçili; seçim yoksa en yeni geçerli
+            HutLabel = hutLabel,                               // ör. "D70 SN777" → kalibrasyon dosyasının adı
+            HutGainDb = 0,                                     // sayısal hidrofonun kazanç ayarı
+            ProjectorName = projectorName,                     // setteki projektörle aynı olmalı
+            ProjectorSerial = projectorSerial,
+            SetupUnchangedConfirmed = setupUnchangedConfirmed  // kullanıcının onayı; yoksa seri başlamaz
+        });
+        try
+        {
+            foreach (var w in hut.StartCheck.Warnings) Log("Uyarı: " + w.Message);
+            foreach (var k in positions)
+            {
+                await MoveTo(k);
+                TxRxData data = await Task.Run(() => SendAndReceiveFtdi(hut.TxSamples, hut.TxSampleRateHz), ct);
+                try { Log((await hut.AddPositionAsync(k.Id, k.DistanceM, data, ct)).ToText()); }
+                catch (ReferenceSetException ex) { Log("Konum atlandı: " + ex.Message); }   // sette yok / d farkı > 5 mm
+            }
+            return hut.Complete();                                         // hut-series.json
+        }
+        finally { if (hut.IsActive) hut.Cancel(); }                        // iptal: ölçülenler "Eksik" özetiyle kaydedilir
+    }
+}
+```
+
+`TxRxData` oluşturma (bölüm 9.3):
+
+```csharp
+// Referans: RX = DAQ AI. Kazanç Kalibrasyon Arama ▸ Filtre / Ön Amfi'den alınır; rxInputGainDb verilmez.
+var refData = new TxRxData(tx, aiVolts, aiSampleRateHz, rxFullScaleVolts: aiRangeVolts);
+
+// HUT: RX = sayısal hidrofon (volt). Kazanç HutSeriesStart.HutGainDb'den alınır (burada verilen yok sayılır).
+var hutData = new TxRxData(tx, ftdiVolts, ftdiSampleRateHz, rxFullScaleVolts: sensorFullScaleVolts);
+```
+
+**Kurallar:**
+
+- `Begin…` ve `Complete` / `Cancel` UI iş parçacığında çağrılır. `AddPosition` çağıran iş parçacığında çalışır; `AddPositionAsync` ise arka planda çalışır.
+- Aynı anda tek seri sürer. İkinci `Begin…` çağrısı `InvalidOperationException` verir.
+- `rs.TxSamples` serinin başında dondurulan dalgadır; her konumda aynısını gönderin.
+- Konum kimliği büyük / küçük harfe duyarlı değildir. d, metre cinsinden ve sizin sisteminizden gelir; Havuz / Konum'daki mesafe kullanılmaz.
+- `x`, `y`, `z` (isteğe bağlı) referans serisinde konumla birlikte sete yazılır: `rs.AddPosition(id, d, data, x, y, z)`.
+
+### 10.4 Denetimler
+
+`BeginHutSeries` ve `hut.AddPosition` şunları denetler. Engel `ReferenceSetException` olarak gelir; `ex.Issues` listesinde kodlar
+bulunur (kodla karşılaştırın, metinle değil).
+
+| Kod | Tür | Ne zaman |
+|---|---|---|
+| `RS_INVALIDATED` | Engel | Set "geçersiz" işaretli |
+| `RS_EXPIRED` | Engel | Setin süresi dolmuş (varsayılan 365 gün; 30 gün kala bilgi) |
+| `RS_PROJECTOR` | Engel | Projektör adı / seri no setinkinden farklı (boşsa `RS_PROJECTOR_UNKNOWN` uyarısı) |
+| `RS_PLAN` | Engel | Sinyal planı farklı: sette olmayan frekans, farklı PW / PRI ya da Vp (±0,05 dB) |
+| `RS_SETUP_CONFIRM` | Engel | `SetupUnchangedConfirmed = false` |
+| `RS_WATER_TEMP` | Uyarı | Su sıcaklığı farkı > 2 °C |
+| `RS_PA`, `RS_REF_CAL` | Uyarı | PA ya da referans hidrofon kalibrasyonu setinkinden farklı |
+| `RS_HUT_GAIN` | Uyarı | `HutGainDb` 0 değil |
+| `RS_POSITION_UNKNOWN` | Engel (konum) | Konum sette yok (mesajda setteki konumlar) |
+| `RS_DISTANCE` / `RS_DISTANCE_INVALID` | Engel (konum) | d setteki d'den ±5 mm'den fazla farklı / geçersiz d |
+
+Eşikler `HutSeriesStart.Limits` (`ReferenceSetLimits`) ile değiştirilebilir. Referans serisinde `rs.Complete()` şu durumda tamamlanmaz:
+bir konumda herhangi bir frekans geçersizse ya da planda olup ölçülmemiş bir frekans varsa. O konumu yeniden ölçün.
+
+### 10.5 Kalibrasyon Arama ▸ "Referans Setleri" sekmesi
+
+Kayıtlı setler burada listelenir: durum, tarih, cihazlar, konumlar, frekanslar, TVR farkı. Seçilen set için konum başına L_ref /
+TVR_k eğrileri ve konumlar arası TVR farkı çizilir. Bu sekmeden şunlar yapılır:
+
+- **"HUT ölçümünde bunu kullan":** seçim kalıcıdır. `HutSeriesStart.ReferenceSet = null` iken bu set kullanılır.
+- **"Otomatik":** kullanılabilir en yeni set kullanılır.
+- **"Geçersiz işaretle…" / "Geçerli yap"**.
+
+Koddan:
+
+```csharp
+control.SelectedReferenceSetId = null;                       // otomatik
+ReferenceSet? set = control.GetSelectedReferenceSet();      // BeginHutSeries'in kullanacağı set
+ReferenceSetStore store = control.GetReferenceSetStore();   // List / Load / Invalidate / Revalidate
+control.ShowReferenceSetsTab = false;                        // sekmeyi gizle
+```
+
+Ayrıntı: [Referans-Seti-Senaryosu.md §14](Referans-Seti-Senaryosu.md).
+
+### 10.6 Kayıt yerleri
+
+```
+<RunRoot>\                                   (boş = %AppData%\PulseSweep)
+  yyyyMMdd_HHmmss_DAQ-RVS\                   ← referans koşuları (konum başına bir tane; Workbench / Offline Analysis)
+  ReferenceSets\RS_<referans>_<projektör>_<tarih>\reference-set.json
+  yyyyMMdd_HHmmss_DIG-RVS\                   ← HUT koşuları
+  HutSeries\HUT_<etiket>_<tarih>_r<tekrar>\
+    hut-series.json                          ← set bağlantısı, konum başına M_test, konumlar arası özet
+    <konum>\<HUT>_….json                     ← konum başına hidrofon kalibrasyon dosyası (Calibration Library biçimi)
+```
+
+Koşu manifestlerinde `Series` bloğu (seri kimliği, rol, konum, d) ve `RvsComparison` bloğu bulunur. Set, koşu klasörlerini
+`RunRoot`'a göre **göreli** saklar: `RunRoot` taşınınca set bozulmaz.
+
+### 10.7 Sık hatalar
+
+| Belirti | Neden / çözüm |
+|---|---|
+| `BeginReferenceSet`: "Projektör adı ya da seri no gerekli" | `ProjectorName` / `ProjectorSerial` boş |
+| `Begin…`: "Seri başlatılamaz: • …" | Maddeler: Ölçüm / Yöntem RVS + karşılaştırma değil, referans hidrofon kalibrasyonu yüklü değil, TX dalgası yok ya da hazır olma listesinde hata var |
+| `BeginHutSeries`: "Kullanılabilir Referans Seti yok" | Hiç set yok, ya da hepsi geçersiz / süresi dolmuş |
+| `BeginHutSeries`: "Seçili Referans Seti bulunamadı" | Seçili setin klasörü silinmiş ya da `RunRoot` değişmiş. Sekmeden başka set seçin ya da "Otomatik". |
+| `rs.Complete()`: "Referans Seti tamamlanamaz." (`ex.Issues`: `RS_POSITION_INVALID` K3 · 40 kHz …) | O konumu yeniden ölçün (`AddPosition` aynı kimlikle) |
+| Bütün konumlarda M_test ~20 dB kaymış | Referans zinciri kazancı yanlış: Filtre / Ön Amfi seçimi gerçek ön amfiyle uyuşmuyor (seçilmezse 20 dB varsayılır) |
+| HUT konumları arasında büyük fark, referansta yok | HUT'un takıldığı yer ya da d gerçekte farklı; d ±5 mm denetimi yalnız Y1'in verdiği değeri denetler |
+| Seri sürerken kontrol gri | Beklenen davranış: seri boyunca kilitli. `Complete` ya da `Cancel` çağrılmadıysa kilit kalır; `finally` içinde `Cancel` çağırın. |
+| "Bir seri zaten sürüyor" | Önceki seri bitirilmedi (`IsSeriesActive`, `ActiveSeries`) |
+
+---
+
+## 11. Kayıt, Offline Analysis ve reçete döngüsü
 
 Her ölçüm bir koşu klasörü yazar:
 
@@ -3049,7 +3288,7 @@ Döngü:
 
 Reçete ayrıntıları: [Receteli-Analiz.md](Receteli-Analiz.md) · Koşu biçimi: [Kosu-Kaydi.md](Kosu-Kaydi.md).
 
-### 10.1 Test Ayarları: ürün, seri no, cihazlar, geçti/kaldı
+### 11.1 Test Ayarları: ürün, seri no, cihazlar, geçti/kaldı
 
 Kontrolün **Test Ayarları** sekmesi doluysa (seri no, kriter), siz ek kod yazmadan kayıt sırasında değerlendirme yapılır:
 
@@ -3073,7 +3312,7 @@ if (run.TestEvaluation != null)
 
 ---
 
-## 11. Hazır olma listesi
+## 12. Hazır olma listesi
 
 Kalemler `ctx.Validation.Items` içindedir (`Code`, `Severity`, `Source`, `Title`, `Message`). **Eksik** (✕) ve **Hata** (⛔) ölçümü
 engeller; **Uyarı** (!) engellemez (onay sorulabilir).
@@ -3099,9 +3338,9 @@ Bir kaleme çift tıklamak ilgili sekmeyi açar.
 
 ---
 
-## 12. Sınırlar, sık hatalar, derleme hataları
+## 13. Sınırlar, sık hatalar, derleme hataları
 
-### 12.1 Sınırlar
+### 13.1 Sınırlar
 
 1. **TX ölçülmez, hesaplanır:** projektöre giden gerilim = DAQ çıkışı × PA kalibrasyonu. PA kalibrasyonu doğru ve güncel olmalı.
    (TVR ve bilinen-projektör RVS'de sonuca doğrudan girer; yerine koymada sadeleşir.)
@@ -3110,8 +3349,9 @@ Bir kaleme çift tıklamak ilgili sekmeyi açar.
    yansımadan önce kesen bir reçete kullanın.
 4. Yerine koymada konum denetimi Havuz / Konum mesafesiyle yapılır; hidrofonun gerçekten aynı yere takıldığını teknisyen sağlamalıdır.
 5. TVR için yerine koyma (referans projektörle karşılaştırma) ve eşzamanlı karşılaştırma (iki RX kanalı) yok.
+6. Çok konumlu seride (bölüm 10) konum eşleştirmesi yalnız konum kimliği ve sizin verdiğiniz d ile yapılır; robotun gerçekten aynı yere gittiğini sizin sisteminiz sağlamalıdır.
 
-### 12.2 Sık hatalar
+### 13.2 Sık hatalar
 
 | Belirti | Neden / çözüm |
 |---|---|
@@ -3128,12 +3368,15 @@ Bir kaleme çift tıklamak ilgili sekmeyi açar.
 | Reçeteyle düşük frekanslar geçersiz ("usable cycles below minimum") | Pencereye yeterli periyot sığmıyor; PW'yi uzatın ya da reçete profilini düzenleyin |
 | `RECIPE_MISSING` | Seçili reçete kütüphanede yok; `RecipeFolder` ya da dosyayı kontrol edin |
 
-### 12.3 Derleme hataları
+### 13.3 Derleme hataları
 
 | Hata | Neden / çözüm |
 |---|---|
 | CS0246 `RvsCalibrationContext` / `SubstitutionSession` bulunamadı | `using AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic;` / `using AcousticMeasurements.Measurement.Substitution;` eksik, ya da paket sürümü eski (< 26.12.06.3) |
 | CS1061 `Save` / `ComputeSubstitution` / `Substitution` yok | Paket sürümü eski |
+| CS1061 `BeginReferenceSet` / `BeginHutSeries` yok; CS0246 `ReferenceSetSeries` / `HutSeriesStart` | Paket sürümü eski (< 26.12.06.12) ya da `using AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic;` eksik |
+| CS0246 `ReferenceSet` / `ReferenceSetException` / `TxRxData` | `using AcousticMeasurements.Measurement.ReferenceSets;` / `using AcousticMeasurements.Measurement.Acquisition;` eksik |
+| CS1061 `SelectedReferenceSetId` / `GetSelectedReferenceSet` yok | Paket sürümü eski (< 26.12.06.13) |
 | CS0012 "türü başvurulmamış bir derlemede tanımlı" | Paketsiz kullanımda HintPath DLL'i eksik (bölüm 1.3). NuGet paketinde olmaz. |
 | CS0104 `ConstantGain` belirsiz | `AcousticMeasurements.Calibration` ve `AcousticMeasurements.Measurement` aynı dosyada; tam ad yazın |
 | CS0103 `ApplicationConfiguration` yok | Proje bir WinForms uygulaması değil: `<UseWindowsForms>true</UseWindowsForms>` ve `<OutputType>WinExe</OutputType>` gerekli |
@@ -3203,6 +3446,11 @@ DAQ'tan DAQ'a toplam kazanç −40 dB, 1 m, 5 / 10 / 20 kHz.
 | Yerine koyma, referans | Referans hidrofon −190 dB, projektör yok | L = −80 dB | −80,00 | — | rol → Test |
 | Yerine koyma, test | Kazanç 10 dB düşük | ön izleme −200 dB | −200,00 / −200,00 / −200,01 | — | — |
 | Yerine koyma, sonuç | — | **−200 dB** | −200,00 / −200,00 / −200,01 | −205…−195 | GEÇTİ, `D70_MS-PE-70001_SN777_CalDate…json` |
+
+Bölüm 10'un akışı (referans seti 4 konum 1,0 / 1,5 / 2,0 / 2,5 m, RX DAQ AI; HUT ters sırada, RX sayısal, kazanç 0 dB;
+referans −190 dB, HUT 5 dB daha duyarlı) `samples/ReferansSetiY1Benzetim`'in `Y1Simulator`'ıyla çalıştırıldı: TVR her konumda 90,00 dB,
+M_test her konumda −185,00 … −184,97 dB (beklenen −185), `reference-set.json` ve `hut-series.json` yazıldı. Bölüm 10.3'teki kod
+derleme denetiminden geçti.
 
 Manifest'te `Dut` (ürün bilgisi), DAQ modeli ve `RvsComparison` bloğu doğrulandı; CSV satırları yazıldı. `MainForm.cs` ve `Program.cs`
 derleme denetiminden geçti; çalışma anında Windows'ta denenmelidir.

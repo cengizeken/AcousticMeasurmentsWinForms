@@ -1,6 +1,6 @@
 # Referans Seti ile çok konumlu yerine koyma (Y1 senaryosu)
 
-Durum: **PR 1 (model, kayıt, denetimler), PR 2 (seri API'si) ve PR 3 (Kalibrasyon Arama ▸ Referans Setleri) tamam · PR 4 bekliyor** · 2026-12-26
+Durum: **PR 1–4 tamam** (model ve denetimler, seri API'si, Kalibrasyon Arama ▸ Referans Setleri, örnek ve rehber) · 2026-12-26
 Soru-cevap kaynağı: `docs/Referans-Hidrofon-ile-karsilastirma-yontemi-senaryo-sorulari.md` (Cengiz)
 Yöntem arka planı: [Yerine-Koyma-IEC-60565-1.md](Yerine-Koyma-IEC-60565-1.md)
 
@@ -219,7 +219,7 @@ olarak yer alır.
 | 1 ✓ | Measurement.Core: `ReferenceSet` modeli, `reference-set.json` okuma / yazma, eşleştirme ve denetimler (UI'sız, testli). Bkz. §11. |
 | 2 ✓ | Seri API'si: `BeginReferenceSet` / `BeginHutSeries`, `AddPosition`, `Complete`; seri başına RX zinciri; konum başına M_test ve dosyalar. Bkz. §12. |
 | 3 ✓ | Kalibrasyon Arama: "Referans Setleri" grubu, L_ref / TVR_k çizimi, seçim ve geçersiz işaretleme. Bkz. §14. |
-| 4 | Örnek proje ✓ (`samples/ReferansSetiY1Benzetim`, §13) ve rehber bölümü |
+| 4 ✓ | Örnek proje (`samples/ReferansSetiY1Benzetim`, §13) ve rehber bölümü ([Kendi-DAQ-Surucunuzle-RVS-TVR.md](Kendi-DAQ-Surucunuzle-RVS-TVR.md) bölüm 10) |
 
 ## 11. PR 1: yapılanlar (Measurement.Core, `AcousticMeasurements.Measurement.ReferenceSets`)
 
