@@ -16,7 +16,7 @@ Son güncelleme: 2026-12-26
 - [ ] NEOS PLC register belgesi (yönlülük, W8)
 
 ## Teknik
-- [ ] Referans Seti ile çok konumlu yerine koyma (Y1 senaryosu): tasarım [Referans-Seti-Senaryosu.md](Referans-Seti-Senaryosu.md). PR 1 ✓ (model, kayıt, denetimler; `tests/ReferenceSetChecks`) · PR 2 ✓ (seri API'si: `BeginReferenceSet` / `BeginHutSeries`) · deneme örneği `samples/ReferansSetiY1Benzetim` (§13) · PR 3 ✓ Kalibrasyon Arama ▸ "Referans Setleri" sekmesi (§14). Sırada: PR 4 rehber bölümü (Kendi-DAQ-Surucunuzle-RVS-TVR.md)
+- [x] Referans Seti ile çok konumlu yerine koyma (Y1 senaryosu, 2026-12-26): tasarım [Referans-Seti-Senaryosu.md](Referans-Seti-Senaryosu.md). PR 1 model, kayıt, denetimler (`tests/ReferenceSetChecks`) · PR 2 seri API'si (`BeginReferenceSet` / `BeginHutSeries`) · örnek `samples/ReferansSetiY1Benzetim` (§13) · PR 3 Kalibrasyon Arama ▸ "Referans Setleri" sekmesi (§14) · PR 4 rehber bölüm 10 ([Kendi-DAQ-Surucunuzle-RVS-TVR.md](Kendi-DAQ-Surucunuzle-RVS-TVR.md); eski 10–12 → 11–13). Sürüm 26.12.06.13.
 - [x] Başlık satırı daralma hatası (2026-12-25): form daralınca özet alt alta kırılıyor, "Ayrıntılar" ve "Ölçümü Başlat" kayboluyordu. Yeni `HeaderFlowPanel`: düğmeler hep görünür, özet kısalır / gizlenir, seçiciler alt satıra iner. Sürüm 26.12.06.10.
 - [x] "Ölçümü Başlat" başka formda (2026-12-24): örnek `samples/DisTxRxOlayAyriForm` (`MeasurementService`, `KumandaForm`), rehber §9.10. Kütüphane değişmedi.
 - [ ] Karar: kontrole public `RequestMeasurement()` eklensin mi? (Başka formdan başlatırken hazır olma / uyarı sorusu kontrolün kendisinde kalır; şimdilik `MeasurementService` yapıyor.)

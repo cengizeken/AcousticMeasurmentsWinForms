@@ -101,7 +101,7 @@ namespace ReferansSetiY1Benzetim
                 _y1.HutOffsetDb = (double)numericHutOffset.Value;
                 hut = referenceCalibrationMeasurementControl1.BeginHutSeries(new HutSeriesStart
                 {
-                    ReferenceSet = null,                                // en yeni kullanılabilir set
+                    ReferenceSet = null,                                // Referans Setleri sekmesinde seçili; seçim yoksa en yeni geçerli
                     HutLabel = textHutLabel.Text,
                     HutGainDb = 0,
                     ProjectorName = textProjectorName.Text,
