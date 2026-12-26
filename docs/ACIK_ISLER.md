@@ -1,6 +1,6 @@
 # Açık İşler
 
-Son güncelleme: 2026-12-24
+Son güncelleme: 2026-12-25
 
 ## Karar bekleyen (kullanıcı)
 - [x] S1 – S7 yanıtlandı (2026-12-03, bkz. [PLAN.md §8](PLAN.md))
@@ -16,6 +16,7 @@ Son güncelleme: 2026-12-24
 - [ ] NEOS PLC register belgesi (yönlülük, W8)
 
 ## Teknik
+- [x] Başlık satırı daralma hatası (2026-12-25): form daralınca özet alt alta kırılıyor, "Ayrıntılar" ve "Ölçümü Başlat" kayboluyordu. Yeni `HeaderFlowPanel`: düğmeler hep görünür, özet kısalır / gizlenir, seçiciler alt satıra iner. Sürüm 26.12.06.10.
 - [x] "Ölçümü Başlat" başka formda (2026-12-24): örnek `samples/DisTxRxOlayAyriForm` (`MeasurementService`, `KumandaForm`), rehber §9.10. Kütüphane değişmedi.
 - [ ] Karar: kontrole public `RequestMeasurement()` eklensin mi? (Başka formdan başlatırken hazır olma / uyarı sorusu kontrolün kendisinde kalır; şimdilik `MeasurementService` yapıyor.)
 - [x] Gönder / al dışarıda (2026-12-23): `RvsMeasurementFlow.Run(ctx, tx[], rx[], …)` ve `Run(ctx, TxRxData)`; `TxRxData` (EventArgs, `WaitForAsync`); TX denetimi (`TxCheck` Strict / Warn / Off); örnek `samples/DisTxRxOlay`; rehber §9 (eski 9–11 → 10–12).

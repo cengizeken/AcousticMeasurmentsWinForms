@@ -47,7 +47,8 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
         private readonly SignalPlanContext _signalPlan = new SignalPlanContext();
 
         private readonly TableLayoutPanel _root;
-        private readonly TableLayoutPanel _header;
+        private readonly HeaderFlowPanel _header;
+        private readonly ToolTip _headerTip = new ToolTip();
         private readonly MeasurementSummaryStrip _strip;
         private bool _digitalRx;
         private bool _showStrip = true, _allowStripMenu = true, _stripTouched;
@@ -150,21 +151,15 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
             _detailsButton = new Button { Text = "Ayrıntılar ▾", AutoSize = true, Anchor = AnchorStyles.Right };
             _startButton = new Button { Text = "Ölçümü Başlat ▶", AutoSize = true, Anchor = AnchorStyles.Right, Enabled = false };
 
-            _header = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 12, RowCount = 1, Padding = new Padding(3) };
-            for (int c = 0; c < 12; c++) _header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            _header.ColumnStyles[9] = new ColumnStyle(SizeType.Percent, 100);
-            _header.Controls.Add(_kindLabel, 0, 0);
-            _header.Controls.Add(_kindCombo, 1, 0);
-            _header.Controls.Add(_methodLabel, 2, 0);
-            _header.Controls.Add(_methodCombo, 3, 0);
-            _header.Controls.Add(_stepLabel, 4, 0);
-            _header.Controls.Add(_stepCombo, 5, 0);
-            _header.Controls.Add(_recipeLabel, 6, 0);
-            _header.Controls.Add(_recipeCombo, 7, 0);
-            _header.Controls.Add(_badge, 8, 0);
-            _header.Controls.Add(_summary, 9, 0);
-            _header.Controls.Add(_detailsButton, 10, 0);
-            _header.Controls.Add(_startButton, 11, 0);
+            // Daralınca: önce özet kısalır / gizlenir, sonra seçici grupları alt satıra iner; rozet ve düğmeler hep görünür.
+            _header = new HeaderFlowPanel { Dock = DockStyle.Fill, Padding = new Padding(3), Margin = new Padding(0) };
+            _header.AddGroup(_kindLabel, _kindCombo);
+            _header.AddGroup(_methodLabel, _methodCombo);
+            _header.AddGroup(_stepLabel, _stepCombo);
+            _header.AddGroup(_recipeLabel, _recipeCombo);
+            _header.SetStatus(_badge, _summary);
+            _header.AddRight(_detailsButton);
+            _header.AddRight(_startButton);
 
             // ── Hazır olma listesi ──
             _readinessList = new ListView
@@ -740,6 +735,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
             {
                 _evalTimer.Stop();
                 _evalTimer.Dispose();
+                _headerTip.Dispose();
                 _calibration.Context.Changed -= OnCalibrationChanged;
                 _signalPlan.Changed -= OnPlanChanged;
                 if (_session != null) _session.Changed -= OnSessionChanged;
@@ -1257,6 +1253,9 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
             }
             _badge.Text = r == ValidationReport.Empty ? "—" : ValidationReport.StateText(r.State);
             _summary.Text = r == ValidationReport.Empty ? string.Empty : r.Summary;
+            _headerTip.SetToolTip(_badge, _summary.Text);              // dar başlıkta özet gizlenince tam metin burada
+            _headerTip.SetToolTip(_summary, _summary.Text);
+            _header.SummaryChanged();
             _startButton.Enabled = r.CanMeasure;
 
             _readinessList.BeginUpdate();
@@ -1283,14 +1282,14 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
         private void ApplyVisibility()
         {
             _header.Visible = _showHeader;
-            _kindLabel.Visible = _kindCombo.Visible = _showKindSelector;
-            _recipeLabel.Visible = _recipeCombo.Visible = _showRecipeSelector;
-            _methodLabel.Visible = _methodCombo.Visible = _showMethodSelector;
-            _stepLabel.Visible = _stepCombo.Visible = _showMethodSelector && _kind == AcousticMeasurementKind.Rvs
-                                                      && _method == RvsCalibrationMethod.ReferenceSubstitution;
-            _badge.Visible = _summary.Visible = _showBadge;
-            _startButton.Visible = _showStart;
-            _detailsButton.Visible = _showReadiness;
+            _header.SetShown(_kindLabel, _showKindSelector); _header.SetShown(_kindCombo, _showKindSelector);
+            _header.SetShown(_recipeLabel, _showRecipeSelector); _header.SetShown(_recipeCombo, _showRecipeSelector);
+            _header.SetShown(_methodLabel, _showMethodSelector); _header.SetShown(_methodCombo, _showMethodSelector);
+            bool step = _showMethodSelector && _kind == AcousticMeasurementKind.Rvs && _method == RvsCalibrationMethod.ReferenceSubstitution;
+            _header.SetShown(_stepLabel, step); _header.SetShown(_stepCombo, step);
+            _header.SetShown(_badge, _showBadge); _header.SetShown(_summary, _showBadge);
+            _header.SetShown(_startButton, _showStart);
+            _header.SetShown(_detailsButton, _showReadiness);
             _detailsButton.Text = _readinessExpanded ? "Ayrıntılar ▴" : "Ayrıntılar ▾";
 
             bool listVisible = _showReadiness && _readinessExpanded;
