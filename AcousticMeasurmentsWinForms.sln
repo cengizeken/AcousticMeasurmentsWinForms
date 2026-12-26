@@ -47,6 +47,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DisTxRxOlay", "samples\DisT
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DisTxRxOlayAyriForm", "samples\DisTxRxOlayAyriForm\DisTxRxOlayAyriForm.csproj", "{D743694A-32B8-4596-8F9E-4D862761A2CD}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ReferansSetiY1Benzetim", "samples\ReferansSetiY1Benzetim\ReferansSetiY1Benzetim.csproj", "{D2AC139D-8F60-41BD-B27A-C549D637058F}"
+EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ReferenceSetChecks", "tests\ReferenceSetChecks\ReferenceSetChecks.csproj", "{FDBA0E53-1CCD-4AFE-A790-04460487F30A}"
 EndProject
 Global
@@ -119,6 +121,10 @@ Global
 		{D743694A-32B8-4596-8F9E-4D862761A2CD}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{D743694A-32B8-4596-8F9E-4D862761A2CD}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{D743694A-32B8-4596-8F9E-4D862761A2CD}.Release|Any CPU.Build.0 = Release|Any CPU
+		{D2AC139D-8F60-41BD-B27A-C549D637058F}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D2AC139D-8F60-41BD-B27A-C549D637058F}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D2AC139D-8F60-41BD-B27A-C549D637058F}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D2AC139D-8F60-41BD-B27A-C549D637058F}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -139,6 +145,7 @@ Global
 		{75F9FE2D-FB05-490C-B72B-EB4DEB3412E7} = {379A9B67-282E-4254-B0D1-75EDA0EE1B0B}
 		{1EAAFDDA-BFC5-404D-9196-26E72E45C4EA} = {379A9B67-282E-4254-B0D1-75EDA0EE1B0B}
 		{D743694A-32B8-4596-8F9E-4D862761A2CD} = {379A9B67-282E-4254-B0D1-75EDA0EE1B0B}
+		{D2AC139D-8F60-41BD-B27A-C549D637058F} = {379A9B67-282E-4254-B0D1-75EDA0EE1B0B}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {6E35540A-C4D5-4F17-8444-988D6F936B54}

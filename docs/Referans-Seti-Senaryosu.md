@@ -303,3 +303,53 @@ HutSeriesResult sonuc = hut.Complete();
 TVR_k = 90,00 dB (konumlar arası fark 0,01 dB). Kaydı erken kesilen konum geçersiz → `Complete` engellendi → yeniden ölçülünce
 tamamlandı. HUT (sayısal, 5 dB daha duyarlı) ters sırada 3 konumda, d farkı 2 mm → her konumda M_test = −185 ±0,1 dB; 6 mm fark ve
 sette olmayan konum hata verdi; iptalde özet "Eksik". Kontrolün oturumuna dokunulmadığı denetlendi.
+
+## 13. Deneme: `samples/ReferansSetiY1Benzetim`
+
+Y1'in yerini tutan bir panel, kontrolle aynı formda. Robot, DAQ ve FTDI benzetimle çalışır (`Y1Simulator.cs`). Ölçüm akışı
+(`MainForm.cs`) gerçek Y1'de yazılacak kodun aynısıdır; yalnız `_y1.MoveTo / SendAndReceiveDaq / SendAndReceiveFtdi` çağrıları
+gerçek sürücülere gider.
+
+**Benzetimin fiziği:** hidrofon çıkışı / DAQ çıkışı = −60 dB − 20·lg d. HUT referanstan "HUT, referanstan (dB)" kadar daha
+duyarlı (varsayılan 5 dB). Beklenen sonuç: **M_test(f) = M_ref(f) + 5 dB, her konumda**.
+
+### Adımlar
+
+1. Visual Studio'da `ReferansSetiY1Benzetim` projesini başlangıç projesi yapın ve çalıştırın.
+2. Kontrolde (sol taraf) ayarları yapın:
+
+   | Yer | Ayar |
+   |---|---|
+   | Başlık | Ölçüm: **RVS** · Yöntem: **Referans hidrofon ile karşılaştırma** |
+   | Kalibrasyon Arama/Gözlem ▸ RVS Karşılaştırma Referansı | Referans hidrofonun kalibrasyon dosyası (ör. D140H) |
+   | Kalibrasyon Arama/Gözlem ▸ Güç Amfisi | İstediğiniz (sonucu etkilemez) |
+   | Kalibrasyon Arama/Gözlem ▸ Filtre / Ön Amfi | **Seçmeyin.** Benzetim referans zincirinde 20 dB (varsayılan) varsayar. |
+   | Signal Editor, RVS Tx Vp, Havuz / Konum | Her zamanki gibi; hazır olma rozeti "HAZIR" ya da "UYARILARLA HAZIR" olmalı |
+
+3. Sağ panelde konumları kontrol edin (her satır: kimlik ve d, metre). Varsayılan: K1 1.0 · K2 1.5 · K3 2.0 · K4 2.5.
+4. **"1 · Referans Seti ölç"**: her konum için çıktıda L_ref ve TVR satırları görünür. TVR bütün konumlarda yaklaşık aynı olmalı
+   (benzetimde M_ref'e bağlı sabit bir değer). Sonunda "Referans Seti kaydedildi: RS_…" ve konumlar arası TVR farkı yazılır.
+5. **"Kurulum referans setinden bu yana değişmedi"** kutusunu işaretleyin. **"2 · HUT ölç"**: her konum için M_test satırları,
+   sonunda konumlar arası özet görünür. Ortalama M_ref(f) + 5 dB olmalı.
+6. **"Kayıt klasörünü aç"**: kayıt kökü açılır. Burada şunlar olmalı:
+
+   | Yer | İçerik |
+   |---|---|
+   | `ReferenceSets\RS_…\reference-set.json` | Set: konumlar, d, L_ref, TVR, plan, kalibrasyon parmak izleri |
+   | `yyyyMMdd_HHmmss_DAQ-RVS\` (n tane) | Referans koşuları (Workbench / Offline Analysis açar) |
+   | `yyyyMMdd_HHmmss_DIG-RVS\` (n tane) | HUT koşuları |
+   | `HutSeries\HUT_D70-SN777_…_r1\hut-series.json` | HUT serisinin özeti |
+   | `HutSeries\HUT_…\K1\D70_….json` … | Konum başına hidrofon kalibrasyon dosyası (Calibration Library biçimi) |
+
+   Kayıt kökü kontrolün `RunRoot` özelliğidir; boşsa `%AppData%\PulseSweep`. Çıktının ilk satırı bu yolu yazar.
+
+### Denenebilecek hata durumları
+
+| Ne yapın | Beklenen |
+|---|---|
+| Kutuyu işaretlemeden "2 · HUT ölç" | "HUT serisi başlatılamaz: Kurulum onayı …" |
+| HUT'tan önce K2'nin d'sini 1.51 yapın | K2 için "Konum atlandı: … fark +10.0 mm > ±5.0 mm"; diğer konumlar ölçülür |
+| HUT'tan önce bir satır ekleyin: `K9 3.0` | K9 için "Konum atlandı: Bu konum sette yok …" |
+| Seri sürerken "İptal" | Referans: set kaydedilmez. HUT: ölçülen konumlar "Eksik" özetiyle kaydedilir. Kontrolün kilidi açılır. |
+| Signal Editor'da bir frekansı değiştirip "2 · HUT ölç" | "Sinyal planı farklı …" (set başka planla ölçüldü) |
+| Projektör seri numarasını değiştirip "2 · HUT ölç" | "Projektör farklı …" |
