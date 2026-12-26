@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
@@ -30,6 +31,8 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Ui
         }
 
         /// <summary>Özet bu kadar karakter genişliğinden dar kalırsa gizlenir (yazı tipiyle, dolayısıyla DPI ile ölçeklenir).</summary>
+        // İç ayar: tasarımcıda görünmez ve Designer.cs'e yazılmaz (WFO1000).
+        [Browsable(false), DefaultValue(8), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public int MinSummaryChars { get; set; } = 8;
 
         /// <summary>Bölünmeyen bir grup ekler (ör. "Ölçüm:" etiketi + kutusu).</summary>
