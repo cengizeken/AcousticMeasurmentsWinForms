@@ -1,0 +1,222 @@
+# Referans Seti ile çok konumlu yerine koyma (Y1 senaryosu)
+
+Durum: **tasarım: kararlar alındı, geliştirme başlamadı** · 2026-12-26
+Soru-cevap kaynağı: `docs/Referans-Hidrofon-ile-karsilastirma-yontemi-senaryo-sorulari.md` (Cengiz)
+Yöntem arka planı: [Yerine-Koyma-IEC-60565-1.md](Yerine-Koyma-IEC-60565-1.md)
+
+---
+
+## 1. Amaç
+
+Referans hidrofonla karşılaştırma (yerine koyma) yöntemiyle, **n farklı TX–RX mesafesinde** RVS ölçmek. Hedef, her konumda
+referans hidrofonu ve HUT'u (hydrophone under test) tek tek suya daldırıp çıkarmamak. Bunun yerine:
+
+1. Referans hidrofon bir kez daldırılır, Y1 onu n konumda gezdirir → **Referans Seti** (RS) kaydedilir.
+2. Sonra (aynı gün ya da **1 yıl içinde**) HUT daldırılır ve aynı konumlarda gezdirilir. Kaydedilmiş RS ile **her konum için
+   ayrı** bir M_test(f) hesaplanır.
+
+Aynı RS ile farklı günlerde birden fazla HUT ve aynı HUT'un tekrarları ölçülebilir.
+
+## 2. Roller
+
+| | Y1 (.NET 10 WinForms; kontrolü kendi formunda barındırır) | Kütüphane (`ReferenceCalibrationMeasurementControl`) |
+|---|---|---|
+| Başlatma | "Start Reference Calibration", "Start HUT Measurement" butonları | — |
+| Konumlandırma | Robot kolu; konum kimliği, koordinatlar, **d** | — |
+| TX | DAQ AO ile gönderir (dalgayı kütüphaneden alır) | TX dalgası (Signal Editor, RVS Tx Vp), PA denetimi |
+| RX | Referans: **DAQ AI**. HUT: **FTDI** (sayısal hidrofon). | — |
+| Hesap | — | L, M_test,k, TVR_k, denetimler, eşleştirme |
+| Kayıt, gösterim | Sonucu kendi ekranında gösterir | Koşu klasörleri, Referans Seti, Kalibrasyon Arama'da gösterim, sonuç dosyaları |
+
+İkisi aynı süreçte çalışır; haberleşme metot çağrılarıyla yapılır (§7), ayrı bir protokol yoktur.
+
+## 3. Kavramlar
+
+| Kavram | Tanım |
+|---|---|
+| **Konum (k)** | Y1'in verdiği kimlik (ör. `K3`), d (m) ve isteğe bağlı koordinatlar. Projektör ve hidrofon havuzun ortasında; konumlar arasında yalnız d değişir. **d'nin kaynağı Y1'dir.** Havuz / Konum sekmesi yalnız yankısız süre (EFZ) denetimi için kullanılır. |
+| **Referans Ölçümü (RO)** | Referans hidrofonun bir konumdaki koşusu (C:\Repos biçiminde koşu klasörü, `…_DAQ-RVS`). |
+| **Referans Seti (RS)** | Aynı referans hidrofon, projektör, sinyal planı ve zincirle alınmış n RO'dan oluşan küme. Kimliği: referans hidrofon (model, SN, kalibrasyon dosyası) · projektör (ad, SN) · sinyal planı · PA / Filtre kalibrasyonları · konum listesi · tarih · su sıcaklığı. **Gerçek kalibrasyon dosyalarından ayrı bir türdür.** |
+| **HUT Serisi** | Bir RS'e bağlı, tek bir HUT'un bir ya da daha çok konumda ölçümü. Her konum kendi RO'su ile eşleşir. Etiket: HUT adı, SN, tarih, tekrar no. |
+
+Farklı frekanslarla ya da farklı mesafelerle alınmış referans ölçümleri **farklı Referans Setleri** olur; ayırt edilebilirliği
+setin kimliği sağlar.
+
+## 4. Akış
+
+### 4.1 Referans Seti oluşturma (Y1: "Start Reference Calibration")
+
+```mermaid
+sequenceDiagram
+    participant Y as Y1
+    participant L as Kütüphane
+    Y->>L: BeginReferenceSet(etiket, projektör)
+    Note over L: ayarlar dondurulur, kontrol kilitlenir, zincir = DAQ AI
+    L-->>Y: TX dalgası (örnekler, fs)
+    loop her konum k
+        Y->>Y: robot → k
+        Y->>Y: DAQ AO TX, DAQ AI RX
+        Y->>L: AddPosition(k, d, TxRxData)
+        L-->>Y: PositionResult (L_ref, TVR_k, geçerli mi)
+    end
+    Y->>L: Complete()
+    Note over L: tüm konumlar tam geçerli → RS kaydedilir; değilse tamamlanmaz
+```
+
+- Bir konumda **herhangi bir frekans** geçersizse set **tamamlanamaz**. Y1 o konumu yeniden ölçer (`AddPosition` aynı konum için
+  yeniden çağrılınca yeni ölçüm eskisinin yerine geçer). Böylece kaydedilen her RS eksiksizdir.
+- Seri yarıda kesilirse RS kaydedilmez.
+
+### 4.2 HUT serisi (Y1: "Start HUT Measurement")
+
+```mermaid
+sequenceDiagram
+    participant Y as Y1
+    participant L as Kütüphane
+    Note over L: Kalibrasyon Arama'da RS seçilir (seçilmezse son tamamlanan RS)
+    Y->>L: BeginHutSeries(RS, HUT etiketi, HUT kazanç ayarı)
+    Note over L: set denetimleri (§6) · zincir = sayısal (FTDI)
+    L-->>Y: TX dalgası (RS ile aynı plan)
+    loop seçilen konumlar (sıra serbest: kn → k0 da olur)
+        Y->>Y: robot → k · DAQ AO TX · FTDI RX
+        Y->>L: AddPosition(k, d, TxRxData)
+        Note over L: RO(k) ile eşleştir · d toleransı · M_test,k
+        L-->>Y: PositionResult (frekans, M_test,k, geçerli mi)
+    end
+    Y->>L: Complete()
+    L-->>Y: HutSeriesResult (konum başına M_test, dosyalar, özet)
+```
+
+- HUT, setteki konumların **bir kısmında** ölçülebilir. Sette olmayan bir konum hata verir.
+- Seri yarıda kesilirse ölçülen konumlar kaydedilir, seri "eksik" olarak işaretlenir.
+- **Doğrulama ölçümü yoktur** (karar: gerek yok). Gerektiğinde referans seti yeniden ölçülür; daldırıldıktan sonra 4–5 konum
+  kısa sürer.
+
+## 5. Hesap
+
+Her koşuda L = 20·lg(U_hidrofon / V_sürüş). Burada U_hidrofon, o koşunun kendi RX kazancıyla düzeltilmiş hidrofon çıkışıdır.
+
+| Koşu | RX zinciri | RX kazancı |
+|---|---|---|
+| RO (referans) | DAQ AI | Filtre / Ön Amfi kalibrasyonu |
+| HUT | FTDI, sayısal hidrofon; veriler **volt** olarak gelir | `RxInputGainDb` = HUT kazanç ayarı (ölçümlerde **0 dB**) |
+
+```
+M_test,k(f) = M_ref(f) + (L_HUT,k(f) − L_ref,k(f))          (d birbirini götürür)
+TVR_k(f)    = L_ref,k(f) − M_ref(f) + 20·lg d_k               (yalnız gösterim ve denetim)
+```
+
+- **HUT sayısal hidrofon:** Sonuç, HUT'un iç elektroniği dahil duyarlılığıdır (V/µPa, kazanç ayarı 0 dB iken). Kazanç ayarı
+  seriye yazılır; ayar 0 dB'den farklıysa sonuçta açıkça belirtilir.
+- **Zincirler farklı:** RO DAQ AI ile, HUT FTDI ile ölçüldüğü için zincirler L farkında birbirini götürmez. Filtre / Ön Amfi
+  kalibrasyonu sonuca doğrudan girer, belirsizlik bütçesine eklenir.
+- **TVR_k tutarlılığı:** Uzak alanda ve yansıma yokken bütün konumlarda TVR_k aynı olmalı. RS tamamlanırken konumlar arası en
+  büyük fark raporlanır. Bu bir kalite göstergesidir, engel değildir.
+
+## 6. Denetimler
+
+| Denetim | Ne zaman | Davranış |
+|---|---|---|
+| RS'de geçersiz frekans | RS `Complete` | **Engel**: set tamamlanmaz |
+| RS yaşı > 1 yıl | HUT `Begin` | **Engel** |
+| Projektör farklı | HUT `Begin` | **Engel** |
+| Sinyal planı farklı (frekans, PW, PRI, Vp) | HUT `Begin` | **Engel**. HUT frekansları RS frekansları içinde olmalı. |
+| Konum RS'te yok | HUT `AddPosition` | **Engel** (o konum için hata) |
+| \|d_HUT − d_RO\| > 5 mm | HUT `AddPosition` | **Engel** (o konum için hata) |
+| Gönderilen TX kontrolün dalgasıyla aynı değil | her `AddPosition` | **Engel** (mevcut TX denetimi, `TxCheck = Strict`) |
+| Su sıcaklığı farkı > 2 °C | HUT `Begin` | Uyarı |
+| PA kalibrasyonu RS'ten farklı | HUT `Begin` | Uyarı |
+| Referans hidrofon kalibrasyon dosyası değişti | HUT `Begin` | Uyarı (mevcut) |
+| HUT kazanç ayarı ≠ 0 dB | HUT `Begin` | Uyarı (sonuca yazılır) |
+
+Eşikler (1 yıl, 5 mm, 2 °C) ayarlanabilir olacak; değerler başlangıç değeridir.
+
+**Bilinen sınır:** Yazılım, aradaki sürede kurulumun değiştiğini (projektörün söküp takılması, robotun yeniden ayarlanması)
+kendisi algılayamaz. HUT serisi başlarken "kurulum RS'ten bu yana değişmedi" onayı istenecek. Kurulum değiştiyse RS
+Kalibrasyon Arama'dan "geçersiz" işaretlenir ve yeni bir set ölçülür.
+
+## 7. API taslağı (adlar kesinleşmedi)
+
+```csharp
+// Y1: "Start Reference Calibration"
+ReferenceSetSeries rs = control.BeginReferenceSet(new ReferenceSetStart
+{
+    Label = "D140H SN57771 · havuz-ortası",
+    ProjectorName = "D11", ProjectorSerial = "50923",
+    WaterTemperatureC = 18.4                  // null = Havuz / Konum sekmesindeki değer
+});
+foreach (var k in konumlar)
+{
+    robot.MoveTo(k);
+    TxRxData data = y1.SendAndReceiveDaq(rs.TxSamples, rs.TxSampleRateHz);   // DAQ AO + DAQ AI
+    PositionResult r = rs.AddPosition(k.Id, k.DistanceM, data);              // aynı konum tekrar → yerine geçer
+    y1.Show(r);
+}
+ReferenceSet set = rs.Complete();             // eksik / geçersiz konum varsa hata, kaydedilmez
+
+// Y1: "Start HUT Measurement"
+HutSeries hut = control.BeginHutSeries(new HutSeriesStart
+{
+    ReferenceSet = null,                      // null = Kalibrasyon Arama'da seçili, yoksa son tamamlanan RS
+    HutLabel = "D70 SN777", Repeat = 1,
+    HutGainDb = 0,                            // HUT kazanç ayarı
+    SetupUnchangedConfirmed = true            // §6 bilinen sınır
+});
+foreach (var k in seçilenKonumlar)            // sıra serbest
+{
+    robot.MoveTo(k);
+    TxRxData data = y1.SendAndReceiveFtdi(hut.TxSamples, hut.TxSampleRateHz);  // DAQ AO + FTDI
+    PositionResult r = hut.AddPosition(k.Id, k.DistanceM, data);              // M_test,k
+    y1.Show(r);
+}
+HutSeriesResult sonuc = hut.Complete();
+```
+
+- `Begin…` çağrısı ayarları dondurur (`GetContext()`), kontrolü kilitler, RX zinciri türünü serinin türünden belirler
+  (referans: DAQ AI, HUT: sayısal). Kontrolün `DigitalRxSensor` ayarı seri sürerken kullanılmaz.
+- `AddPosition` her konumun sonucunu hemen döner; hesap `RvsMeasurementFlow`'un mevcut adımlarıyla yapılır.
+- Bütün metotlar UI iş parçacığında çağrılır. `AddPosition` uzun sürerse `AddPositionAsync` de olacak.
+
+## 8. Saklama ve gösterim
+
+```
+<RunRoot>\
+  20270110_101500_DAQ-RVS\          ← RO K1 (normal koşu klasörü; Workbench / Offline Analysis açar)
+  20270110_101630_DAQ-RVS\          ← RO K2 …
+  ReferenceSets\
+    RS_D140H-SN57771_D11-SN50923_20270110_101500\
+      reference-set.json           ← kimlik, konumlar (k, d, koordinat, RO klasörü), L_ref, TVR_k, tutarlılık, durum
+  20270201_093000_DIG-RVS\          ← HUT K1 …
+  HutSeries\
+    HUT_D70-SN777_20270201_093000_r1\
+      hut-series.json              ← RS bağlantısı, konum başına M_test, uyarılar, özet
+      *.json                       ← konum başına hidrofon kalibrasyon dosyası (Calibration Library biçimi)
+```
+
+**Kalibrasyon Arama/Gözlem:**
+- Yeni bir "Referans Setleri" grubu; gerçek kalibrasyon dosyalarıyla karışmaz.
+- Setin bilgileri listelenir: tarih, referans hidrofon, projektör, konumlar, geçerlilik süresi, durum.
+- Seçilince her konum için **L_ref** ve **TVR_k** eğrileri ile konumlar arası TVR tutarlılığı çizilir.
+- "Bu seti HUT ölçümünde kullan" seçimi ve "geçersiz işaretle" eylemi buradan yapılır.
+
+**Sonuç:** Her konum için ayrı M_test,k(f) dosyası, ayrıca bir özet. Özette konumlar arası ortalama ve saçılım yalnız bilgi
+olarak yer alır.
+
+## 9. Kabul ölçütleri (benzetimle)
+
+1. Konumlar arası d farklı (ör. 1,0 / 1,5 / 2,0 / 2,5 m), referans −190 dB, HUT −185 dB: her konumda M_test,k = −185 ±0,05 dB.
+2. RO DAQ AI ile (Filtre 20 dB), HUT FTDI ile (kazanç 0 dB) ölçülünce sonuç yine −185 dB.
+3. HUT serisi RS'teki konumların yalnız bir kısmında ve ters sırada ölçülünce eşleştirme doğru.
+4. Engeller (§6): her biri için doğru mesaj; engelde koşu, sonuç ya da set kaydedilmez.
+5. RS'te bir konumda tek frekans geçersizse `Complete` hata verir; konum yeniden ölçülünce tamamlanır.
+6. RS diske yazılıp uygulama yeniden açıldıktan sonra (1 yıl içi tarih) HUT serisi aynı sonucu verir.
+7. Kalibrasyon Arama'da set ve eğriler görünür; gerçek kalibrasyon listesinde görünmez.
+
+## 10. Geliştirme planı (PR'lar)
+
+| PR | Kapsam |
+|---|---|
+| 1 | Measurement.Core: `ReferenceSet` modeli, `reference-set.json` okuma / yazma, eşleştirme ve denetimler (UI'sız, testli) |
+| 2 | Seri API'si: `BeginReferenceSet` / `BeginHutSeries`, `AddPosition`, `Complete`; seri başına RX zinciri; konum başına M_test ve dosyalar |
+| 3 | Kalibrasyon Arama: "Referans Setleri" grubu, L_ref / TVR_k çizimi, seçim ve geçersiz işaretleme |
+| 4 | Örnek proje (Y1 benzetimi: robot + DAQ + sayısal hidrofon) ve rehber bölümü |
