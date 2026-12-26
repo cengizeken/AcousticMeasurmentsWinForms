@@ -105,7 +105,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
             if (ctx == null) throw new ArgumentNullException(nameof(ctx));
             if (data == null) throw new ArgumentNullException(nameof(data));
             options ??= new RvsFlowOptions();
-            if (!ctx.CanMeasure) throw new InvalidOperationException("Ölçüme hazır değil:\n" + ctx.Validation.ToText());
+            if (!options.SkipReadinessCheck && !ctx.CanMeasure) throw new InvalidOperationException("Ölçüme hazır değil:\n" + ctx.Validation.ToText());
             var pkg = ctx.TxPackage ?? throw new InvalidOperationException("TX dalgası üretilemedi (Signal Editor / RVS Tx Vp).");
             ct.ThrowIfCancellationRequested();
 
@@ -332,6 +332,12 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
 
         /// <summary>Analizden hemen önce kurulumu değiştirmek için (ör. frekansa bağlı sensör kazancı: <c>s => s.Calibrations.RxChain = curve</c>).</summary>
         public Action<MeasurementSetup>? ConfigureSetup { get; set; }
+
+        /// <summary>
+        /// Seriler (Referans Seti / HUT) hazır olma denetimini kendileri yapar: kontrolün yerine koyma OTURUMU kalemleri
+        /// (Adım 1 / 2 durumu) seriyle ilgisizdir. Yalnız kütüphane içinden.
+        /// </summary>
+        internal bool SkipReadinessCheck { get; set; }
     }
 
     /// <summary>Dış TX dizisinin denetimi.</summary>

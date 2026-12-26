@@ -5,6 +5,7 @@ using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
 using AcousticMeasurements.Measurement;
+using AcousticMeasurements.Measurement.ReferenceSets;
 using AcousticMeasurements.Measurement.Substitution;
 using AcousticMeasurements.Measurement.Testing;
 using AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Ui;
@@ -284,6 +285,78 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
         /// <summary>İsteğe bağlı log alıcısı (LogMessage olayına ek olarak).</summary>
         [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public ILogSink LogSink { get; set; } = NullLogSink.Instance;
+
+        // ── Çok konumlu yerine koyma serileri (docs/Referans-Seti-Senaryosu.md) ──────────────────────
+
+        private RvsMeasurementSeries? _series;
+        private bool _enabledBeforeSeries = true;
+
+        /// <summary>Bir Referans Seti ya da HUT serisi sürüyor (kontrol kilitli).</summary>
+        [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public bool IsSeriesActive => _series != null;
+
+        /// <summary>Süren seri; yoksa null.</summary>
+        [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public RvsMeasurementSeries? ActiveSeries => _series;
+
+        /// <summary>Referans Setlerinin deposu (&lt;RunRoot&gt;\ReferenceSets).</summary>
+        public ReferenceSetStore GetReferenceSetStore() =>
+            new ReferenceSetStore(AcousticMeasurements.Ui.SweepCommon.Services.MeasurementRunStore.ResolveRoot(string.IsNullOrWhiteSpace(_runRoot) ? null : _runRoot));
+
+        /// <summary>
+        /// Referans Seti serisini başlatır (Y1 "Start Reference Calibration"). Ayarlar bu anda dondurulur, kontrol kilitlenir.
+        /// Gereken: Ölçüm RVS, Yöntem referans hidrofonla karşılaştırma, referans hidrofon kalibrasyonu yüklü, TX dalgası hazır.
+        /// RX DAQ AI'dan (DigitalRxSensor ayarı seri boyunca kullanılmaz). UI iş parçacığında çağırın.
+        /// </summary>
+        public ReferenceSetSeries BeginReferenceSet(ReferenceSetSeriesStart start)
+        {
+            if (start == null) throw new ArgumentNullException(nameof(start));
+            EnsureNoSeries();
+            var ctx = GetContext();
+            RvsMeasurementSeries.CheckContext(ctx);
+            var series = new ReferenceSetSeries(ctx, start, EndSeries);
+            StartSeries(series);
+            return series;
+        }
+
+        /// <summary>
+        /// HUT serisini başlatır (Y1 "Start HUT Measurement"). Set denetimleri burada yapılır; engel varsa
+        /// <see cref="ReferenceSetException"/>. RX sayısal (FTDI). UI iş parçacığında çağırın.
+        /// </summary>
+        public HutSeries BeginHutSeries(HutSeriesStart start)
+        {
+            if (start == null) throw new ArgumentNullException(nameof(start));
+            EnsureNoSeries();
+            var ctx = GetContext();
+            RvsMeasurementSeries.CheckContext(ctx);
+            var set = start.ReferenceSet ?? GetReferenceSetStore().Latest()
+                      ?? throw new InvalidOperationException("Kullanılabilir Referans Seti yok (geçerli ve süresi dolmamış). Önce bir referans seti ölçün.");
+            var check = HutSeries.Check(ctx, set, start);
+            if (check.IsBlocked) throw new ReferenceSetException("HUT serisi başlatılamaz.", check.Issues);
+            var series = new HutSeries(ctx, set, start, check, EndSeries);
+            StartSeries(series);
+            return series;
+        }
+
+        private void EnsureNoSeries()
+        {
+            if (_series != null) throw new InvalidOperationException("Bir seri zaten sürüyor; önce Complete ya da Cancel çağırın.");
+        }
+
+        private void StartSeries(RvsMeasurementSeries series)
+        {
+            _series = series;
+            _enabledBeforeSeries = Enabled;
+            Enabled = false;                                             // seri boyunca ayarlar değişmesin
+        }
+
+        private void EndSeries(RvsMeasurementSeries series)
+        {
+            if (!ReferenceEquals(_series, series)) return;
+            _series = null;
+            void Unlock() { if (!IsDisposed) Enabled = _enabledBeforeSeries; }
+            if (IsHandleCreated && InvokeRequired) BeginInvoke((Action)Unlock); else Unlock();
+        }
 
         /// <summary>Ölçüm için gereken her şeyin anlık görüntüsü (değerlendirme o an yenilenir).</summary>
         public RvsCalibrationContext GetContext()
