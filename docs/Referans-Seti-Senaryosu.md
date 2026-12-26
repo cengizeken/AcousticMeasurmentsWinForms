@@ -1,6 +1,6 @@
 # Referans Seti ile çok konumlu yerine koyma (Y1 senaryosu)
 
-Durum: **PR 1 (model, kayıt, denetimler) ve PR 2 (seri API'si) tamam · PR 3–4 bekliyor** · 2026-12-26
+Durum: **PR 1 (model, kayıt, denetimler), PR 2 (seri API'si) ve PR 3 (Kalibrasyon Arama ▸ Referans Setleri) tamam · PR 4 bekliyor** · 2026-12-26
 Soru-cevap kaynağı: `docs/Referans-Hidrofon-ile-karsilastirma-yontemi-senaryo-sorulari.md` (Cengiz)
 Yöntem arka planı: [Yerine-Koyma-IEC-60565-1.md](Yerine-Koyma-IEC-60565-1.md)
 
@@ -218,8 +218,8 @@ olarak yer alır.
 |---|---|
 | 1 ✓ | Measurement.Core: `ReferenceSet` modeli, `reference-set.json` okuma / yazma, eşleştirme ve denetimler (UI'sız, testli). Bkz. §11. |
 | 2 ✓ | Seri API'si: `BeginReferenceSet` / `BeginHutSeries`, `AddPosition`, `Complete`; seri başına RX zinciri; konum başına M_test ve dosyalar. Bkz. §12. |
-| 3 | Kalibrasyon Arama: "Referans Setleri" grubu, L_ref / TVR_k çizimi, seçim ve geçersiz işaretleme |
-| 4 | Örnek proje (Y1 benzetimi: robot + DAQ + sayısal hidrofon) ve rehber bölümü |
+| 3 ✓ | Kalibrasyon Arama: "Referans Setleri" grubu, L_ref / TVR_k çizimi, seçim ve geçersiz işaretleme. Bkz. §14. |
+| 4 | Örnek proje ✓ (`samples/ReferansSetiY1Benzetim`, §13) ve rehber bölümü |
 
 ## 11. PR 1: yapılanlar (Measurement.Core, `AcousticMeasurements.Measurement.ReferenceSets`)
 
@@ -353,3 +353,56 @@ duyarlı (varsayılan 5 dB). Beklenen sonuç: **M_test(f) = M_ref(f) + 5 dB, her
 | Seri sürerken "İptal" | Referans: set kaydedilmez. HUT: ölçülen konumlar "Eksik" özetiyle kaydedilir. Kontrolün kilidi açılır. |
 | Signal Editor'da bir frekansı değiştirip "2 · HUT ölç" | "Sinyal planı farklı …" (set başka planla ölçüldü) |
 | Projektör seri numarasını değiştirip "2 · HUT ölç" | "Projektör farklı …" |
+
+## 14. PR 3: Kalibrasyon Arama ▸ "Referans Setleri" sekmesi
+
+Kalibrasyon Arama/Gözlem'de rol sekmelerinden sonra **"Referans Setleri"** sekmesi var. Sekme yalnız **RVS + Referans hidrofon
+ile karşılaştırma** yönteminde görünür. Gizlemek için `ShowReferenceSetsTab = false` yapın. Setler `<RunRoot>\ReferenceSets`
+altındadır ve gerçek kalibrasyon dosyalarının listesine girmez.
+
+| Bölge | İçerik |
+|---|---|
+| Üst | Kayıt yeri · **HUT serisinde kullanılacak set** (seçili ya da otomatik, en yeni geçerli) · düğmeler |
+| Liste | ✓ (HUT'ta kullanılacak) · Durum (Geçerli, *n* gün kaldı / Süresi doldu / Geçersiz: neden / Okunamadı) · Tamamlandı · Referans hidrofon · Projektör · Konumlar · Frekanslar · TVR farkı · Geçerlilik · Kimlik |
+| Grafik | Seçili set için **L_ref** ya da **TVR_k** (konum başına bir eğri) veya **konumlar arası TVR farkı**. Log frekans ekseni seçilebilir. |
+| Ayrıntı | Kimlik, durum, cihazlar, kalibrasyon parmak izleri, sinyal planı, su, tutarlılık, konum başına d / koordinat / koşu klasörü |
+
+| Düğme | Ne yapar |
+|---|---|
+| Yenile | Listeyi diskten yeniden okur. Sekmeye girince, RunRoot değişince ve bir Referans Seti serisi bitince kendiliğinden yenilenir. |
+| HUT ölçümünde bunu kullan (ya da çift tık) | Seçimi kaydeder (kalıcı). Kullanılamayan bir set seçilirse önce uyarır; HUT serisi o setle başlamaz. |
+| Otomatik (en yeni geçerli) | Seçimi kaldırır: HUT serisi kullanılabilir en yeni seti alır (PR 2'deki davranış). |
+| Geçersiz işaretle… | Neden sorulur ("Kurulum değişti." önerilir); set HUT serisinde kullanılamaz. |
+| Geçerli yap | Yanlışlıkla geçersiz işaretlenen seti geri alır. |
+| Klasörü aç | Setin klasörünü Explorer'da açar. |
+
+**HUT serisinde hangi set kullanılır:**
+
+1. `HutSeriesStart.ReferenceSet` doluysa o set.
+2. Boşsa sekmede seçili set. Süresi dolmuş ya da geçersiz olsa da bu set alınır; HUT denetimleri (`RS_EXPIRED` / `RS_INVALIDATED`)
+   seriyi engeller ve neden mesajda yazar. Seçili set diskte yoksa `InvalidOperationException` atılır.
+3. Seçim yoksa kullanılabilir en yeni set.
+
+**Host için API:**
+
+```csharp
+control.SelectedReferenceSetId = "RS_D140H-SN57771_D11-SN50923_20270110_101500";  // null = otomatik
+control.ReferenceSetSelectionChanged += (s, e) => { /* … */ };
+ReferenceSet? set = control.GetSelectedReferenceSet();      // BeginHutSeries'in kullanacağı set
+control.ReferenceSets.Reload();                              // panel (ReferenceSetBrowserPanel)
+control.ShowReferenceSetsTab = false;                        // sekmeyi gizle
+```
+
+Mantık Measurement.Core'dadır, UI'sızdır ve testlidir: `ReferenceSetView` (durum, liste satırları, eğriler, ayrıntı, `Resolve`;
+`tests/ReferenceSetChecks` "Görünüm" bölümü). `CalibrationBrowserControl`'a host sekmesi için `AddCustomTab` /
+`SetCustomTabVisible` / `SelectCustomTab` eklendi. Ek sekme seçiliyken kalıcı "seçili rol" kaydı değişmez.
+
+**Deneme (`samples/ReferansSetiY1Benzetim`):**
+
+1. "1 · Referans Seti ölç" ile iki set ölçün (iki ölçüm arasında projektörü değiştirmeyin).
+2. Kalibrasyon Arama/Gözlem ▸ Referans Setleri: iki set listelenir; üstte "otomatik, en yeni geçerli → (yeni set)" yazar.
+   TVR_k, L_ref ve TVR farkı grafiklerini deneyin.
+3. Eski seti seçip "HUT ölçümünde bunu kullan" deyin, listede ✓ görünür. "2 · HUT ölç" bu setle ölçer: çıktıdaki ve
+   `hut-series.json`'daki set kimliği eski settir.
+4. Eski seti "Geçersiz işaretle…" ile işaretleyin. "2 · HUT ölç" → "HUT serisi başlatılamaz … Set geçersiz işaretlenmiş: …".
+5. "Geçerli yap" ya da "Otomatik (en yeni geçerli)" ile geri dönün. Uygulamayı kapatıp açın: seçim korunur.

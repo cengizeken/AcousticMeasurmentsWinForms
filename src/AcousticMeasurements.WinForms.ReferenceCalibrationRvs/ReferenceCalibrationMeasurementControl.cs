@@ -80,6 +80,10 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
         private readonly SubstitutionPanel _subPanel;
         private SubstitutionSession? _session;
         private bool _showSubstitutionTab = true;
+        private bool _showReferenceSetsTab = true;
+        private readonly ReferenceSetBrowserPanel _refSets;
+        private readonly TabPage _refSetsPage;
+        private string? _selectedReferenceSetId;
         private readonly TabPage _testPage;
         private readonly TestSettingsControl _test;
         private bool _showTestTab = true;
@@ -183,6 +187,14 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
             _txVpPage.Controls.Add(_txVp);
             _calibrationPage = new TabPage("Kalibrasyon Arama/Gözlem");
             _calibrationPage.Controls.Add(_calibration);
+            // Referans Setleri: Kalibrasyon Arama'da ayrı sekme (gerçek kalibrasyon dosyalarıyla karışmaz).
+            _refSets = new ReferenceSetBrowserPanel { Dock = DockStyle.Fill, StoreProvider = GetReferenceSetStore };
+            _refSets.Log = (warn, msg) => Log(warn ? LogLevel.Warning : LogLevel.Info, msg);
+            _refSets.SelectedIdChanged += OnReferenceSetSelectionChanged;
+            _refSetsPage = new TabPage("Referans Setleri") { UseVisualStyleBackColor = true };
+            _refSetsPage.Controls.Add(_refSets);
+            _refSetsPage.Enter += (s, e) => { if (_initialized) _refSets.Reload(); };
+            _calibration.AddCustomTab(_refSetsPage);
             _signalPage = new TabPage("Signal Editor");
             _signalPage.Controls.Add(_signal);
             _pool = new PoolGeometryControl { Dock = DockStyle.Fill };
@@ -329,7 +341,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
             EnsureNoSeries();
             var ctx = GetContext();
             RvsMeasurementSeries.CheckContext(ctx);
-            var set = start.ReferenceSet ?? GetReferenceSetStore().Latest()
+            var set = start.ReferenceSet ?? GetSelectedReferenceSet()
                       ?? throw new InvalidOperationException("Kullanılabilir Referans Seti yok (geçerli ve süresi dolmamış). Önce bir referans seti ölçün.");
             var check = HutSeries.Check(ctx, set, start);
             if (check.IsBlocked) throw new ReferenceSetException("HUT serisi başlatılamaz.", check.Issues);
@@ -354,7 +366,13 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
         {
             if (!ReferenceEquals(_series, series)) return;
             _series = null;
-            void Unlock() { if (!IsDisposed) Enabled = _enabledBeforeSeries; }
+            bool newSet = series is ReferenceSetSeries;
+            void Unlock()
+            {
+                if (IsDisposed) return;
+                Enabled = _enabledBeforeSeries;
+                if (newSet) { try { _refSets.Reload(); } catch { } }       // yeni set listede görünsün
+            }
             if (IsHandleCreated && InvokeRequired) BeginInvoke((Action)Unlock); else Unlock();
         }
 
@@ -436,6 +454,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
                         if (st.SummaryStripItems.HasValue) _strip.Items = st.SummaryStripItems.Value;
                     }
                     if (st.RecipeKey != null) { _recipeKey = RecipeCatalog.IsDefaultKey(st.RecipeKey) ? "" : st.RecipeKey; _recipeDirty = true; }
+                    if (_selectedReferenceSetId == null && !string.IsNullOrWhiteSpace(st.ReferenceSetId)) SetSelectedReferenceSetSilently(st.ReferenceSetId);
                 }
             }
             _session = PersistState ? SubstitutionSession.Load(StateKey) : new SubstitutionSession();
@@ -454,6 +473,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
             ApplyVisibility();
 
             _calibration.Start();
+            _refSets.Reload();
             _subPanel.CalibrationRootFolder = _calibration.RootFolder;
             _subPanel.RunRoot = _runRoot;
             _signal.Start();
@@ -653,7 +673,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
         [Category("Ölçüm"), DefaultValue("")]
         [Description("Koşu klasörlerinin kökü (GetContext().SaveRun). Boş = C:\\Repos varsayılanı (%AppData%\\PulseSweep) — " +
                      "Workbench 'Kayıtlar' sekmesi ve Offline Analysis aynı yeri görür.")]
-        public string RunRoot { get => _runRoot; set { _runRoot = value?.Trim() ?? ""; _subPanel.RunRoot = _runRoot; } }
+        public string RunRoot { get => _runRoot; set { _runRoot = value?.Trim() ?? ""; _subPanel.RunRoot = _runRoot; if (_initialized) _refSets.Reload(); } }
 
         /// <summary>Çözülmüş analiz yöntemi (son değerlendirmedeki).</summary>
         [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
@@ -728,6 +748,49 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
         /// <summary>Test Ayarları kontrolü (ürün, Ölçüm Bilgileri, cihazlar, kriterler, son değerlendirme).</summary>
         [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public TestSettingsControl TestSettings => _test;
+
+        [Category("Görünüm"), DefaultValue(true), Description("Kalibrasyon Arama/Gözlem ▸ 'Referans Setleri' sekmesi (yalnız RVS + referans hidrofonla karşılaştırma yönteminde görünür): " +
+                     "kayıtlı setler, L_ref / TVR_k eğrileri, HUT serisinde kullanılacak setin seçimi, geçersiz işaretleme.")]
+        public bool ShowReferenceSetsTab { get => _showReferenceSetsTab; set { _showReferenceSetsTab = value; ApplyVisibility(); } }
+
+        /// <summary>Referans Setleri paneli (Kalibrasyon Arama/Gözlem ▸ Referans Setleri).</summary>
+        [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public ReferenceSetBrowserPanel ReferenceSets => _refSets;
+
+        /// <summary>
+        /// HUT serisinde kullanılacak Referans Setinin kimliği (Kalibrasyon Arama ▸ Referans Setleri'nden seçilir, kalıcı).
+        /// null = kullanılabilir en yeni set. <see cref="HutSeriesStart.ReferenceSet"/> doluysa o kullanılır.
+        /// </summary>
+        [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public string? SelectedReferenceSetId
+        {
+            get => _selectedReferenceSetId;
+            set => _refSets.SelectedId = value;          // olay OnReferenceSetSelectionChanged'e gelir
+        }
+
+        /// <summary><see cref="SelectedReferenceSetId"/> değişti (kullanıcı ya da kod).</summary>
+        [Category("Ölçüm"), Description("HUT serisinde kullanılacak Referans Seti seçimi değişti.")]
+        public event EventHandler? ReferenceSetSelectionChanged;
+
+        /// <summary>
+        /// HUT serisinde kullanılacak set: seçili set (kullanılabilir olmasa da; HUT denetimleri engeller) ya da kullanılabilir
+        /// en yeni set; yoksa null. Seçili set diskte yoksa <see cref="InvalidOperationException"/>.
+        /// </summary>
+        public ReferenceSet? GetSelectedReferenceSet() => ReferenceSetView.Resolve(GetReferenceSetStore(), _selectedReferenceSetId);
+
+        private void SetSelectedReferenceSetSilently(string id)
+        {
+            _refSets.SelectedIdChanged -= OnReferenceSetSelectionChanged;
+            try { _refSets.SelectedId = id; _selectedReferenceSetId = _refSets.SelectedId; }
+            finally { _refSets.SelectedIdChanged += OnReferenceSetSelectionChanged; }
+        }
+
+        private void OnReferenceSetSelectionChanged(object? sender, EventArgs e)
+        {
+            _selectedReferenceSetId = _refSets.SelectedId;
+            SaveOwnState();
+            ReferenceSetSelectionChanged?.Invoke(this, EventArgs.Empty);
+        }
 
         [Category("Görünüm"), DefaultValue(true), Description("'Yerine Koyma' sekmesi (yalnız RVS + yerine koyma yönteminde görünür).")]
         public bool ShowSubstitutionTab { get => _showSubstitutionTab; set { _showSubstitutionTab = value; ApplyVisibility(); } }
@@ -974,7 +1037,8 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
                 ShowSummaryStrip = _stripTouched ? _showStrip : (bool?)null,
                 SummaryStripStyle = _stripTouched ? _strip.StripStyle : (SummaryStripStyle?)null,
                 SummaryStripItems = _stripTouched ? _strip.Items : (SummaryItems?)null,
-                RecipeKey = string.IsNullOrWhiteSpace(_recipeKey) ? RecipeCatalog.DefaultKey : _recipeKey
+                RecipeKey = string.IsNullOrWhiteSpace(_recipeKey) ? RecipeCatalog.DefaultKey : _recipeKey,
+                ReferenceSetId = _selectedReferenceSetId
             }.Save(StateKey);
         }
 
@@ -1383,6 +1447,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
                 if (_showSignalTab) wanted.Add(_signalPage);
                 if (_showPoolTab) wanted.Add(_poolPage);
                 if (_showSubstitutionTab && IsSubstitution) wanted.Add(_subPage);
+                _calibration.SetCustomTabVisible(_refSetsPage, _showReferenceSetsTab && IsSubstitution);
                 if (_showTestTab) wanted.Add(_testPage);
                 bool same = _tabs.TabPages.Count == wanted.Count && wanted.Select((p, i) => _tabs.TabPages[i] == p).All(x => x);
                 if (!same)

@@ -43,6 +43,8 @@ namespace AcousticMeasurements.WinForms.Calibration
         private readonly Dictionary<CalibrationRole, CalibrationRoleTabPanel> _panels = new Dictionary<CalibrationRole, CalibrationRoleTabPanel>();
         private readonly Dictionary<CalibrationRole, TabPage> _pages = new Dictionary<CalibrationRole, TabPage>();
         private readonly Dictionary<CalibrationRole, CalibrationRoleTabOptions> _roleOptions = new Dictionary<CalibrationRole, CalibrationRoleTabOptions>();
+        private readonly List<TabPage> _customPages = new List<TabPage>();
+        private readonly HashSet<TabPage> _hiddenCustomPages = new HashSet<TabPage>();
         private readonly Dictionary<CalibrationRole, SummarySegment> _summary = new Dictionary<CalibrationRole, SummarySegment>();
         private readonly HashSet<CalibrationRole> _unrestored = new HashSet<CalibrationRole>();
         private CalibrationBrowserState _state = new CalibrationBrowserState();
@@ -420,6 +422,32 @@ namespace AcousticMeasurements.WinForms.Calibration
 
         private bool _applyingVisibility;
 
+        /// <summary>
+        /// Rol sekmelerinden sonra host'un kendi sekmesini ekler (ör. birleşik kontrolün "Referans Setleri" sekmesi).
+        /// Sekme kalıcı durumda saklanmaz; seçili rol sekmesi kaydı etkilenmez.
+        /// </summary>
+        public void AddCustomTab(TabPage page)
+        {
+            if (page == null) throw new ArgumentNullException(nameof(page));
+            if (_customPages.Contains(page)) return;
+            _customPages.Add(page);
+            ApplyVisibility();
+        }
+
+        /// <summary><see cref="AddCustomTab"/> ile eklenen sekmeyi gösterir / gizler.</summary>
+        public void SetCustomTabVisible(TabPage page, bool visible)
+        {
+            if (page == null || !_customPages.Contains(page)) return;
+            bool changed = visible ? _hiddenCustomPages.Remove(page) : _hiddenCustomPages.Add(page);
+            if (changed) ApplyVisibility();
+        }
+
+        /// <summary>Ekli sekmeyi seçer (görünürse).</summary>
+        public void SelectCustomTab(TabPage page)
+        {
+            if (page != null && _tabs.TabPages.Contains(page)) _tabs.SelectedTab = page;
+        }
+
         private void ApplyVisibility()
         {
             _summaryBar.Visible = _showSummaryBanner;
@@ -428,6 +456,7 @@ namespace AcousticMeasurements.WinForms.Calibration
 
             if (_bulkUpdate || _roleOptions.Count == 0) return;
             var wanted = AllRoles.Where(r => _roleOptions[r].ShowTab).Select(r => _pages[r]).ToList();
+            wanted.AddRange(_customPages.Where(p => !_hiddenCustomPages.Contains(p)));
 
             if (!_tabs.TabPages.Cast<TabPage>().SequenceEqual(wanted))
             {
@@ -796,7 +825,7 @@ namespace AcousticMeasurements.WinForms.Calibration
                 }
             }
             var sel = _pages.FirstOrDefault(kv => kv.Value == _tabs.SelectedTab);
-            if (_tabs.SelectedTab != null) _state.SelectedRole = sel.Key.ToString();
+            if (_tabs.SelectedTab != null && sel.Value != null) _state.SelectedRole = sel.Key.ToString();   // ek sekme seçiliyse dokunma
             _state.Save(StateKey);
         }
 

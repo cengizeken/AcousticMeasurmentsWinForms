@@ -163,6 +163,39 @@ namespace ReferenceSetChecksRunner
             var inv = store.Invalidate(set.Id, "Projektör söküldü");
             Check(Has(Facts(), "RS_INVALIDATED", ReferenceSetSeverity.Block, inv), "geçersiz işaretli set → engel");
 
+            Console.WriteLine("── Görünüm (Kalibrasyon Arama ▸ Referans Setleri) ──");
+            store.Revalidate(set.Id);                         // önceki bölüm geçersiz işaretlemiş olabilir
+            var now = t0.AddDays(22);
+            var rows = ReferenceSetView.Rows(store.List(), now);
+            Check(rows.Count == 3 && rows[0].Id == set.Id && rows[0].Usability == ReferenceSetUsability.Usable && rows[0].StatusText.StartsWith("Geçerli ("),
+                  "satır: en yeni set geçerli — " + rows[0].StatusText);
+            Check(rows.Any(r => r.Id == oldSet.Id && r.Usability == ReferenceSetUsability.Expired && r.StatusText == "Süresi doldu"), "eski set: Süresi doldu");
+            Check(rows.Any(r => r.Id == "RS_bozuk" && r.Usability == ReferenceSetUsability.Unreadable && r.StatusText.StartsWith("Okunamadı")), "bozuk dosya: Okunamadı");
+            Check(rows[0].PositionsText == "4 (K1, K2, k3, K4)" && rows[0].FrequenciesText == "5 kHz, 10 kHz, 20 kHz, 40 kHz" && rows[0].SpreadText == "0.00 dB",
+                  $"satır metinleri: {rows[0].PositionsText} · {rows[0].FrequenciesText} · {rows[0].SpreadText}");
+            var tvr = ReferenceSetView.Curves(set, ReferenceSetCurveKind.Tvr);
+            Check(tvr.Count == 4 && tvr.All(cv => cv.ValueDb.All(v => Math.Abs(v - 140) < 1e-9) && cv.FrequencyHz.Length == 4) && tvr[1].Label == "K2 · 1.500 m",
+                  "TVR_k eğrileri: 4 konum, 140 dB, etiket " + tvr[1].Label);
+            var lref = ReferenceSetView.Curves(set, ReferenceSetCurveKind.ReferenceLevel);
+            Check(Math.Abs(lref[3].ValueDb[0] - (-50 - 20 * Math.Log10(2.5))) < 1e-9, "L_ref eğrisi: K4 = −50 − 20·lg 2,5");
+            Check(ReferenceSetView.Curves(set, ReferenceSetCurveKind.TvrSpread).Single().FrequencyHz.Length == 4, "TVR farkı eğrisi: frekans başına bir nokta");
+            var bInv = new ReferenceSetBuilder(Start(), mRef, t0);
+            bInv.AddOrReplace("K1", 1.0, "", RefPoints(1.0, badFreq: 20000));
+            var invPos = bInv.Positions.Single();
+            var tmpSet = new ReferenceSet { Positions = { invPos } };
+            Check(ReferenceSetView.Curves(tmpSet, ReferenceSetCurveKind.Tvr).Single().FrequencyHz.Length == 3, "geçersiz nokta eğriye girmez");
+            string desc = ReferenceSetView.Describe(set, now);
+            Check(desc.Contains("Referans hidrofon: D140H SN57771") && desc.Contains("k3 · 2.000 m") && desc.Contains("Sinyal planı: 4 darbe"), "ayrıntı metni");
+            Check(ReferenceSetView.Resolve(store, null, now)?.Id == set.Id, "Resolve(seçim yok) → en yeni geçerli");
+            Check(ReferenceSetView.Resolve(store, oldSet.Id, now)?.Id == oldSet.Id, "Resolve(seçili, süresi dolmuş) → yine o set (HUT denetimi engeller)");
+            try { ReferenceSetView.Resolve(store, "RS_yok", now); Check(false, "Resolve(bulunamayan) hata vermeliydi"); }
+            catch (InvalidOperationException ex) { Check(ex.Message.Contains("RS_yok") && ex.Message.Contains("Referans Setleri"), "Resolve(bulunamayan) → açıklayıcı hata"); }
+            store.Invalidate(set.Id, "Kurulum değişti", now);
+            var rowsInv = ReferenceSetView.Rows(store.List(), now);
+            Check(rowsInv[0].Usability == ReferenceSetUsability.Invalidated && rowsInv[0].StatusText == "Geçersiz: Kurulum değişti", "geçersiz işaretli: " + rowsInv[0].StatusText);
+            Check(ReferenceSetView.Resolve(store, null, now) == null, "Resolve(seçim yok, hiç geçerli yok) → null");
+            store.Revalidate(set.Id);
+
             Console.WriteLine("── Konum eşleştirme ──");
             var m = ReferenceSetChecks.MatchPosition(set, "k2", 1.504);
             Check(!m.IsBlocked && m.Position?.Id == "K2" && Math.Abs(m.DistanceDifferenceM - 0.004) < 1e-12, "K2, d farkı 4 mm → eşleşti");

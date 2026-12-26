@@ -54,7 +54,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
     /// <summary>HUT serisinin başlangıç bilgileri.</summary>
     public sealed class HutSeriesStart
     {
-        /// <summary>Kullanılacak set; null = depodaki kullanılabilir en yeni set.</summary>
+        /// <summary>Kullanılacak set; null = Kalibrasyon Arama ▸ Referans Setleri'nde seçili set, seçim yoksa depodaki kullanılabilir en yeni set.</summary>
         public ReferenceSet? ReferenceSet { get; set; }
         /// <summary>HUT etiketi (ör. "D70 SN777"); kalibrasyon dosyasının kısa adı ve seri no buradan.</summary>
         public string HutLabel { get; set; } = "";

@@ -1,0 +1,387 @@
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Drawing;
+using System.Globalization;
+using System.Linq;
+using System.Windows.Forms;
+using AcousticMeasurements.Measurement.ReferenceSets;
+using ScottPlot.WinForms;
+
+namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Ui
+{
+    /// <summary>
+    /// Kalibrasyon Arama/Gözlem ▸ "Referans Setleri" sekmesi: kayıtlı setlerin listesi, seçilen setin L_ref / TVR_k
+    /// eğrileri ve ayrıntısı, HUT serisinde kullanılacak setin seçimi, geçersiz işaretleme.
+    /// Gerçek kalibrasyon dosyalarıyla karışmaz (setler &lt;RunRoot&gt;\ReferenceSets altında).
+    /// Mantık <see cref="ReferenceSetView"/>'da (Measurement.Core); burası yalnız sunum.
+    /// </summary>
+    [ToolboxItem(false)]
+    public sealed class ReferenceSetBrowserPanel : UserControl
+    {
+        private static readonly CultureInfo Ci = CultureInfo.InvariantCulture;
+        private static readonly Color RowInvalid = Color.FromArgb(0xFE, 0xE2, 0xE2);
+        private static readonly Color RowExpired = Color.FromArgb(0xF1, 0xF5, 0xF9);
+        private static readonly Color Subtle = Color.FromArgb(0x64, 0x74, 0x8B);
+        private static readonly Color Ok = Color.FromArgb(0x16, 0xA3, 0x4A);
+        private static readonly Color Bad = Color.FromArgb(0xB9, 0x1C, 0x1C);
+
+        private readonly Label _rootLabel, _useLabel;
+        private readonly Button _refresh, _use, _auto, _invalidate, _revalidate, _openFolder;
+        private readonly ListView _list;
+        private readonly RadioButton _rbLevel, _rbTvr, _rbSpread;
+        private readonly CheckBox _chkLog;
+        private readonly FormsPlot _plot;
+        private readonly TextBox _details;
+        private readonly SplitContainer _split, _bottom;
+
+        private IReadOnlyList<ReferenceSetRow> _rows = Array.Empty<ReferenceSetRow>();
+        private string? _selectedId;
+        private bool _suppress;
+
+        public ReferenceSetBrowserPanel()
+        {
+            // ── Üst: kayıt kökü + HUT'ta kullanılacak set + düğmeler ──
+            _rootLabel = new Label { AutoSize = true, ForeColor = Subtle, Margin = new Padding(3, 4, 3, 2) };
+            _useLabel = new Label { AutoSize = true, Margin = new Padding(3, 2, 3, 4), Font = new Font(Font, FontStyle.Bold) };
+            _refresh = Btn("Yenile");
+            _use = Btn("HUT ölçümünde bunu kullan");
+            _auto = Btn("Otomatik (en yeni geçerli)");
+            _invalidate = Btn("Geçersiz işaretle…");
+            _revalidate = Btn("Geçerli yap");
+            _openFolder = Btn("Klasörü aç");
+            var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, WrapContents = true, Margin = new Padding(0) };
+            buttons.Controls.AddRange(new Control[] { _refresh, _use, _auto, _invalidate, _revalidate, _openFolder });
+
+            var top = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 1, RowCount = 3, Margin = new Padding(0) };
+            top.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            top.Controls.Add(_rootLabel, 0, 0);
+            top.Controls.Add(_useLabel, 0, 1);
+            top.Controls.Add(buttons, 0, 2);
+
+            // ── Liste ──
+            _list = new ListView
+            {
+                Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, HideSelection = false, MultiSelect = false,
+                HeaderStyle = ColumnHeaderStyle.Nonclickable
+            };
+            _list.Columns.Add("HUT", 40);
+            _list.Columns.Add("Durum", 170);
+            _list.Columns.Add("Tamamlandı", 115);
+            _list.Columns.Add("Referans hidrofon", 140);
+            _list.Columns.Add("Projektör", 120);
+            _list.Columns.Add("Konum", 150);
+            _list.Columns.Add("Frekans", 170);
+            _list.Columns.Add("TVR farkı", 75);
+            _list.Columns.Add("Geçerlilik", 85);
+            _list.Columns.Add("Kimlik", 330);
+            _list.SelectedIndexChanged += (s, e) => { if (!_suppress) ShowSelected(); };
+            _list.DoubleClick += (s, e) => UseSelected();
+
+            // ── Alt: grafik + ayrıntı ──
+            _rbLevel = new RadioButton { Text = "L_ref", AutoSize = true, Margin = new Padding(3, 3, 6, 0) };
+            _rbTvr = new RadioButton { Text = "TVR_k", AutoSize = true, Checked = true, Margin = new Padding(3, 3, 6, 0) };
+            _rbSpread = new RadioButton { Text = "Konumlar arası TVR farkı", AutoSize = true, Margin = new Padding(3, 3, 12, 0) };
+            _chkLog = new CheckBox { Text = "Log frekans ekseni", AutoSize = true, Margin = new Padding(3, 3, 3, 0) };
+            foreach (var rb in new[] { _rbLevel, _rbTvr, _rbSpread }) rb.CheckedChanged += (s, e) => { if (((RadioButton)s!).Checked) Redraw(); };
+            _chkLog.CheckedChanged += (s, e) => Redraw();
+            var chartOptions = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, WrapContents = true, Margin = new Padding(0) };
+            chartOptions.Controls.AddRange(new Control[] { _rbLevel, _rbTvr, _rbSpread, _chkLog });
+            _plot = new FormsPlot { Dock = DockStyle.Fill };
+            var chart = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, Margin = new Padding(0) };
+            chart.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            chart.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            chart.Controls.Add(chartOptions, 0, 0);
+            chart.Controls.Add(_plot, 0, 1);
+
+            _details = new TextBox
+            {
+                Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Both, WordWrap = false,
+                Font = new Font(FontFamily.GenericMonospace, 8.5f), BackColor = SystemColors.Window
+            };
+
+            _bottom = new SplitContainer { Dock = DockStyle.Fill, Orientation = Orientation.Vertical };
+            _bottom.Panel1.Controls.Add(chart);
+            _bottom.Panel2.Controls.Add(_details);
+
+            _split = new SplitContainer { Dock = DockStyle.Fill, Orientation = Orientation.Horizontal };
+            _split.Panel1.Controls.Add(_list);
+            _split.Panel2.Controls.Add(_bottom);
+
+            Controls.Add(_split);
+            Controls.Add(top);
+
+            _refresh.Click += (s, e) => Reload();
+            _use.Click += (s, e) => UseSelected();
+            _auto.Click += (s, e) => SelectedId = null;
+            _invalidate.Click += (s, e) => InvalidateSelected();
+            _revalidate.Click += (s, e) => RevalidateSelected();
+            _openFolder.Click += (s, e) => OpenFolder();
+
+            Size = new Size(900, 600);
+            UpdateButtons();
+            UpdateUseLabel();
+        }
+
+        private static Button Btn(string text) => new Button { Text = text, AutoSize = true, Margin = new Padding(3, 2, 3, 2) };
+
+        // ═══════════════════════════════════════════════════════════════════
+        //  Dışa açık
+        // ═══════════════════════════════════════════════════════════════════
+
+        /// <summary>Depoyu veren işlev (kontrolün RunRoot'u değişebildiği için her yenilemede çağrılır).</summary>
+        [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public Func<ReferenceSetStore>? StoreProvider { get; set; }
+
+        /// <summary>Günlük satırı (bilgi / uyarı).</summary>
+        [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public Action<bool, string>? Log { get; set; }
+
+        /// <summary>HUT serisinde kullanılacak setin kimliği; null = kullanılabilir en yeni set.</summary>
+        [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public string? SelectedId
+        {
+            get => _selectedId;
+            set
+            {
+                string? v = string.IsNullOrWhiteSpace(value) ? null : value!.Trim();
+                if (string.Equals(_selectedId, v, StringComparison.Ordinal)) return;
+                _selectedId = v;
+                RefreshUseMarks();
+                UpdateUseLabel();
+                UpdateButtons();
+                SelectedIdChanged?.Invoke(this, EventArgs.Empty);
+            }
+        }
+
+        /// <summary><see cref="SelectedId"/> değişti.</summary>
+        public event EventHandler? SelectedIdChanged;
+
+        /// <summary>Listeyi diskten yeniden okur (seçili satır korunur).</summary>
+        public void Reload()
+        {
+            string? keep = CurrentRow?.Id;
+            var store = TryStore(out string? err);
+            _rootLabel.Text = store != null ? "Kayıt yeri: " + store.Root : "Kayıt yeri: — " + err;
+            try { _rows = store != null ? ReferenceSetView.Rows(store.List(), DateTime.UtcNow) : Array.Empty<ReferenceSetRow>(); }
+            catch (Exception ex) { _rows = Array.Empty<ReferenceSetRow>(); Log?.Invoke(true, "Referans Setleri okunamadı: " + ex.Message); }
+
+            _suppress = true;
+            try
+            {
+                _list.BeginUpdate();
+                _list.Items.Clear();
+                foreach (var r in _rows)
+                {
+                    var it = new ListViewItem(new[]
+                    {
+                        "", r.StatusText, r.CompletedText, r.ReferenceText, r.ProjectorText, r.PositionsText,
+                        r.FrequenciesText, r.SpreadText, r.ExpiresText, r.Id
+                    }) { Tag = r, UseItemStyleForSubItems = false };
+                    var back = r.Usability == ReferenceSetUsability.Usable ? SystemColors.Window
+                             : r.Usability == ReferenceSetUsability.Expired ? RowExpired : RowInvalid;
+                    foreach (ListViewItem.ListViewSubItem si in it.SubItems) si.BackColor = back;
+                    it.SubItems[1].ForeColor = r.Usability == ReferenceSetUsability.Usable ? Ok : Bad;
+                    if (!string.IsNullOrEmpty(r.Label)) it.ToolTipText = r.Label;
+                    _list.Items.Add(it);
+                }
+                RefreshUseMarks();
+                var sel = _list.Items.Cast<ListViewItem>().FirstOrDefault(i => ((ReferenceSetRow)i.Tag!).Id == keep)
+                       ?? _list.Items.Cast<ListViewItem>().FirstOrDefault(i => ((ReferenceSetRow)i.Tag!).Id == _selectedId)
+                       ?? (_list.Items.Count > 0 ? _list.Items[0] : null);
+                if (sel != null) { sel.Selected = true; sel.EnsureVisible(); }
+            }
+            finally { _list.EndUpdate(); _suppress = false; }
+            ShowSelected();
+            UpdateUseLabel();
+        }
+
+        // ═══════════════════════════════════════════════════════════════════
+        //  İç
+        // ═══════════════════════════════════════════════════════════════════
+
+        private ReferenceSetRow? CurrentRow => _list.SelectedItems.Count > 0 ? _list.SelectedItems[0].Tag as ReferenceSetRow : null;
+
+        private ReferenceSetStore? TryStore(out string? error)
+        {
+            error = null;
+            try { return StoreProvider?.Invoke(); }
+            catch (Exception ex) { error = ex.Message; return null; }
+        }
+
+        private void RefreshUseMarks()
+        {
+            foreach (ListViewItem it in _list.Items)
+                it.SubItems[0].Text = ((ReferenceSetRow)it.Tag!).Id == _selectedId ? "✓" : "";
+        }
+
+        private void UpdateUseLabel()
+        {
+            if (_selectedId != null)
+            {
+                var row = _rows.FirstOrDefault(r => r.Id == _selectedId);
+                if (row == null)
+                {
+                    _useLabel.ForeColor = Bad;
+                    _useLabel.Text = "HUT serisinde kullanılacak: " + _selectedId + " — BULUNAMADI (başka bir set seçin ya da Otomatik'e dönün)";
+                }
+                else
+                {
+                    bool ok = row.Usability == ReferenceSetUsability.Usable;
+                    _useLabel.ForeColor = ok ? SystemColors.ControlText : Bad;
+                    _useLabel.Text = "HUT serisinde kullanılacak (seçili): " + row.Id + (ok ? "" : " — " + row.StatusText + "; HUT serisi başlamaz");
+                }
+                return;
+            }
+            var latest = _rows.FirstOrDefault(r => r.Usability == ReferenceSetUsability.Usable);
+            _useLabel.ForeColor = latest != null ? SystemColors.ControlText : Bad;
+            _useLabel.Text = latest != null
+                ? "HUT serisinde kullanılacak (otomatik, en yeni geçerli): " + latest.Id
+                : "HUT serisinde kullanılacak: kullanılabilir set yok. Önce bir referans seti ölçün.";
+        }
+
+        private void UpdateButtons()
+        {
+            var r = CurrentRow;
+            bool has = r?.Set != null;
+            _use.Enabled = has && r!.Id != _selectedId;
+            _auto.Enabled = _selectedId != null;
+            _invalidate.Enabled = has && r!.Set!.Status == ReferenceSetStatus.Valid;
+            _revalidate.Enabled = has && r!.Set!.Status == ReferenceSetStatus.Invalidated;
+            _openFolder.Enabled = r != null;
+        }
+
+        private void ShowSelected()
+        {
+            UpdateButtons();
+            var r = CurrentRow;
+            _details.Text = r == null ? (_rows.Count == 0 ? "Kayıtlı Referans Seti yok." : "")
+                          : r.Set == null ? r.Folder + "\r\n\r\n" + r.StatusText
+                          : ReferenceSetView.Describe(r.Set, DateTime.UtcNow);
+            Redraw();
+        }
+
+        private ReferenceSetCurveKind Kind =>
+            _rbLevel.Checked ? ReferenceSetCurveKind.ReferenceLevel : _rbSpread.Checked ? ReferenceSetCurveKind.TvrSpread : ReferenceSetCurveKind.Tvr;
+
+        private void Redraw()
+        {
+            try
+            {
+                var plot = _plot.Plot;
+                plot.Clear();
+                var set = CurrentRow?.Set;
+                var kind = Kind;
+                var curves = set != null ? ReferenceSetView.Curves(set, kind) : Array.Empty<ReferenceSetCurve>();
+                bool log = _chkLog.Checked;
+                foreach (var c in curves)
+                {
+                    double[] x = log ? c.FrequencyHz.Select(f => Math.Log10(Math.Max(f, 1e-9))).ToArray() : c.FrequencyHz.Select(f => f / 1e3).ToArray();
+                    var sc = plot.Add.Scatter(x, c.ValueDb);
+                    sc.LineWidth = 2;
+                    sc.MarkerSize = c.FrequencyHz.Length <= 12 ? 6 : 0;
+                    sc.LegendText = c.Label;
+                }
+                plot.Title(set == null ? "" : ReferenceSetView.CurveTitle(kind), 12f);
+                plot.Axes.Left.Label.Text = ReferenceSetView.CurveYLabel(kind);
+                plot.Axes.Left.Label.FontSize = 12;
+                plot.Axes.Bottom.Label.Text = log ? "Frekans (Hz)" : "Frekans (kHz)";
+                plot.Axes.Bottom.Label.FontSize = 12;
+                if (log)
+                    plot.Axes.Bottom.TickGenerator = new ScottPlot.TickGenerators.NumericAutomatic
+                    {
+                        MinorTickGenerator = new ScottPlot.TickGenerators.LogMinorTickGenerator(),
+                        IntegerTicksOnly = true,
+                        LabelFormatter = v => Math.Pow(10, v).ToString("G4", Ci)
+                    };
+                else
+                    plot.Axes.Bottom.TickGenerator = new ScottPlot.TickGenerators.NumericAutomatic();
+                if (curves.Count > 1) plot.ShowLegend(); else plot.HideLegend();
+                plot.Axes.AutoScale();
+                _plot.Refresh();
+            }
+            catch
+            {
+                // Grafik çizimi listeyi bloklamaz.
+            }
+        }
+
+        private void UseSelected()
+        {
+            var r = CurrentRow;
+            if (r?.Set == null) return;
+            if (r.Usability != ReferenceSetUsability.Usable &&
+                MessageBox.Show(this, $"Bu set şu an kullanılamaz ({r.StatusText}). HUT serisi bu setle başlamaz.\r\n\r\nYine de seçilsin mi?",
+                    "Referans Seti", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+            SelectedId = r.Id;
+            Log?.Invoke(false, "HUT serisinde kullanılacak Referans Seti: " + r.Id);
+        }
+
+        private void InvalidateSelected()
+        {
+            var r = CurrentRow;
+            if (r?.Set == null) return;
+            string? reason = AskReason(r.Id);
+            if (reason == null) return;
+            Change(r, s => s.Invalidate(r.Id, reason), "geçersiz işaretlendi: " + reason);
+        }
+
+        private void RevalidateSelected()
+        {
+            var r = CurrentRow;
+            if (r?.Set == null) return;
+            if (MessageBox.Show(this, r.Id + " yeniden geçerli yapılsın mı?\r\n\r\nYalnız yanlışlıkla geçersiz işaretlendiyse yapın.",
+                    "Referans Seti", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            Change(r, s => s.Revalidate(r.Id), "yeniden geçerli yapıldı");
+        }
+
+        private void Change(ReferenceSetRow r, Action<ReferenceSetStore> action, string what)
+        {
+            var store = TryStore(out string? err);
+            if (store == null) { MessageBox.Show(this, "Kayıt yeri açılamadı: " + err, "Referans Seti", MessageBoxButtons.OK, MessageBoxIcon.Error); return; }
+            try
+            {
+                action(store);
+                Log?.Invoke(false, "Referans Seti " + r.Id + " " + what);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, ex.Message, "Referans Seti", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                Log?.Invoke(true, "Referans Seti " + r.Id + " değiştirilemedi: " + ex.Message);
+            }
+            Reload();
+        }
+
+        private string? AskReason(string id)
+        {
+            using var f = new Form
+            {
+                Text = "Geçersiz işaretle", FormBorderStyle = FormBorderStyle.FixedDialog, StartPosition = FormStartPosition.CenterParent,
+                MinimizeBox = false, MaximizeBox = false, ShowInTaskbar = false, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                Padding = new Padding(10)
+            };
+            var t = new TableLayoutPanel { AutoSize = true, ColumnCount = 1, Dock = DockStyle.Fill };
+            t.Controls.Add(new Label { Text = id + "\r\nBu set HUT serisinde kullanılamayacak. Neden (ör. kurulum değişti):", AutoSize = true, MaximumSize = new Size(460, 0) });
+            var box = new TextBox { Width = 460, Text = "Kurulum değişti." };
+            t.Controls.Add(box);
+            var ok = new Button { Text = "Geçersiz işaretle", AutoSize = true, DialogResult = DialogResult.OK };
+            var cancel = new Button { Text = "Vazgeç", AutoSize = true, DialogResult = DialogResult.Cancel };
+            var b = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.RightToLeft, Dock = DockStyle.Fill };
+            b.Controls.Add(cancel);
+            b.Controls.Add(ok);
+            t.Controls.Add(b);
+            f.Controls.Add(t);
+            f.AcceptButton = ok;
+            f.CancelButton = cancel;
+            return f.ShowDialog(this) == DialogResult.OK ? (string.IsNullOrWhiteSpace(box.Text) ? "Kurulum değişti." : box.Text.Trim()) : null;
+        }
+
+        private void OpenFolder()
+        {
+            var r = CurrentRow;
+            if (r == null) return;
+            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", "\"" + r.Folder + "\"") { UseShellExecute = true }); }
+            catch (Exception ex) { Log?.Invoke(true, "Klasör açılamadı: " + ex.Message); }
+        }
+    }
+}
