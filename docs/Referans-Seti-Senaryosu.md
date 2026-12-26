@@ -1,6 +1,6 @@
 # Referans Seti ile çok konumlu yerine koyma (Y1 senaryosu)
 
-Durum: **PR 1 (model, kayıt, denetimler) tamam · PR 2–4 bekliyor** · 2026-12-26
+Durum: **PR 1 (model, kayıt, denetimler) ve PR 2 (seri API'si) tamam · PR 3–4 bekliyor** · 2026-12-26
 Soru-cevap kaynağı: `docs/Referans-Hidrofon-ile-karsilastirma-yontemi-senaryo-sorulari.md` (Cengiz)
 Yöntem arka planı: [Yerine-Koyma-IEC-60565-1.md](Yerine-Koyma-IEC-60565-1.md)
 
@@ -217,7 +217,7 @@ olarak yer alır.
 | PR | Kapsam |
 |---|---|
 | 1 ✓ | Measurement.Core: `ReferenceSet` modeli, `reference-set.json` okuma / yazma, eşleştirme ve denetimler (UI'sız, testli). Bkz. §11. |
-| 2 | Seri API'si: `BeginReferenceSet` / `BeginHutSeries`, `AddPosition`, `Complete`; seri başına RX zinciri; konum başına M_test ve dosyalar |
+| 2 ✓ | Seri API'si: `BeginReferenceSet` / `BeginHutSeries`, `AddPosition`, `Complete`; seri başına RX zinciri; konum başına M_test ve dosyalar. Bkz. §12. |
 | 3 | Kalibrasyon Arama: "Referans Setleri" grubu, L_ref / TVR_k çizimi, seçim ve geçersiz işaretleme |
 | 4 | Örnek proje (Y1 benzetimi: robot + DAQ + sayısal hidrofon) ve rehber bölümü |
 
@@ -236,3 +236,70 @@ Yerine koyma hesabı (M_test,k) bu PR'da yok. PR 2'de, eşleşen RO koşu klasö
 `SubstitutionCalculator`'a verilerek yapılacak; böylece RX kazancı, elektriksel yükleme ve belirsizlik bugünkü hesapla aynı kalır.
 
 **Denetimler:** `dotnet run --project tests\ReferenceSetChecks` → 43 denetim, "TÜMÜ GEÇTİ".
+
+## 12. PR 2: seri API'si (ReferenceCalibrationRvs, `Logic/RvsMeasurementSeries.cs`)
+
+§7'deki taslak şu adlarla gerçekleşti:
+
+```csharp
+// Y1: "Start Reference Calibration"
+ReferenceSetSeries rs = control.BeginReferenceSet(new ReferenceSetSeriesStart
+{
+    Label = "D140H SN57771 · havuz ortası",
+    ProjectorName = "D11", ProjectorSerial = "50923",      // zorunlu (setin kimliği)
+    ReferenceName = "D140H", ReferenceSerial = "57771",     // boş = referans kalibrasyon dosyasından
+    WaterTemperatureC = null                                // null = Havuz / Konum sekmesi
+});
+rs.Log += (s, line) => y1.Log(line);
+foreach (var k in konumlar)
+{
+    robot.MoveTo(k);
+    TxRxData data = y1.SendAndReceiveDaq(rs.TxSamples, rs.TxSampleRateHz);       // DAQ AO + DAQ AI
+    SeriesPositionResult r = rs.AddPosition(k.Id, k.DistanceM, data);           // L_ref, TVR_k; aynı konum → yerine geçer
+    if (!r.IsValid) { /* Y1 bu konumu yeniden ölçer */ }
+}
+ReferenceSet set = rs.Complete();      // geçersiz konum varsa ReferenceSetException, seri sürer
+
+// Y1: "Start HUT Measurement"
+HutSeries hut = control.BeginHutSeries(new HutSeriesStart
+{
+    ReferenceSet = null,               // null = depodaki kullanılabilir en yeni set
+    HutLabel = "D70 SN777", Repeat = 1, HutGainDb = 0, PartNumber = "70001",
+    ProjectorName = "D11", ProjectorSerial = "50923",
+    SetupUnchangedConfirmed = true
+});                                    // engel varsa ReferenceSetException (hut.StartCheck'te uyarılar)
+foreach (var k in seçilenKonumlar)
+{
+    robot.MoveTo(k);
+    TxRxData data = y1.SendAndReceiveFtdi(hut.TxSamples, hut.TxSampleRateHz);   // DAQ AO + FTDI
+    SeriesPositionResult r = hut.AddPosition(k.Id, k.DistanceM, data);          // M_test,k; sette yok / d farkı → ReferenceSetException
+}
+HutSeriesResult sonuc = hut.Complete();
+```
+
+**Davranış**
+- **Kilit:** `Begin…` kontrolü kilitler (`Enabled = false`); `Complete`, `Cancel` ya da `Dispose` kilidi açar. Seri sürerken ikinci bir
+  seri başlatılamaz. `control.IsSeriesActive` / `control.ActiveSeries` durumu verir.
+- **Gerekenler:** Ölçüm RVS, Yöntem "Referans hidrofon ile karşılaştırma", referans hidrofon kalibrasyonu yüklü, TX dalgası hazır,
+  hazır olma listesinde eksik / hata yok. Kontrolün yerine koyma **oturumuna ait** kalemler (Adım 1 / 2 durumu) seride yok sayılır.
+- **RX zinciri:** referans serisinde DAQ AI (Filtre / Ön Amfi kalibrasyonu), HUT serisinde sayısal. Kontrolün `DigitalRxSensor`
+  ayarı seri boyunca kullanılmaz.
+- **HUT kazancı:** `HutSeriesStart.HutGainDb` her konumda RX kazancı olarak kullanılır; `TxRxData.RxInputGainDb` yok sayılır
+  (farklıysa uyarı).
+- **d:** Y1'in verdiği d analizde ve kayıtta kullanılır. Havuz / Konum sekmesi yalnız yankısız süre içindir.
+- **Kontrolün oturumu:** seri koşuları kontrolün yerine koyma oturumuna bağlanmaz. Elektriksel yükleme ayarları Yerine Koyma
+  sekmesinden alınır (referans için referans, HUT için test ayarı).
+- **Koşu kayıtları:** RO `…_DAQ-RVS`, HUT `…_DIG-RVS`. Manifestte "Series" bloğu (seri kimliği, rol, konum, d) ve "RvsComparison"
+  (seri kimliğiyle) yer alır. Workbench "Kayıtlar" ve Offline Analysis açar.
+- **M_test:** `SubstitutionCalculator.Compute(RO klasörü, HUT klasörü, M_ref)`; RX kazancı, yükleme ve belirsizlik bugünkü hesapla
+  aynı. L_ref de aynı hesaptan (RO kendisiyle) alınır.
+- **Dosyalar:**
+  - `<RunRoot>\ReferenceSets\RS_…\reference-set.json`
+  - `<RunRoot>\HutSeries\HUT_<etiket>_<tarih>_r<tekrar>\hut-series.json` (özet; iptalde durum "Eksik")
+  - `…\<konum>\<Calibration Library adı>.json` (konum başına M_test,k)
+- **İş parçacığı:** `Begin…` UI iş parçacığında. `AddPosition` her iş parçacığından çağrılabilir; `AddPositionAsync` arka planda çalışır.
+
+**Doğrulama (benzetim):** referans 4 konum (1,0 / 1,5 / 2,0 / 2,5 m), DAQ AI, Filtre 20 dB → L_ref = −100 − 20·lg d,
+TVR_k = 90,00 dB (konumlar arası fark 0,01 dB). Kaydı erken kesilen konum geçersiz → `Complete` engellendi → yeniden ölçülünce
+tamamlandı. HUT (sayısal, 5 dB daha duyarlı) ters sırada 3 konumda, d farkı 2 mm → her konumda M_test = −185 ±0,1 dB; 6 mm fark ve
+sette olmayan konum hata verdi; iptalde özet "Eksik". Kontrolün oturumuna dokunulmadığı denetlendi.
