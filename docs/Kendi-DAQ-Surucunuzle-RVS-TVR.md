@@ -1,6 +1,6 @@
 # Kendi yazılımınızda RVS / TVR ölçümü: kendi DAQ sürücünüz, kendi ürün ve sınır yapınızla
 
-Sürüm 26.12.06.13 · paket `AcousticMeasurements.WinForms.Controls` · kontrol `ReferenceCalibrationMeasurementControl`
+Sürüm 26.12.06.14 · paket `AcousticMeasurements.WinForms.Controls` · kontrol `ReferenceCalibrationMeasurementControl`
 
 ## Bu rehber kimin için
 
@@ -87,8 +87,8 @@ System.IO.Ports bağımlılıkları kendiliğinden gelir. Paketi kuran bilgisaya
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
   </PropertyGroup>
   <ItemGroup>
-    <!-- NuGet 26.12.06.13 sürümünü 26.12.6.13 olarak yazar -->
-    <PackageReference Include="AcousticMeasurements.WinForms.Controls" Version="26.12.6.13" />
+    <!-- NuGet 26.12.06.14 sürümünü 26.12.6.14 olarak yazar -->
+    <PackageReference Include="AcousticMeasurements.WinForms.Controls" Version="26.12.6.14" />
   </ItemGroup>
 </Project>
 ```
@@ -3039,7 +3039,7 @@ Referans hidrofon ile HUT havuzda aynı anda bulunmaz. Ayrıca bir doğrulama ö
 denetimler): [Referans-Seti-Senaryosu.md](Referans-Seti-Senaryosu.md). Çalışan örnek: **`samples/ReferansSetiY1Benzetim`**
 (robot, DAQ ve FTDI benzetimi; adımlar aynı belgenin §13'ünde).
 
-> **Paket sürümü:** seri API'si 26.12.06.12, Kalibrasyon Arama ▸ Referans Setleri sekmesi 26.12.06.13 ve sonrası.
+> **Paket sürümü:** seri API'si 26.12.06.12, Kalibrasyon Arama ▸ Referans Setleri sekmesi 26.12.06.14 ve sonrası.
 
 ### 10.1 Ekranda hazırlık (bir kez)
 
@@ -3376,7 +3376,7 @@ Bir kaleme çift tıklamak ilgili sekmeyi açar.
 | CS1061 `Save` / `ComputeSubstitution` / `Substitution` yok | Paket sürümü eski |
 | CS1061 `BeginReferenceSet` / `BeginHutSeries` yok; CS0246 `ReferenceSetSeries` / `HutSeriesStart` | Paket sürümü eski (< 26.12.06.12) ya da `using AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic;` eksik |
 | CS0246 `ReferenceSet` / `ReferenceSetException` / `TxRxData` | `using AcousticMeasurements.Measurement.ReferenceSets;` / `using AcousticMeasurements.Measurement.Acquisition;` eksik |
-| CS1061 `SelectedReferenceSetId` / `GetSelectedReferenceSet` yok | Paket sürümü eski (< 26.12.06.13) |
+| CS1061 `SelectedReferenceSetId` / `GetSelectedReferenceSet` yok | Paket sürümü eski (< 26.12.06.14) |
 | CS0012 "türü başvurulmamış bir derlemede tanımlı" | Paketsiz kullanımda HintPath DLL'i eksik (bölüm 1.3). NuGet paketinde olmaz. |
 | CS0104 `ConstantGain` belirsiz | `AcousticMeasurements.Calibration` ve `AcousticMeasurements.Measurement` aynı dosyada; tam ad yazın |
 | CS0103 `ApplicationConfiguration` yok | Proje bir WinForms uygulaması değil: `<UseWindowsForms>true</UseWindowsForms>` ve `<OutputType>WinExe</OutputType>` gerekli |

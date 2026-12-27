@@ -34,6 +34,9 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Ui
         private readonly FormsPlot _plot;
         private readonly TextBox _details;
         private readonly SplitContainer _split, _bottom;
+        private readonly TableLayoutPanel _top;
+        private readonly FlowLayoutPanel _buttons, _chartOptions;
+        private ReferenceSetTabOptions _options = new ReferenceSetTabOptions();
 
         private IReadOnlyList<ReferenceSetRow> _rows = Array.Empty<ReferenceSetRow>();
         private string? _selectedId;
@@ -50,14 +53,14 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Ui
             _invalidate = Btn("Geçersiz işaretle…");
             _revalidate = Btn("Geçerli yap");
             _openFolder = Btn("Klasörü aç");
-            var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, WrapContents = true, Margin = new Padding(0) };
-            buttons.Controls.AddRange(new Control[] { _refresh, _use, _auto, _invalidate, _revalidate, _openFolder });
+            _buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, WrapContents = true, Margin = new Padding(0) };
+            _buttons.Controls.AddRange(new Control[] { _refresh, _use, _auto, _invalidate, _revalidate, _openFolder });
 
-            var top = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 1, RowCount = 3, Margin = new Padding(0) };
-            top.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            top.Controls.Add(_rootLabel, 0, 0);
-            top.Controls.Add(_useLabel, 0, 1);
-            top.Controls.Add(buttons, 0, 2);
+            _top = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 1, RowCount = 3, Margin = new Padding(0) };
+            _top.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            _top.Controls.Add(_rootLabel, 0, 0);
+            _top.Controls.Add(_useLabel, 0, 1);
+            _top.Controls.Add(_buttons, 0, 2);
 
             // ── Liste ──
             _list = new ListView
@@ -76,7 +79,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Ui
             _list.Columns.Add("Geçerlilik", 85);
             _list.Columns.Add("Kimlik", 330);
             _list.SelectedIndexChanged += (s, e) => { if (!_suppress) ShowSelected(); };
-            _list.DoubleClick += (s, e) => UseSelected();
+            _list.DoubleClick += (s, e) => { if (_options.Enabled && _options.ShowSelectButtons) UseSelected(); };
 
             // ── Alt: grafik + ayrıntı ──
             _rbLevel = new RadioButton { Text = "L_ref", AutoSize = true, Margin = new Padding(3, 3, 6, 0) };
@@ -85,13 +88,13 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Ui
             _chkLog = new CheckBox { Text = "Log frekans ekseni", AutoSize = true, Margin = new Padding(3, 3, 3, 0) };
             foreach (var rb in new[] { _rbLevel, _rbTvr, _rbSpread }) rb.CheckedChanged += (s, e) => { if (((RadioButton)s!).Checked) Redraw(); };
             _chkLog.CheckedChanged += (s, e) => Redraw();
-            var chartOptions = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, WrapContents = true, Margin = new Padding(0) };
-            chartOptions.Controls.AddRange(new Control[] { _rbLevel, _rbTvr, _rbSpread, _chkLog });
+            _chartOptions = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, WrapContents = true, Margin = new Padding(0) };
+            _chartOptions.Controls.AddRange(new Control[] { _rbLevel, _rbTvr, _rbSpread, _chkLog });
             _plot = new FormsPlot { Dock = DockStyle.Fill };
             var chart = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, Margin = new Padding(0) };
             chart.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             chart.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-            chart.Controls.Add(chartOptions, 0, 0);
+            chart.Controls.Add(_chartOptions, 0, 0);
             chart.Controls.Add(_plot, 0, 1);
 
             _details = new TextBox
@@ -109,7 +112,8 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Ui
             _split.Panel2.Controls.Add(_bottom);
 
             Controls.Add(_split);
-            Controls.Add(top);
+            Controls.Add(_top);
+            Resize += (s, e) => ApplySplitters();
 
             _refresh.Click += (s, e) => Reload();
             _use.Click += (s, e) => UseSelected();
@@ -148,10 +152,67 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Ui
                 if (string.Equals(_selectedId, v, StringComparison.Ordinal)) return;
                 _selectedId = v;
                 RefreshUseMarks();
+                if (!_options.ShowSetList) SelectUseRow();               // liste gizliyken grafik / ayrıntı kullanılacak seti izler
                 UpdateUseLabel();
                 UpdateButtons();
                 SelectedIdChanged?.Invoke(this, EventArgs.Empty);
             }
+        }
+
+        /// <summary>Bölgelerin göster/gizle ayarları (kontrolün <c>ReferansSetleri</c> özelliği).</summary>
+        [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public ReferenceSetTabOptions Options
+        {
+            get => _options;
+            set { _options = value ?? new ReferenceSetTabOptions(); ApplyOptions(); }
+        }
+
+        /// <summary><see cref="Options"/>'ı yerleşime uygular (ayar değişince kontrol çağırır).</summary>
+        public void ApplyOptions()
+        {
+            var o = _options;
+            SuspendLayout();
+            try
+            {
+                _rootLabel.Visible = o.ShowStorePath;
+                _useLabel.Visible = o.ShowSelectionLine;
+                _refresh.Visible = o.ShowRefreshButton;
+                _use.Visible = _auto.Visible = o.ShowSelectButtons;
+                _invalidate.Visible = _revalidate.Visible = o.ShowValidityButtons;
+                _openFolder.Visible = o.ShowOpenFolderButton;
+                _buttons.Visible = o.ShowRefreshButton || o.ShowSelectButtons || o.ShowValidityButtons || o.ShowOpenFolderButton;
+                _top.Visible = o.ShowStorePath || o.ShowSelectionLine || _buttons.Visible;
+
+                _chartOptions.Visible = o.ShowChartOptions;
+                bool bottom = o.ShowChart || o.ShowDetails;
+                if (bottom)
+                {
+                    _bottom.Panel1Collapsed = !o.ShowChart;
+                    _bottom.Panel2Collapsed = !o.ShowDetails;
+                }
+                _split.Visible = o.ShowSetList || bottom;
+                if (o.ShowSetList && bottom) { _split.Panel1Collapsed = false; _split.Panel2Collapsed = false; }
+                else if (o.ShowSetList) _split.Panel2Collapsed = true;
+                else if (bottom) _split.Panel1Collapsed = true;
+            }
+            finally { ResumeLayout(true); }
+            ApplySplitters();
+            UpdateButtons();
+        }
+
+        private void ApplySplitters()
+        {
+            SetSplit(_split, _split.Height, _options.SetListPercent);
+            SetSplit(_bottom, _bottom.Width, _options.ChartPercent);
+        }
+
+        private static void SetSplit(SplitContainer sc, int length, int percent)
+        {
+            if (sc.Panel1Collapsed || sc.Panel2Collapsed || length <= sc.SplitterWidth + 2) return;
+            int d = (int)Math.Round(length * percent / 100.0);
+            d = Math.Max(sc.Panel1MinSize, Math.Min(length - sc.Panel2MinSize - sc.SplitterWidth, d));
+            if (d <= 0) return;
+            try { if (sc.SplitterDistance != d) sc.SplitterDistance = d; } catch (InvalidOperationException) { } catch (ArgumentOutOfRangeException) { }
         }
 
         /// <summary><see cref="SelectedId"/> değişti.</summary>
@@ -186,8 +247,9 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Ui
                     _list.Items.Add(it);
                 }
                 RefreshUseMarks();
-                var sel = _list.Items.Cast<ListViewItem>().FirstOrDefault(i => ((ReferenceSetRow)i.Tag!).Id == keep)
-                       ?? _list.Items.Cast<ListViewItem>().FirstOrDefault(i => ((ReferenceSetRow)i.Tag!).Id == _selectedId)
+                string? useId = _selectedId ?? _rows.FirstOrDefault(r => r.Usability == ReferenceSetUsability.Usable)?.Id;
+                var sel = (_options.ShowSetList ? _list.Items.Cast<ListViewItem>().FirstOrDefault(i => ((ReferenceSetRow)i.Tag!).Id == keep) : null)
+                       ?? _list.Items.Cast<ListViewItem>().FirstOrDefault(i => ((ReferenceSetRow)i.Tag!).Id == useId)
                        ?? (_list.Items.Count > 0 ? _list.Items[0] : null);
                 if (sel != null) { sel.Selected = true; sel.EnsureVisible(); }
             }
@@ -199,6 +261,13 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Ui
         // ═══════════════════════════════════════════════════════════════════
         //  İç
         // ═══════════════════════════════════════════════════════════════════
+
+        private void SelectUseRow()
+        {
+            string? useId = _selectedId ?? _rows.FirstOrDefault(r => r.Usability == ReferenceSetUsability.Usable)?.Id;
+            var it = _list.Items.Cast<ListViewItem>().FirstOrDefault(i => ((ReferenceSetRow)i.Tag!).Id == useId);
+            if (it != null && !it.Selected) it.Selected = true;          // SelectedIndexChanged → ShowSelected
+        }
 
         private ReferenceSetRow? CurrentRow => _list.SelectedItems.Count > 0 ? _list.SelectedItems[0].Tag as ReferenceSetRow : null;
 
@@ -243,9 +312,9 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Ui
         private void UpdateButtons()
         {
             var r = CurrentRow;
-            bool has = r?.Set != null;
+            bool has = r?.Set != null && _options.Enabled;
             _use.Enabled = has && r!.Id != _selectedId;
-            _auto.Enabled = _selectedId != null;
+            _auto.Enabled = _options.Enabled && _selectedId != null;
             _invalidate.Enabled = has && r!.Set!.Status == ReferenceSetStatus.Valid;
             _revalidate.Enabled = has && r!.Set!.Status == ReferenceSetStatus.Invalidated;
             _openFolder.Enabled = r != null;
