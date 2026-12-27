@@ -357,7 +357,24 @@ duyarlı (varsayılan 5 dB). Beklenen sonuç: **M_test(f) = M_ref(f) + 5 dB, her
 ## 14. PR 3: Kalibrasyon Arama ▸ "Referans Setleri" sekmesi
 
 Kalibrasyon Arama/Gözlem'de rol sekmelerinden sonra **"Referans Setleri"** sekmesi var. Sekme yalnız **RVS + Referans hidrofon
-ile karşılaştırma** yönteminde görünür. Gizlemek için `ShowReferenceSetsTab = false` yapın. Setler `<RunRoot>\ReferenceSets`
+ile karşılaştırma** yönteminde görünür. Gizlemek için `ReferansSetleri.ShowTab = false` (kısa yol `ShowReferenceSetsTab`) yapın.
+
+**Bölgeleri göster / gizle** (rol sekmelerindeki `CalibrationBrowser.TxProjektor.ShowChart` … ile aynı desen; Properties ▸ Görünüm ▸
+`ReferansSetleri`, 26.12.06.14):
+
+| Özellik | Bölge |
+|---|---|
+| `ShowTab` / `Enabled` | Sekme görünsün / etkin (kapalıyken gezilir, seçim ve geçerlilik düğmeleri kilitli) |
+| `ShowStorePath`, `ShowSelectionLine` | "Kayıt yeri" ve "HUT serisinde kullanılacak" satırları |
+| `ShowRefreshButton`, `ShowSelectButtons`, `ShowValidityButtons`, `ShowOpenFolderButton` | Düğmeler (seçim düğmeleri gizliyse çift tıkla seçim de kapalı) |
+| `ShowSetList`, `SetListPercent` | Liste ve dikey payı (10–90). Liste gizliyse grafik ve ayrıntı HUT'ta kullanılacak seti gösterir. |
+| `ShowChart`, `ShowChartOptions`, `ChartPercent` | Grafik, grafik seçenekleri, grafiğin yatay payı |
+| `ShowDetails` | Ayrıntı metni |
+
+```csharp
+control.ReferansSetleri.ShowValidityButtons = false;   // operatör geçersiz işaretleyemesin
+control.ReferansSetleri.ShowSetList = false;           // yalnız kullanılacak setin eğrileri
+``` Setler `<RunRoot>\ReferenceSets`
 altındadır ve gerçek kalibrasyon dosyalarının listesine girmez.
 
 | Bölge | İçerik |

@@ -80,7 +80,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
         private readonly SubstitutionPanel _subPanel;
         private SubstitutionSession? _session;
         private bool _showSubstitutionTab = true;
-        private bool _showReferenceSetsTab = true;
+        private readonly ReferenceSetTabOptions _refSetsOptions = new ReferenceSetTabOptions();
         private readonly ReferenceSetBrowserPanel _refSets;
         private readonly TabPage _refSetsPage;
         private string? _selectedReferenceSetId;
@@ -191,6 +191,8 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
             _refSets = new ReferenceSetBrowserPanel { Dock = DockStyle.Fill, StoreProvider = GetReferenceSetStore };
             _refSets.Log = (warn, msg) => Log(warn ? LogLevel.Warning : LogLevel.Info, msg);
             _refSets.SelectedIdChanged += OnReferenceSetSelectionChanged;
+            _refSets.Options = _refSetsOptions;
+            _refSetsOptions.Changed += (s, e) => { _refSets.ApplyOptions(); ApplyVisibility(); };
             _refSetsPage = new TabPage("Referans Setleri") { UseVisualStyleBackColor = true };
             _refSetsPage.Controls.Add(_refSets);
             _refSetsPage.Enter += (s, e) => { if (_initialized) _refSets.Reload(); };
@@ -749,9 +751,18 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
         [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public TestSettingsControl TestSettings => _test;
 
-        [Category("Görünüm"), DefaultValue(true), Description("Kalibrasyon Arama/Gözlem ▸ 'Referans Setleri' sekmesi (yalnız RVS + referans hidrofonla karşılaştırma yönteminde görünür): " +
-                     "kayıtlı setler, L_ref / TVR_k eğrileri, HUT serisinde kullanılacak setin seçimi, geçersiz işaretleme.")]
-        public bool ShowReferenceSetsTab { get => _showReferenceSetsTab; set { _showReferenceSetsTab = value; ApplyVisibility(); } }
+        /// <summary>
+        /// Kalibrasyon Arama/Gözlem ▸ "Referans Setleri" sekmesi: görünürlük, etkinlik ve bölgeler (rol sekmelerindeki
+        /// <c>CalibrationBrowser.TxProjektor</c> … ile aynı desen). Tasarımcı iç içe yazar: <c>ReferansSetleri.ShowChart = false</c>.
+        /// </summary>
+        [Category("Görünüm"), DesignerSerializationVisibility(DesignerSerializationVisibility.Content)]
+        [Description("Kalibrasyon Arama/Gözlem ▸ 'Referans Setleri' sekmesi (yalnız RVS + referans hidrofonla karşılaştırma yönteminde görünür): " +
+                     "görünürlük, etkinlik ve bölgeler (ShowSetList, ShowChart, ShowChartOptions, ShowDetails, düğmeler …).")]
+        public ReferenceSetTabOptions ReferansSetleri => _refSetsOptions;
+
+        /// <summary><see cref="ReferansSetleri"/>.ShowTab'ın kısa yolu (kodla). Tasarımcı yazmaz; değer iç içe serileştirilir.</summary>
+        [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public bool ShowReferenceSetsTab { get => _refSetsOptions.ShowTab; set => _refSetsOptions.ShowTab = value; }
 
         /// <summary>Referans Setleri paneli (Kalibrasyon Arama/Gözlem ▸ Referans Setleri).</summary>
         [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
@@ -1447,7 +1458,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
                 if (_showSignalTab) wanted.Add(_signalPage);
                 if (_showPoolTab) wanted.Add(_poolPage);
                 if (_showSubstitutionTab && IsSubstitution) wanted.Add(_subPage);
-                _calibration.SetCustomTabVisible(_refSetsPage, _showReferenceSetsTab && IsSubstitution);
+                _calibration.SetCustomTabVisible(_refSetsPage, _refSetsOptions.ShowTab && IsSubstitution);
                 if (_showTestTab) wanted.Add(_testPage);
                 bool same = _tabs.TabPages.Count == wanted.Count && wanted.Select((p, i) => _tabs.TabPages[i] == p).All(x => x);
                 if (!same)
