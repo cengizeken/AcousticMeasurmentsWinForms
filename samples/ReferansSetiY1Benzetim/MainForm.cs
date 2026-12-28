@@ -37,6 +37,52 @@ namespace ReferansSetiY1Benzetim
             buttonCancel.Click += (s, e) => _cts?.Cancel();
             buttonOpenFolder.Click += (s, e) => OpenFolder();
             Shown += (s, e) => Write("Kayıt kökü: " + referenceCalibrationMeasurementControl1.GetReferenceSetStore().RunRoot);
+
+            // ── Sonuçları başka bir forma göndermek ──
+            // Olaylar UI iş parçacığında gelir: grafik formuna doğrudan verilebilir (Invoke gerekmez).
+            var control = referenceCalibrationMeasurementControl1;
+            control.HutPositionMeasured += (s, e) => Results().AddPosition(e.SeriesId, e.Result);
+            control.HutSeriesCompleted += (s, e) =>
+            {
+                Results().ShowSeries(e.Result);
+                Write(e.IsComplete ? "Sonuç grafiği güncellendi (seri tamamlandı)." : "Seri iptal edildi; ölçülen konumlar \"Eksik\" olarak kaydedildi.");
+            };
+            buttonResults.Click += (s, e) => Results();
+            buttonLoadHut.Click += (s, e) => LoadHutSeries();
+        }
+
+        private SonucGrafikForm? _results;
+
+        /// <summary>Sonuç formu (tek örnek, sahipli, kapanınca yeniden açılır).</summary>
+        private SonucGrafikForm Results()
+        {
+            if (_results == null || _results.IsDisposed)
+            {
+                _results = new SonucGrafikForm { Owner = this };
+                _results.Show(this);
+            }
+            else if (!_results.Visible) _results.Show(this);
+            return _results;
+        }
+
+        /// <summary>Günler sonra: kayıtlı bir HUT serisini hut-series.json'dan açıp çizer.</summary>
+        private void LoadHutSeries()
+        {
+            var list = referenceCalibrationMeasurementControl1.ListHutSeries();
+            using var dlg = new OpenFileDialog
+            {
+                Title = "HUT serisi özeti (hut-series.json)",
+                Filter = "HUT serisi (hut-series.json)|hut-series.json|JSON (*.json)|*.json",
+                InitialDirectory = list.Count > 0 ? list[0].Folder : referenceCalibrationMeasurementControl1.GetReferenceSetStore().RunRoot
+            };
+            if (dlg.ShowDialog(this) != DialogResult.OK) return;
+            try
+            {
+                HutSeriesResult res = HutSeriesResult.Load(dlg.FileName);
+                Results().ShowSeries(res);
+                Write($"Yüklendi: {res} · {res.SummaryFile}");
+            }
+            catch (Exception ex) { Write("HUT serisi okunamadı: " + ex.Message); }
         }
 
         // ── 1 · Referans Seti ───────────────────────────────────────────────

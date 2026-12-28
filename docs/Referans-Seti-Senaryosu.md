@@ -331,7 +331,10 @@ duyarlı (varsayılan 5 dB). Beklenen sonuç: **M_test(f) = M_ref(f) + 5 dB, her
    (benzetimde M_ref'e bağlı sabit bir değer). Sonunda "Referans Seti kaydedildi: RS_…" ve konumlar arası TVR farkı yazılır.
 5. **"Kurulum referans setinden bu yana değişmedi"** kutusunu işaretleyin. **"2 · HUT ölç"**: her konum için M_test satırları,
    sonunda konumlar arası özet görünür. Ortalama M_ref(f) + 5 dB olmalı.
-6. **"Kayıt klasörünü aç"**: kayıt kökü açılır. Burada şunlar olmalı:
+6. **"Sonuç grafiği (M_test)"**: HUT ölçülürken ayrı bir formda konum başına M_test eğrileri canlı çizilir, seri bitince ortalama
+   eklenir (kontrolün `HutPositionMeasured` / `HutSeriesCompleted` olayları). **"Kayıtlı HUT serisini aç…"**: bir `hut-series.json`
+   seçin, aynı formda çizilir (`HutSeriesResult.Load`). Ayrıntı: [rehber 10.8](Kendi-DAQ-Surucunuzle-RVS-TVR.md).
+7. **"Kayıt klasörünü aç"**: kayıt kökü açılır. Burada şunlar olmalı:
 
    | Yer | İçerik |
    |---|---|

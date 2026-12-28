@@ -169,6 +169,15 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
         /// <summary>İlerleme satırları (herhangi bir iş parçacığından).</summary>
         public event EventHandler<string>? Log;
 
+        /// <summary>
+        /// Bir konum ölçüldü (referans: L_ref / TVR_k; HUT: M_test). <c>AddPosition</c>'ı çağıran iş parçacığında, dönüşten hemen önce
+        /// gelir. UI iş parçacığında almak için kontrolün <c>ReferencePositionMeasured</c> / <c>HutPositionMeasured</c> olaylarını kullanın.
+        /// </summary>
+        public event EventHandler<SeriesPositionEventArgs>? PositionMeasured;
+
+        private protected void RaisePositionMeasured(SeriesPositionResult r, bool isReference) =>
+            PositionMeasured?.Invoke(this, new SeriesPositionEventArgs(this, r, isReference));
+
         /// <summary>Seriyi kaydetmeden bitirir ve kontrolün kilidini açar.</summary>
         public void Cancel() { lock (Gate) { if (_ended) return; OnCancel(); End(); } }
 
@@ -401,6 +410,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
                 if (!res.IsValid) res.Warnings.Add("Bu konumda geçersiz frekans var; set bu haliyle tamamlanamaz. Konumu yeniden ölçün.");
                 _results[pos.Id] = res;
                 Write(res.ToText());
+                RaisePositionMeasured(res, isReference: true);
                 return res;
             }
         }
@@ -412,6 +422,9 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
 
         /// <summary>Tamamlanabilir mi (engel / uyarı / bilgi).</summary>
         public IReadOnlyList<ReferenceSetIssue> Check() { lock (Gate) return _builder.Check(); }
+
+        /// <summary>Set kaydedildi (<see cref="Complete"/> içinde, çağıran iş parçacığında). UI için kontrolün <c>ReferenceSetCompleted</c> olayı.</summary>
+        public event EventHandler<ReferenceSetCompletedEventArgs>? Completed;
 
         /// <summary>Seti tamamlar ve kaydeder. Engel varsa <see cref="ReferenceSetException"/> (seri sürer: konumu yeniden ölçün).</summary>
         public ReferenceSet Complete()
@@ -426,6 +439,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
                 if (set.TvrConsistency != null)
                     Write(string.Format(CultureInfo.InvariantCulture, "Konumlar arası TVR farkı en çok {0:0.00} dB ({1:0} Hz, {2}).",
                                         set.TvrConsistency.MaxSpreadDb, set.TvrConsistency.WorstFrequencyHz, set.TvrConsistency.WorstPositionId));
+                Completed?.Invoke(this, new ReferenceSetCompletedEventArgs(set, folder));
                 End();
                 return set;
             }
@@ -439,7 +453,15 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
     /// <summary>HUT serisinin sonucu.</summary>
     public sealed class HutSeriesResult
     {
+        public string SeriesId { get; set; } = "";
+        public DateTime StartedUtc { get; set; }
+        public DateTime FinishedUtc { get; set; }
         public string ReferenceSetId { get; set; } = "";
+        public string ReferenceSetLabel { get; set; } = "";
+        /// <summary>Setin referans hidrofonu ve projektörü (metin).</summary>
+        public string ReferenceHydrophone { get; set; } = "";
+        public string Projector { get; set; } = "";
+        public double HutGainDb { get; set; }
         public string HutLabel { get; set; } = "";
         public int Repeat { get; set; }
         /// <summary>Seri klasörü (&lt;RunRoot&gt;\HutSeries\…).</summary>
@@ -451,6 +473,56 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
         /// <summary>Frekans başına konumlar arası özet (yalnız bilgi).</summary>
         public List<HutFrequencySummary> Summary { get; } = new List<HutFrequencySummary>();
         public List<string> Warnings { get; } = new List<string>();
+
+        /// <summary>
+        /// hut-series.json'u okur (dosya ya da seri klasörü). Göreli yollar &lt;RunRoot&gt;'a göre çözülür; günler sonra çizmek için.
+        /// Konumlar d'ye göre sıralıdır; <see cref="SeriesPositionResult.Substitution"/> dosyada yoktur (null).
+        /// </summary>
+        public static HutSeriesResult Load(string fileOrFolder) => HutSeriesFile.Load(fileOrFolder);
+
+        /// <summary>&lt;runRoot&gt;\HutSeries altındaki bütün seriler, yeniden eskiye. Okunamayan dosya <see cref="HutSeriesEntry.Error"/> ile döner.</summary>
+        public static IReadOnlyList<HutSeriesEntry> List(string? runRoot = null) => HutSeriesFile.List(runRoot);
+
+        /// <summary>Kısa özet: etiket, tekrar, konum sayısı, durum, set.</summary>
+        public override string ToString() => $"{HutLabel} · r{Repeat} · {Positions.Count} konum · {Status} · {ReferenceSetId}";
+    }
+
+    /// <summary><see cref="HutSeriesResult.List"/> satırı.</summary>
+    public sealed class HutSeriesEntry
+    {
+        public string Folder { get; set; } = "";
+        public HutSeriesResult? Result { get; set; }
+        public string? Error { get; set; }
+    }
+
+    /// <summary>Bir konum ölçüldü.</summary>
+    public sealed class SeriesPositionEventArgs : EventArgs
+    {
+        public SeriesPositionEventArgs(RvsMeasurementSeries series, SeriesPositionResult result, bool isReference)
+        {
+            Series = series; Result = result; IsReference = isReference;
+        }
+        public RvsMeasurementSeries Series { get; }
+        /// <summary>Referans: <c>ValueDb</c> = L_ref, <c>TvrDb</c> = TVR_k. HUT: <c>ValueDb</c> = M_test (dB re 1 V/µPa).</summary>
+        public SeriesPositionResult Result { get; }
+        public bool IsReference { get; }
+        public string SeriesId => Series.SeriesId;
+    }
+
+    /// <summary>Referans Seti kaydedildi.</summary>
+    public sealed class ReferenceSetCompletedEventArgs : EventArgs
+    {
+        public ReferenceSetCompletedEventArgs(ReferenceSet set, string folder) { Set = set; Folder = folder; }
+        public ReferenceSet Set { get; }
+        public string Folder { get; }
+    }
+
+    /// <summary>HUT serisi bitti (Tamamlandı ya da iptal → Eksik).</summary>
+    public sealed class HutSeriesCompletedEventArgs : EventArgs
+    {
+        public HutSeriesCompletedEventArgs(HutSeriesResult result) { Result = result; }
+        public HutSeriesResult Result { get; }
+        public bool IsComplete => Result.Status == "Tamamlandı";
     }
 
     public sealed class HutFrequencySummary
@@ -566,6 +638,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
                 }
                 _results[ro.Id] = res;
                 Write(res.ToText());
+                RaisePositionMeasured(res, isReference: false);
                 return res;
             }
         }
@@ -573,6 +646,12 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
         /// <summary><see cref="AddPosition"/>'ın arka plan iş parçacığında çalışan biçimi.</summary>
         public Task<SeriesPositionResult> AddPositionAsync(string positionId, double distanceM, TxRxData data, CancellationToken ct = default) =>
             Task.Run(() => AddPosition(positionId, distanceM, data, ct), ct);
+
+        /// <summary>
+        /// Seri bitti ve hut-series.json yazıldı: <see cref="Complete"/> ("Tamamlandı") ya da ölçülmüş konum varken
+        /// <c>Cancel</c> ("Eksik"). Çağıran iş parçacığında. UI için kontrolün <c>HutSeriesCompleted</c> olayı.
+        /// </summary>
+        public event EventHandler<HutSeriesCompletedEventArgs>? Completed;
 
         /// <summary>Seriyi bitirir: özet (hut-series.json) yazılır, sonuç döner.</summary>
         public HutSeriesResult Complete()
@@ -582,6 +661,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
                 EnsureActive();
                 if (_results.Count == 0) throw new InvalidOperationException("HUT serisinde ölçülmüş konum yok.");
                 var r = WriteSummary("Tamamlandı");
+                Completed?.Invoke(this, new HutSeriesCompletedEventArgs(r));
                 End();
                 return r;
             }
@@ -589,8 +669,10 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
 
         private protected override void OnCancel()
         {
-            if (_results.Count > 0)
-                try { WriteSummary("Eksik"); } catch { /* iptalde özet yazılamazsa koşular yine de diskte */ }
+            if (_results.Count == 0) return;
+            HutSeriesResult? r = null;
+            try { r = WriteSummary("Eksik"); } catch { /* iptalde özet yazılamazsa koşular yine de diskte */ }
+            if (r != null) try { Completed?.Invoke(this, new HutSeriesCompletedEventArgs(r)); } catch { /* iptal yolu olay hatasıyla bozulmasın */ }
         }
 
         private string EnsureFolder()
@@ -608,6 +690,13 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
         {
             var r = new HutSeriesResult
             {
+                SeriesId = SeriesId,
+                StartedUtc = StartedUtc,
+                FinishedUtc = DateTime.UtcNow,
+                ReferenceSetLabel = ReferenceSet.Label ?? "",
+                ReferenceHydrophone = ReferenceSet.ReferenceHydrophone.ToString(),
+                Projector = ReferenceSet.Projector.ToString(),
+                HutGainDb = _start.HutGainDb,
                 ReferenceSetId = ReferenceSet.Id,
                 HutLabel = _start.HutLabel,
                 Repeat = _start.Repeat,
@@ -639,7 +728,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
                 SeriesId,
                 Status = status,
                 StartedUtc,
-                FinishedUtc = DateTime.UtcNow,
+                r.FinishedUtc,
                 ReferenceSet = new { ReferenceSet.Id, ReferenceSet.Label, ReferenceSet.CompletedUtc, ReferenceHydrophone = ReferenceSet.ReferenceHydrophone.ToString(), Projector = ReferenceSet.Projector.ToString() },
                 Hut = new { Label = _start.HutLabel, _start.Repeat, GainDb = _start.HutGainDb, _start.PartNumber, _start.Operator },
                 StartCheck = StartCheck.Issues.Select(i => new { i.Code, Severity = i.Severity.ToString(), i.Title, i.Message }),
