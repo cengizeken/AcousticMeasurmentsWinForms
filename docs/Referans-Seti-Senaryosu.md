@@ -426,3 +426,75 @@ Mantık Measurement.Core'dadır, UI'sızdır ve testlidir: `ReferenceSetView` (d
    `hut-series.json`'daki set kimliği eski settir.
 4. Eski seti "Geçersiz işaretle…" ile işaretleyin. "2 · HUT ölç" → "HUT serisi başlatılamaz … Set geçersiz işaretlenmiş: …".
 5. "Geçerli yap" ya da "Otomatik (en yeni geçerli)" ile geri dönün. Uygulamayı kapatıp açın: seçim korunur.
+
+## 15. Kayıt yerleri: hangi klasörde ne var
+
+Ölçüm verileri **kayıt kökünde** durur: kontrolün `RunRoot` özelliği, boşsa `%AppData%\PulseSweep`. Örnek uygulamada çıktının
+ilk satırı bu yolu yazar. Klasör adları 26.12.06.15 ve sonrası içindir.
+
+```
+<RunRoot>\                                       (boş = %AppData%\PulseSweep)
+│
+├─ 20261228_200500_DAQ-RVS_RS-K1\                ← Referans Seti: K1'deki referans ölçümü (RX = DAQ AI)
+├─ 20261228_200500_DAQ-RVS_RS-K2\
+├─ 20261228_200500_DAQ-RVS_RS-K3\
+├─ 20261228_200500_DAQ-RVS_RS-K3_2\              ← K3 yeniden ölçüldüyse; sette en son ölçülen kullanılır
+├─ 20261228_200500_DAQ-RVS_RS-K4\
+│
+├─ 20261228_210000_DIG-RVS_HUT-K1\               ← HUT serisi: K1'deki HUT ölçümü (RX = FTDI, sayısal)
+├─ 20261228_210000_DIG-RVS_HUT-K2\  …
+│
+├─ 20261228_153012_DAQ-RVS\                      ← seri dışı tek ölçümler (ek yok)
+├─ 20261228_153140_DIG-TVR\  …
+│
+├─ ReferenceSets\
+│   └─ RS_D140H-SN57771_D11-SN50923_20261228_200500\
+│       └─ reference-set.json                    ← Referans Seti
+│
+└─ HutSeries\
+    └─ HUT_D70-SN777_20261228_210000_r1\
+        ├─ hut-series.json                       ← HUT serisinin özeti
+        ├─ K1\D70_….json                         ← K1 için hidrofon kalibrasyon dosyası (M_test)
+        ├─ K2\D70_….json
+        └─ …
+```
+
+Klasör adındaki zaman damgası serinin başlangıcıdır; bir serinin koşuları yan yana sıralanır. Her ölçümün gerçek zamanı
+`manifest.json`'dadır. Workbench "Kayıtlar" ve Offline Analysis klasör adına değil `manifest.json`'a bakar.
+
+### 15.1 Bir koşu klasörünün içi
+
+`…_DAQ-RVS_RS-K1`, `…_DIG-RVS_HUT-K1` ve tek ölçümler için:
+
+| Dosya | İçerik |
+|---|---|
+| `manifest.json` | Ölçümün kimliği ve kurulumu: zaman, DAQ / sensör, kanallar, sinyal planı, kalibrasyon zinciri, su, geometri. `RvsComparison` bloğu (rol: referans / test) ve `Series` bloğu (seri kimliği, konum, d). Workbench "Kayıtlar" ve Offline Analysis bunu okur. |
+| `records.jsonl` | Ham veri: pulse başına TX ve RX dilimi. Offline Analysis ve yeniden analiz bunu kullanır. |
+| `results.json` | Frekans başına sonuç satırları. Referans koşusunda L_ref (seviye), HUT koşusunda L_HUT. RVS (M_test) burada **değildir**. |
+| `recipe.json` | Reçeteli analizde reçetenin kopyası |
+| `test-result.json` | Yalnız TVR ve bilinen projektörle RVS'de, Test Ayarları kullanıldıysa: geçti / kaldı değerlendirmesi |
+
+### 15.2 Seri dosyaları
+
+| Dosya | İçerik | Okuyan |
+|---|---|---|
+| `ReferenceSets\RS_…\reference-set.json` | Kimlik, durum (geçerli / geçersiz, geçerlilik süresi), cihazlar ve kalibrasyon parmak izleri, sinyal planı, su. Konum başına d, koordinat, koşu klasörü (göreli), L_ref(f), TVR_k(f). Konumlar arası TVR tutarlılığı. | Referans Setleri sekmesi, `ReferenceSetStore`, `BeginHutSeries` |
+| `HutSeries\HUT_…\hut-series.json` | Kullanılan Referans Seti, HUT etiketi, tekrar, kazanç, başlangıç uyarıları. Konum başına M_test(f) (`mTestDb`), geçerlilik, koşu ve referans klasörü (göreli). Frekans başına konumlar arası özet (ortalama, fark, std). | `HutSeriesResult.Load` / `List`, `control.ListHutSeries()` |
+| `HutSeries\HUT_…\<konum>\….json` | O konumun **hidrofon kalibrasyon dosyası** (Calibration Library biçimi) | Kalibrasyon Arama (kalibrasyon köküne kopyalanırsa), Calibration Library |
+
+**Konum başına nihai RVS:** `hut-series.json`'daki `mTestDb` değerleri ve konum klasörlerindeki kalibrasyon dosyaları. Koşu
+klasörlerinde yalnız seviyeler (L) vardır. Canlı almak için kontrolün `HutPositionMeasured` / `HutSeriesCompleted` olayları
+([rehber 10.8](Kendi-DAQ-Surucunuzle-RVS-TVR.md)).
+
+### 15.3 Kayıt kökü dışındaki yerler (ayarlar)
+
+| Yer | İçerik |
+|---|---|
+| Kalibrasyon kökü (Kalibrasyon Arama ▸ kök klasör; varsayılan `C:\Repos\KalibrasyonDosyalari`) | Projektör, hidrofon, PA, filtre kalibrasyon dosyaları. HUT dosyaları buraya **kendiliğinden kopyalanmaz**. Yerine Koyma sekmesinden dışa aktarılanlar buraya yazılabilir. |
+| `%AppData%\AcousticMeasurements.Production\ReferenceCalibrationRvs.<StateKey>.json` | Kontrolün kalıcı ayarları (yöntem, adım, reçete, seçili Referans Seti …) |
+| `%AppData%\AcousticMeasurements.Production\CalibrationBrowser.<StateKey>.json` | Kalibrasyon Arama'daki seçili dosyalar ve sekme ayarları |
+| `%AppData%\AcousticMeasurements\RvsComparison-<anahtar>.json` | Yerine Koyma sekmesinin tek konumluk oturumu (adım, koşu listesi). Seriler bunu kullanmaz. |
+| `%AppData%\AcousticMeasurements\Products`, `…\Criteria` | Ürün tanımları ve geçti / kaldı kriterleri (Test Ayarları) |
+
+**Taşıma / yedekleme:** `<RunRoot>`'u bütün olarak taşıyın. `reference-set.json` ve `hut-series.json` yolları `RunRoot`'a göre
+göreli sakladığı için yeni yerde de açılır. Yalnız `ReferenceSets` ya da `HutSeries` taşınırsa koşu klasörleri bulunamaz.
