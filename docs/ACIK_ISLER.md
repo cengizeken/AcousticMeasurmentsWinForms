@@ -86,4 +86,6 @@ Son güncelleme: 2026-12-26
 
 ## C:\Repos tarafı için öneriler (kullanıcının kararı; biz C:\Repos'a dokunmayız)
 - [ ] Workbench RVS Tx Vp grafiği boş görünüyor (W2 ekran görüntüsü) — sonuç olayının görünüm bağlanmadan önce yayınlanması olası neden
+- [ ] Kalibrasyon Arama: "RX Referans Hidrofon" / "RVS Karşılaştırma Referansı" karışıklığı (2026-12-27). (1) RVS Tx Vp (Calculated Tx) hesabı her ölçümde RX Referans Hidrofon'u ister; karşılaştırma yönteminde bu boşsa RVS Karşılaştırma Referansı'ndaki dosyayı kullansın ve kalibrasyon kartında kaynağını yazsın (aynı dosyayı iki kez seçme zorunluluğu kalksın). (2) Her rol sekmesinde "bu ölçümde ne için kullanılıyor" şeridi (sonuca girer / yalnız Calculated Tx Vp / kullanılmaz) ve başlık ipucu.
+- [x] Seri koşu klasörleri (2026-12-28): `<seri başlangıcı>_DAQ-RVS_RS-K1` … / `_DIG-RVS_HUT-K1` …; yeniden ölçüm `_RS-K3_2`. Önceden her konum kendi saniyesini alıyordu, "_2/_3" yalnız aynı saniyeye düşenlere ekleniyordu. 26.12.06.15.
 - [ ] UI'sız servislerin (DaqSweepRunner, MeasurementCalibrationContext, …) Avalonia'sız bir kütüphaneye taşınması (W0b §4)
