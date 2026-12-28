@@ -329,6 +329,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
             var ctx = GetContext();
             RvsMeasurementSeries.CheckContext(ctx);
             var series = new ReferenceSetSeries(ctx, start, EndSeries);
+            series.Completed += (s, e) => RaiseOnUi(ReferenceSetCompleted, e);
             StartSeries(series);
             return series;
         }
@@ -348,6 +349,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
             var check = HutSeries.Check(ctx, set, start);
             if (check.IsBlocked) throw new ReferenceSetException("HUT serisi başlatılamaz.", check.Issues);
             var series = new HutSeries(ctx, set, start, check, EndSeries);
+            series.Completed += (s, e) => RaiseOnUi(HutSeriesCompleted, e);
             StartSeries(series);
             return series;
         }
@@ -357,8 +359,44 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
             if (_series != null) throw new InvalidOperationException("Bir seri zaten sürüyor; önce Complete ya da Cancel çağırın.");
         }
 
+        /// <summary>
+        /// Referans Seti serisinde bir konum ölçüldü (L_ref, TVR_k). UI iş parçacığında gelir; <c>AddPositionAsync</c> dönüşünden
+        /// biraz sonra olabilir. Çağıran iş parçacığında almak için <see cref="RvsMeasurementSeries.PositionMeasured"/>.
+        /// </summary>
+        [Category("Ölçüm"), Description("Referans Seti serisinde bir konum ölçüldü (L_ref, TVR_k). UI iş parçacığında.")]
+        public event EventHandler<SeriesPositionEventArgs>? ReferencePositionMeasured;
+
+        /// <summary>Referans Seti kaydedildi (UI iş parçacığında).</summary>
+        [Category("Ölçüm"), Description("Referans Seti kaydedildi (reference-set.json). UI iş parçacığında.")]
+        public event EventHandler<ReferenceSetCompletedEventArgs>? ReferenceSetCompleted;
+
+        /// <summary>
+        /// HUT serisinde bir konum ölçüldü: <c>e.Result.Points</c> → <c>FrequencyHz</c>, <c>ValueDb</c> = M_test (dB re 1 V/µPa),
+        /// <c>IsValid</c>. UI iş parçacığında gelir: grafik formuna doğrudan verilebilir.
+        /// </summary>
+        [Category("Ölçüm"), Description("HUT serisinde bir konum ölçüldü (M_test). UI iş parçacığında.")]
+        public event EventHandler<SeriesPositionEventArgs>? HutPositionMeasured;
+
+        /// <summary>
+        /// HUT serisi bitti ve hut-series.json yazıldı: <c>Complete</c> (Tamamlandı) ya da ölçülmüş konum varken <c>Cancel</c>
+        /// (Eksik, <c>e.IsComplete == false</c>). UI iş parçacığında. Sonradan okumak için <see cref="HutSeriesResult.Load"/>.
+        /// </summary>
+        [Category("Ölçüm"), Description("HUT serisi bitti (hut-series.json yazıldı). UI iş parçacığında.")]
+        public event EventHandler<HutSeriesCompletedEventArgs>? HutSeriesCompleted;
+
+        /// <summary>Kayıt kökündeki HUT serileri (<c>&lt;RunRoot&gt;\HutSeries</c>), yeniden eskiye.</summary>
+        public IReadOnlyList<HutSeriesEntry> ListHutSeries() => HutSeriesResult.List(_runRoot);
+
+        private void RaiseOnUi<T>(EventHandler<T>? handler, T args) where T : EventArgs
+        {
+            if (handler == null || IsDisposed) return;
+            void Fire() { if (!IsDisposed) handler(this, args); }
+            if (IsHandleCreated && InvokeRequired) BeginInvoke((Action)Fire); else Fire();
+        }
+
         private void StartSeries(RvsMeasurementSeries series)
         {
+            series.PositionMeasured += (s, e) => RaiseOnUi(e.IsReference ? ReferencePositionMeasured : HutPositionMeasured, e);
             _series = series;
             _enabledBeforeSeries = Enabled;
             Enabled = false;                                             // seri boyunca ayarlar değişmesin

@@ -1,6 +1,6 @@
 # Kendi yazılımınızda RVS / TVR ölçümü: kendi DAQ sürücünüz, kendi ürün ve sınır yapınızla
 
-Sürüm 26.12.06.15 · paket `AcousticMeasurements.WinForms.Controls` · kontrol `ReferenceCalibrationMeasurementControl`
+Sürüm 26.12.06.16 · paket `AcousticMeasurements.WinForms.Controls` · kontrol `ReferenceCalibrationMeasurementControl`
 
 ## Bu rehber kimin için
 
@@ -87,8 +87,8 @@ System.IO.Ports bağımlılıkları kendiliğinden gelir. Paketi kuran bilgisaya
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
   </PropertyGroup>
   <ItemGroup>
-    <!-- NuGet 26.12.06.15 sürümünü 26.12.6.15 olarak yazar -->
-    <PackageReference Include="AcousticMeasurements.WinForms.Controls" Version="26.12.6.15" />
+    <!-- NuGet 26.12.06.16 sürümünü 26.12.6.16 olarak yazar -->
+    <PackageReference Include="AcousticMeasurements.WinForms.Controls" Version="26.12.6.16" />
   </ItemGroup>
 </Project>
 ```
@@ -3039,7 +3039,7 @@ Referans hidrofon ile HUT havuzda aynı anda bulunmaz. Ayrıca bir doğrulama ö
 denetimler): [Referans-Seti-Senaryosu.md](Referans-Seti-Senaryosu.md). Çalışan örnek: **`samples/ReferansSetiY1Benzetim`**
 (robot, DAQ ve FTDI benzetimi; adımlar aynı belgenin §13'ünde).
 
-> **Paket sürümü:** seri API'si 26.12.06.12, Kalibrasyon Arama ▸ Referans Setleri sekmesi 26.12.06.13, sekmenin bölgelerini göster / gizle (`ReferansSetleri.*`) 26.12.06.15 ve sonrası.
+> **Paket sürümü:** seri API'si 26.12.06.12, Kalibrasyon Arama ▸ Referans Setleri sekmesi 26.12.06.13, sekmenin bölgelerini göster / gizle (`ReferansSetleri.*`) 26.12.06.14, seri klasör adları 26.12.06.15, sonuç olayları ve `HutSeriesResult.Load` 26.12.06.16 ve sonrası.
 
 ### 10.1 Ekranda hazırlık (bir kez)
 
@@ -3261,6 +3261,37 @@ Koşu manifestlerinde `Series` bloğu (seri kimliği, rol, konum, d) ve `RvsComp
 | Seri sürerken kontrol gri | Beklenen davranış: seri boyunca kilitli. `Complete` ya da `Cancel` çağrılmadıysa kilit kalır; `finally` içinde `Cancel` çağırın. |
 | "Bir seri zaten sürüyor" | Önceki seri bitirilmedi (`IsSeriesActive`, `ActiveSeries`) |
 
+### 10.8 Sonuçları başka bir forma göndermek ve sonradan okumak (26.12.06.16)
+
+Konum başına M_test dört yoldan alınabilir:
+
+| Yol | Ne zaman | İş parçacığı |
+|---|---|---|
+| `AddPosition` / `AddPositionAsync` dönüşü, `hut.Complete()` dönüşü | Ölçüm döngüsünün içinde | Çağıran |
+| Kontrolün olayları `HutPositionMeasured`, `HutSeriesCompleted` (referans için `ReferencePositionMeasured`, `ReferenceSetCompleted`) | Döngüye dokunmadan, ör. ayrı bir grafik formu | **UI** (Invoke gerekmez) |
+| Serinin olayları `series.PositionMeasured`, `series.Completed` | Kontrolsüz kullanımda | `AddPosition`'ı çağıran |
+| `HutSeriesResult.Load(hut-series.json ya da seri klasörü)`, `HutSeriesResult.List(runRoot)`, `control.ListHutSeries()` | Günler sonra | Herhangi biri |
+
+```csharp
+var grafik = new SonucGrafikForm();                    // sizin formunuz (örnekte: samples/ReferansSetiY1Benzetim/SonucGrafikForm.cs)
+grafik.Show(this);
+
+control.HutPositionMeasured += (s, e) =>               // e.Result.Points: FrequencyHz, ValueDb = M_test, IsValid
+    grafik.AddPosition(e.SeriesId, e.Result);
+control.HutSeriesCompleted += (s, e) =>                // e.IsComplete: Tamamlandı / iptal → Eksik
+    grafik.ShowSeries(e.Result);                       // e.Result.Summary: frekans başına ortalama, fark, std
+
+// Sonradan:
+foreach (var entry in control.ListHutSeries())          // <RunRoot>\HutSeries, yeniden eskiye
+    Debug.WriteLine(entry.Result?.ToString() ?? entry.Folder + " okunamadı: " + entry.Error);
+HutSeriesResult res = HutSeriesResult.Load(@"…\HutSeries\HUT_D70-SN777_20261228_210000_r1");
+grafik.ShowSeries(res);
+```
+
+- `HutSeriesCompleted`, iptalde de gelir; bunun için en az bir konumun ölçülmüş olması gerekir (`Status = "Eksik"`).
+- `Load` edilen sonuçta yollar mutlaktır: `RunFolder`, `ReferenceRunFolder`, `CalibrationFile`. Konumlar d'ye göre sıralıdır. `Substitution` ayrıntısı dosyada yoktur (null).
+- Olay işleyicisinde uzun iş yapmayın; işleyici UI iş parçacığında çalışır.
+
 ---
 
 ## 11. Kayıt, Offline Analysis ve reçete döngüsü
@@ -3378,7 +3409,8 @@ Bir kaleme çift tıklamak ilgili sekmeyi açar.
 | CS1061 `BeginReferenceSet` / `BeginHutSeries` yok; CS0246 `ReferenceSetSeries` / `HutSeriesStart` | Paket sürümü eski (< 26.12.06.12) ya da `using AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic;` eksik |
 | CS0246 `ReferenceSet` / `ReferenceSetException` / `TxRxData` | `using AcousticMeasurements.Measurement.ReferenceSets;` / `using AcousticMeasurements.Measurement.Acquisition;` eksik |
 | CS1061 `SelectedReferenceSetId` / `GetSelectedReferenceSet` yok | Paket sürümü eski (< 26.12.06.13) |
-| CS1061 `ReferansSetleri` yok | Paket sürümü eski (< 26.12.06.15) |
+| CS1061 `ReferansSetleri` yok | Paket sürümü eski (< 26.12.06.14) |
+| CS1061 `HutPositionMeasured` / `HutSeriesCompleted` / `ListHutSeries`; CS0117 `HutSeriesResult.Load` | Paket sürümü eski (< 26.12.06.16) |
 | CS0012 "türü başvurulmamış bir derlemede tanımlı" | Paketsiz kullanımda HintPath DLL'i eksik (bölüm 1.3). NuGet paketinde olmaz. |
 | CS0104 `ConstantGain` belirsiz | `AcousticMeasurements.Calibration` ve `AcousticMeasurements.Measurement` aynı dosyada; tam ad yazın |
 | CS0103 `ApplicationConfiguration` yok | Proje bir WinForms uygulaması değil: `<UseWindowsForms>true</UseWindowsForms>` ve `<OutputType>WinExe</OutputType>` gerekli |

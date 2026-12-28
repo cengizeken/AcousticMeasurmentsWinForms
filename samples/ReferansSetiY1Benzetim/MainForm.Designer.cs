@@ -34,6 +34,8 @@ namespace ReferansSetiY1Benzetim
             buttonHut = new System.Windows.Forms.Button();
             buttonCancel = new System.Windows.Forms.Button();
             buttonOpenFolder = new System.Windows.Forms.Button();
+            buttonResults = new System.Windows.Forms.Button();
+            buttonLoadHut = new System.Windows.Forms.Button();
             textOutput = new System.Windows.Forms.TextBox();
             ((System.ComponentModel.ISupportInitialize)splitMain).BeginInit();
             splitMain.Panel1.SuspendLayout();
@@ -105,6 +107,8 @@ namespace ReferansSetiY1Benzetim
             panelY1.Controls.Add(buttonHut, 1, 9);
             panelY1.Controls.Add(buttonCancel, 0, 10);
             panelY1.Controls.Add(buttonOpenFolder, 1, 10);
+            panelY1.Controls.Add(buttonResults, 0, 11);
+            panelY1.Controls.Add(buttonLoadHut, 1, 11);
             panelY1.Controls.Add(textOutput, 0, 12);
             panelY1.SetColumnSpan(textOutput, 2);
             //
@@ -214,6 +218,18 @@ namespace ReferansSetiY1Benzetim
             buttonOpenFolder.Name = "buttonOpenFolder";
             buttonOpenFolder.Text = "Kayıt klasörünü aç";
             //
+            // buttonResults
+            //
+            buttonResults.Dock = System.Windows.Forms.DockStyle.Fill;
+            buttonResults.Name = "buttonResults";
+            buttonResults.Text = "Sonuç grafiği (M_test)";
+            //
+            // buttonLoadHut
+            //
+            buttonLoadHut.Dock = System.Windows.Forms.DockStyle.Fill;
+            buttonLoadHut.Name = "buttonLoadHut";
+            buttonLoadHut.Text = "Kayıtlı HUT serisini aç…";
+            //
             // textOutput
             //
             textOutput.Dock = System.Windows.Forms.DockStyle.Fill;
@@ -262,6 +278,8 @@ namespace ReferansSetiY1Benzetim
         private System.Windows.Forms.Button buttonHut;
         private System.Windows.Forms.Button buttonCancel;
         private System.Windows.Forms.Button buttonOpenFolder;
+        private System.Windows.Forms.Button buttonResults;
+        private System.Windows.Forms.Button buttonLoadHut;
         private System.Windows.Forms.TextBox textOutput;
     }
 }
