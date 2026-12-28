@@ -3244,6 +3244,8 @@ Ayrıntı: [Referans-Seti-Senaryosu.md §14](Referans-Seti-Senaryosu.md).
     <konum>\<HUT>_….json                     ← konum başına hidrofon kalibrasyon dosyası (Calibration Library biçimi)
 ```
 
+Hangi dosyada ne olduğu, kayıt kökü dışındaki ayar dosyaları ve taşıma: [Referans-Seti-Senaryosu.md §15](Referans-Seti-Senaryosu.md).
+
 Koşu manifestlerinde `Series` bloğu (seri kimliği, rol, konum, d) ve `RvsComparison` bloğu bulunur. Set, koşu klasörlerini
 `RunRoot`'a göre **göreli** saklar: `RunRoot` taşınınca set bozulmaz.
 
