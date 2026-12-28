@@ -209,6 +209,8 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
             req.TxChannel = device.TxChannel;
             req.RxChannel = device.RxChannel;
             req.FinishedAt = DateTime.Now;
+            req.FolderStamp = options.RunFolderStamp;
+            req.FolderSuffix = options.RunFolderSuffix;
             if (options.Extra != null && options.Extra.Count > 0)
                 req.Extra = new Dictionary<string, object?>(options.Extra);   // manifest'e JSON olarak (ör. "Dut" = ürün bilginiz)
             var run = ctx.Save(req);                                          // yerine koymada oturuma bağlanır (rol Referans → Test)
@@ -338,6 +340,10 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
         /// (Adım 1 / 2 durumu) seriyle ilgisizdir. Yalnız kütüphane içinden.
         /// </summary>
         internal bool SkipReadinessCheck { get; set; }
+
+        /// <summary>Koşu klasörü adının zaman damgası ve eki (seriler: serinin başlangıcı + "RS-K1"). Yalnız kütüphane içinden.</summary>
+        internal DateTime? RunFolderStamp { get; set; }
+        internal string? RunFolderSuffix { get; set; }
     }
 
     /// <summary>Dış TX dizisinin denetimi.</summary>

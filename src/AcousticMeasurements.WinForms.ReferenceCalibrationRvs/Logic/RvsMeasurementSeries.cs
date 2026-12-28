@@ -209,6 +209,9 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
             {
                 Log = Write,
                 SkipReadinessCheck = true,                                   // seri kendi denetimini Begin'de yaptı
+                // Klasör: <seri başlangıcı>_DAQ-RVS_RS-K1 / _DIG-RVS_HUT-K1 (yeniden ölçüm: …_RS-K1_2). Serinin koşuları yan yana.
+                RunFolderStamp = StartedUtc.ToLocalTime(),
+                RunFolderSuffix = (isRef ? "RS-" : "HUT-") + positionId,
                 ConfigureSetup = s => s.Acoustics.TxRxDistanceM = distanceM,  // d Y1'den
                 Extra = new Dictionary<string, object?>(extra)
                 {

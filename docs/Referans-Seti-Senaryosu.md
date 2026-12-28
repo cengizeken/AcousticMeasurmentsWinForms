@@ -181,12 +181,12 @@ HutSeriesResult sonuc = hut.Complete();
 
 ```
 <RunRoot>\
-  20270110_101500_DAQ-RVS\          ← RO K1 (normal koşu klasörü; Workbench / Offline Analysis açar)
-  20270110_101630_DAQ-RVS\          ← RO K2 …
+  20270110_101500_DAQ-RVS_RS-K1\    ← RO K1 (normal koşu klasörü; Workbench / Offline Analysis açar)
+  20270110_101500_DAQ-RVS_RS-K2\    ← RO K2 … (zaman damgası serinin başlangıcı; yeniden ölçüm …_RS-K2_2)
   ReferenceSets\
     RS_D140H-SN57771_D11-SN50923_20270110_101500\
       reference-set.json           ← kimlik, konumlar (k, d, koordinat, RO klasörü), L_ref, TVR_k, tutarlılık, durum
-  20270201_093000_DIG-RVS\          ← HUT K1 …
+  20270201_093000_DIG-RVS_HUT-K1\   ← HUT K1 …
   HutSeries\
     HUT_D70-SN777_20270201_093000_r1\
       hut-series.json              ← RS bağlantısı, konum başına M_test, uyarılar, özet
@@ -336,8 +336,8 @@ duyarlı (varsayılan 5 dB). Beklenen sonuç: **M_test(f) = M_ref(f) + 5 dB, her
    | Yer | İçerik |
    |---|---|
    | `ReferenceSets\RS_…\reference-set.json` | Set: konumlar, d, L_ref, TVR, plan, kalibrasyon parmak izleri |
-   | `yyyyMMdd_HHmmss_DAQ-RVS\` (n tane) | Referans koşuları (Workbench / Offline Analysis açar) |
-   | `yyyyMMdd_HHmmss_DIG-RVS\` (n tane) | HUT koşuları |
+   | `<seri başlangıcı>_DAQ-RVS_RS-K1\` … (n tane) | Referans koşuları (Workbench / Offline Analysis açar). Yeniden ölçülen konum: `…_RS-K3_2`. |
+   | `<seri başlangıcı>_DIG-RVS_HUT-K1\` … | HUT koşuları |
    | `HutSeries\HUT_D70-SN777_…_r1\hut-series.json` | HUT serisinin özeti |
    | `HutSeries\HUT_…\K1\D70_….json` … | Konum başına hidrofon kalibrasyon dosyası (Calibration Library biçimi) |
 

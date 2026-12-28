@@ -64,6 +64,15 @@ namespace AcousticMeasurements.Measurement.Runs
         /// <summary>Koşu klasörünü kendiniz verin (null = kökte yyyyMMdd_HHmmss_&lt;etiket&gt;-&lt;kod&gt;).</summary>
         public string? ExplicitRunFolder { get; set; }
 
+        /// <summary>
+        /// Klasör adının zaman damgası (boş = <see cref="StartedAt"/>). Seriler bütün konumlarda serinin başlangıcını verir:
+        /// bir serinin koşuları yan yana sıralanır. Manifest'teki başlangıç zamanı değişmez.
+        /// </summary>
+        public DateTime? FolderStamp { get; set; }
+
+        /// <summary>Klasör adının sonuna eklenir: …_DAQ-RVS_&lt;ek&gt; (ör. "RS-K1"). Harf, rakam, '-' dışındaki karakterler '-' olur.</summary>
+        public string? FolderSuffix { get; set; }
+
         public DateTime StartedAt { get; set; } = DateTime.Now;
         public DateTime? FinishedAt { get; set; }
 
@@ -145,7 +154,8 @@ namespace AcousticMeasurements.Measurement.Runs
             var prof = RvsComparisonSupport.ProfileFor(pageProfile, cmp);
 
             string dir = req.ExplicitRunFolder ?? MeasurementRunStore.NewRunFolder(
-                MeasurementRunStore.ResolveRoot(req.Root), prof.Code, req.StartedAt, digital ? ChainTagDigital : ChainTagDaq);
+                MeasurementRunStore.ResolveRoot(req.Root), prof.Code, req.FolderStamp ?? req.StartedAt, digital ? ChainTagDigital : ChainTagDaq)
+                + FolderSuffixPart(req.FolderSuffix);
             if (req.ExplicitRunFolder == null) dir = UniqueRunFolder(dir);   // aynı saniyede iki koşu birbirinin üstüne yazmasın
             Directory.CreateDirectory(dir);
 
@@ -363,6 +373,16 @@ namespace AcousticMeasurements.Measurement.Runs
         }
 
         // ──────────────────────────────────────────────────────────────────────
+
+        /// <summary>"_" + güvenli ek; ek boşsa "".</summary>
+        internal static string FolderSuffixPart(string? suffix)
+        {
+            if (string.IsNullOrWhiteSpace(suffix)) return "";
+            var sb = new System.Text.StringBuilder();
+            foreach (char ch in suffix!.Trim()) sb.Append(char.IsLetterOrDigit(ch) || ch == '-' ? ch : '-');
+            string s = sb.ToString().Trim('-');
+            return s.Length == 0 ? "" : "_" + s;
+        }
 
         /// <summary>Klasör zaten bir koşu içeriyorsa "_2", "_3"… ekler.</summary>
         private static string UniqueRunFolder(string dir)
