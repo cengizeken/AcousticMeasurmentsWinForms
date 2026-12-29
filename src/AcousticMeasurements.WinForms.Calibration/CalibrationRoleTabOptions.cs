@@ -19,6 +19,7 @@ namespace AcousticMeasurements.WinForms.Calibration
         private bool _showChart = true, _showChartOptions = true, _showDataGrid = true, _showStatusLine = true;
         private bool _showDetails = true, _detailsExpanded;
         private int _catalogGridPercent = 40;
+        private string _title = "";
 
         internal CalibrationRoleTabOptions(CalibrationRole role) => Role = role;
 
@@ -35,6 +36,10 @@ namespace AcousticMeasurements.WinForms.Calibration
             field = value;
             Changed?.Invoke(this, EventArgs.Empty);
         }
+
+        /// <summary>Sekmenin görünen adı; boş = varsayılan (ör. "RX Referans Hidrofon").</summary>
+        [Category("Sekme"), DefaultValue(""), Description("Sekmenin görünen adı. Boş = varsayılan ad (ör. \"RX Referans Hidrofon\" yerine \"RX Referans\").")]
+        public string Title { get => _title; set => Set(ref _title, value?.Trim() ?? ""); }
 
         [Category("Sekme"), DefaultValue(true), Description("Sekme görünsün.")]
         public bool ShowTab { get => _showTab; set => Set(ref _showTab, value); }

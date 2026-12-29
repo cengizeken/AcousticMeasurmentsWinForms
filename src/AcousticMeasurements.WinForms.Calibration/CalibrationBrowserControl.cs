@@ -12,6 +12,7 @@ using AcousticMeasurements.Ui.CalibrationBrowser.Models;
 using AcousticMeasurements.Ui.CalibrationBrowser.Services;
 using AcousticMeasurements.Ui.Shared;
 using AcousticMeasurements.WinForms.Calibration.Logic;
+using AcousticMeasurements.WinForms.Common;
 
 namespace AcousticMeasurements.WinForms.Calibration
 {
@@ -109,6 +110,7 @@ namespace AcousticMeasurements.WinForms.Calibration
             // ── Rol sekmeleri ───────────────────────────────────────────────
             _tabs = new TabControl { Dock = DockStyle.Fill };
             _tabs.SelectedIndexChanged += (s, e) => { if (!_restoring && !_applyingVisibility) SaveState(); };
+            _decorator = new TabDecorator(_tabs);
             foreach (var role in AllRoles)
             {
                 var browser = new CalibrationRoleBrowser(role, new ForwardingSink(this));
@@ -129,6 +131,7 @@ namespace AcousticMeasurements.WinForms.Calibration
                 var page = new TabPage(CalibrationRoleInfo.Header(role)) { UseVisualStyleBackColor = true };
                 page.Controls.Add(panel);
                 _pages[role] = page;
+                _decorator.SetIcon(page, RoleGlyph(role));
 
                 var seg = new SummarySegment(CalibrationRoleInfo.ShortLabel(role));
                 _summary[role] = seg;
@@ -421,6 +424,36 @@ namespace AcousticMeasurements.WinForms.Calibration
         public bool DetailsExpanded { get => AllRolesHave(o => o.DetailsExpanded); set => ForAllRoles(o => o.DetailsExpanded = value); }
 
         private bool _applyingVisibility;
+        private readonly TabDecorator _decorator;
+
+        /// <summary>Rol sekmesinin simgesi (Segoe MDL2 Assets).</summary>
+        public static string RoleGlyph(CalibrationRole role) => role switch
+        {
+            CalibrationRole.Projector => "\uE7F5",            // hoparlör
+            CalibrationRole.Hydrophone => "\uE720",           // mikrofon
+            CalibrationRole.ReferenceHydrophone => "\uE8AB",  // karşılaştırma
+            CalibrationRole.PowerAmplifier => "\uE945",       // şimşek
+            CalibrationRole.FilterPreAmplifier => "\uE71C",   // filtre
+            _ => "\uE8B7"
+        };
+
+        [Category("Görünüm"), DefaultValue(true), Description("Sekme adlarının önünde simge.")]
+        public bool ShowTabIcons { get => _decorator.ShowIcons; set => _decorator.ShowIcons = value; }
+
+        [Category("Görünüm"), DefaultValue(true), Description("Sekme simgesinde durum noktası (yeşil hazır / sarı uyarı / kırmızı eksik). Durumu host verir (SetRoleTabStatus).")]
+        public bool ShowTabStatus { get => _decorator.ShowStatus; set => _decorator.ShowStatus = value; }
+
+        /// <summary>Rol sekmesinin durum noktası ve ipucu (birleşik kontrol hazır olma raporundan verir).</summary>
+        public void SetRoleTabStatus(CalibrationRole role, TabStatus status, string? tip = null)
+        {
+            if (_pages.TryGetValue(role, out var p)) _decorator.SetStatus(p, status, tip);
+        }
+
+        /// <summary><see cref="AddCustomTab"/> ile eklenen sekmenin simgesi.</summary>
+        public void SetCustomTabIcon(TabPage page, string? glyph) { if (page != null) _decorator.SetIcon(page, glyph); }
+
+        /// <summary><see cref="AddCustomTab"/> ile eklenen sekmenin durum noktası.</summary>
+        public void SetCustomTabStatus(TabPage page, TabStatus status, string? tip = null) { if (page != null) _decorator.SetStatus(page, status, tip); }
 
         /// <summary>
         /// Rol sekmelerinden sonra host'un kendi sekmesini ekler (ör. birleşik kontrolün "Referans Setleri" sekmesi).
@@ -455,6 +488,11 @@ namespace AcousticMeasurements.WinForms.Calibration
             _folderStatus.Visible = _showFolderStatus;
 
             if (_bulkUpdate || _roleOptions.Count == 0) return;
+            foreach (var r in AllRoles)
+            {
+                string t = string.IsNullOrWhiteSpace(_roleOptions[r].Title) ? CalibrationRoleInfo.Header(r) : _roleOptions[r].Title;
+                if (_pages[r].Text != t) _pages[r].Text = t;
+            }
             var wanted = AllRoles.Where(r => _roleOptions[r].ShowTab).Select(r => _pages[r]).ToList();
             wanted.AddRange(_customPages.Where(p => !_hiddenCustomPages.Contains(p)));
 

@@ -18,6 +18,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Ui
         private bool _showRefreshButton = true, _showSelectButtons = true, _showValidityButtons = true, _showOpenFolderButton = true;
         private bool _showSetList = true, _showChart = true, _showChartOptions = true, _showDetails = true;
         private int _setListPercent = 40, _chartPercent = 60;
+        private string _title = "";
 
         /// <summary>Bir değer değişti (kontrol yerleşimi yeniden uygular).</summary>
         internal event EventHandler? Changed;
@@ -28,6 +29,9 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Ui
             field = value;
             Changed?.Invoke(this, EventArgs.Empty);
         }
+
+        [Category("Sekme"), DefaultValue(""), Description("Sekmenin görünen adı. Boş = \"Referans Setleri\".")]
+        public string Title { get => _title; set => Set(ref _title, value?.Trim() ?? ""); }
 
         [Category("Sekme"), DefaultValue(true), Description("Sekme görünsün (yalnız RVS + referans hidrofonla karşılaştırma yönteminde).")]
         public bool ShowTab { get => _showTab; set => Set(ref _showTab, value); }
