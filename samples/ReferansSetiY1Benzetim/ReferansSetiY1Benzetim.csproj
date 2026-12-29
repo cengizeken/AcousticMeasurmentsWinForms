@@ -6,7 +6,7 @@
        Belge: docs/Referans-Seti-Senaryosu.md §12 ve §13.
 
        Bu repoda proje referanslarıyla derlenir. KENDİ projenizde bunların yerine TEK satır yeter:
-         <PackageReference Include="AcousticMeasurements.WinForms.Controls" Version="26.12.6.18" />
+         <PackageReference Include="AcousticMeasurements.WinForms.Controls" Version="26.12.6.19" />
        ───────────────────────────────────────────────────────────────────── -->
 
   <PropertyGroup>
