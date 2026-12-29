@@ -35,7 +35,9 @@ namespace AcousticMeasurements.Measurement.ReferenceSets
         public bool SameAs(DeviceIdentity? other) =>
             other != null && Norm(Name) == Norm(other.Name) && Norm(SerialNumber) == Norm(other.SerialNumber);
 
-        public override string ToString() => string.IsNullOrWhiteSpace(SerialNumber) ? Name : Name + " SN" + SerialNumber;
+        public override string ToString() =>
+            string.IsNullOrWhiteSpace(SerialNumber) || (Name ?? "").IndexOf(SerialNumber.Trim(), StringComparison.OrdinalIgnoreCase) >= 0
+                ? Name ?? "" : Name + " SN" + SerialNumber;
 
         internal static string Norm(string? s) => (s ?? "").Trim().ToUpperInvariant();
     }
@@ -161,6 +163,13 @@ namespace AcousticMeasurements.Measurement.ReferenceSets
 
         public string Schema { get; set; } = SchemaName;
         public int SchemaVersion { get; set; } = CurrentSchemaVersion;
+
+        /// <summary>
+        /// Göreli koşu yollarının kökü (dosya klasörüne göre, ör. "..\.."; farklı sürücüde mutlak). Depo yazar ve okur;
+        /// okunduktan sonra null'dır (yollar mutlak).
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? RunFoldersBase { get; set; }
 
         /// <summary>Kimlik = klasör adı (RS_&lt;referans&gt;_&lt;projektör&gt;_&lt;tarih&gt;).</summary>
         public string Id { get; set; } = "";

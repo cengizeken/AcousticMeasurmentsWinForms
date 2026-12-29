@@ -310,6 +310,11 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
 
         internal static string RunRootOf(RvsCalibrationContext ctx) => MeasurementRunStore.ResolveRoot(ctx.RunRoot);
 
+        internal static ReferenceSetStore StoreOf(RvsCalibrationContext ctx) => new ReferenceSetStore(RunRootOf(ctx), ctx.ReferenceSetsFolder);
+
+        internal static string HutSeriesRootOf(RvsCalibrationContext ctx) =>
+            string.IsNullOrWhiteSpace(ctx.HutSeriesFolder) ? Path.Combine(RunRootOf(ctx), "HutSeries") : Path.GetFullPath(ctx.HutSeriesFolder!.Trim());
+
         internal static string Safe(string? s)
         {
             var sb = new StringBuilder();
@@ -433,7 +438,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
             {
                 EnsureActive();
                 var set = _builder.Complete();
-                var store = new ReferenceSetStore(RunRootOf(Ctx));
+                var store = StoreOf(Ctx);
                 string folder = store.Save(set);
                 Write($"Referans Seti kaydedildi: {folder}");
                 if (set.TvrConsistency != null)
@@ -482,6 +487,10 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
 
         /// <summary>&lt;runRoot&gt;\HutSeries altındaki bütün seriler, yeniden eskiye. Okunamayan dosya <see cref="HutSeriesEntry.Error"/> ile döner.</summary>
         public static IReadOnlyList<HutSeriesEntry> List(string? runRoot = null) => HutSeriesFile.List(runRoot);
+
+        /// <summary>Bir HUT serileri klasöründeki bütün seriler (kontrolün <c>HutSeriesFolder</c>'ı gibi), yeniden eskiye.</summary>
+        public static IReadOnlyList<HutSeriesEntry> ListFolder(string hutSeriesFolder, string? runRoot = null) =>
+            HutSeriesFile.ListFolder(hutSeriesFolder, string.IsNullOrWhiteSpace(runRoot) ? null : runRoot);
 
         /// <summary>Kısa özet: etiket, tekrar, konum sayısı, durum, set.</summary>
         public override string ToString() => $"{HutLabel} · r{Repeat} · {Positions.Count} konum · {Status} · {ReferenceSetId}";
@@ -678,7 +687,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
         private string EnsureFolder()
         {
             if (_folder != null) return _folder;
-            string root = Path.Combine(RunRootOf(Ctx), "HutSeries");
+            string root = HutSeriesRootOf(Ctx);
             string name = "HUT_" + (Safe(_start.HutLabel) is { Length: > 0 } s ? s : "X") + "_" +
                           StartedUtc.ToLocalTime().ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture) + "_r" + _start.Repeat;
             _folder = Path.Combine(root, name);
@@ -726,6 +735,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
                 Schema = "AcousticMeasurements.HutSeries",
                 SchemaVersion = 1,
                 SeriesId,
+                RunFoldersBase = ReferenceSetStore.RunFoldersBaseFor(r.Folder, RunRootOf(Ctx)),   // göreli yolların kökü
                 Status = status,
                 StartedUtc,
                 r.FinishedUtc,

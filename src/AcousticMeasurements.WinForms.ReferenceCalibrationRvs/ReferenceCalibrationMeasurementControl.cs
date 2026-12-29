@@ -81,6 +81,10 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
         private SubstitutionSession? _session;
         private bool _showSubstitutionTab = true;
         private readonly ReferenceSetTabOptions _refSetsOptions = new ReferenceSetTabOptions();
+        // Klasörler: tasarımcı / kod değeri (_design*) ve kullanıcının ekrandan seçtiği (_*Override, kalıcı). Etkin = override ?? design.
+        private string _designRunRoot = "", _designRefSetsFolder = "", _designHutSeriesFolder = "";
+        private string _refSetsFolder = "", _hutSeriesFolder = "";
+        private string? _runRootOverride, _refSetsOverride, _hutOverride;
         private readonly ReferenceSetBrowserPanel _refSets;
         private readonly TabPage _refSetsPage;
         private string? _selectedReferenceSetId;
@@ -189,6 +193,12 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
             _calibrationPage.Controls.Add(_calibration);
             // Referans Setleri: Kalibrasyon Arama'da ayrı sekme (gerçek kalibrasyon dosyalarıyla karışmaz).
             _refSets = new ReferenceSetBrowserPanel { Dock = DockStyle.Fill, StoreProvider = GetReferenceSetStore };
+            _refSets.FoldersProvider = () => EffectiveFolders;
+            _refSets.FolderChangeRequested = (kind, path) =>
+            {
+                if (kind == null) ResetFolders();
+                else SetFolder(kind.Value, path, fromUi: true);
+            };
             _refSets.Log = (warn, msg) => Log(warn ? LogLevel.Warning : LogLevel.Info, msg);
             _refSets.SelectedIdChanged += OnReferenceSetSelectionChanged;
             _refSets.Options = _refSetsOptions;
@@ -314,8 +324,11 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
         public RvsMeasurementSeries? ActiveSeries => _series;
 
         /// <summary>Referans Setlerinin deposu (&lt;RunRoot&gt;\ReferenceSets).</summary>
-        public ReferenceSetStore GetReferenceSetStore() =>
-            new ReferenceSetStore(AcousticMeasurements.Ui.SweepCommon.Services.MeasurementRunStore.ResolveRoot(string.IsNullOrWhiteSpace(_runRoot) ? null : _runRoot));
+        public ReferenceSetStore GetReferenceSetStore()
+        {
+            var f = EffectiveFolders;
+            return new ReferenceSetStore(f.Runs, f.ReferenceSets);
+        }
 
         /// <summary>
         /// Referans Seti serisini başlatır (Y1 "Start Reference Calibration"). Ayarlar bu anda dondurulur, kontrol kilitlenir.
@@ -385,7 +398,11 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
         public event EventHandler<HutSeriesCompletedEventArgs>? HutSeriesCompleted;
 
         /// <summary>Kayıt kökündeki HUT serileri (<c>&lt;RunRoot&gt;\HutSeries</c>), yeniden eskiye.</summary>
-        public IReadOnlyList<HutSeriesEntry> ListHutSeries() => HutSeriesResult.List(_runRoot);
+        public IReadOnlyList<HutSeriesEntry> ListHutSeries()
+        {
+            var f = EffectiveFolders;
+            return HutSeriesResult.ListFolder(f.HutSeries, f.Runs);
+        }
 
         private void RaiseOnUi<T>(EventHandler<T>? handler, T args) where T : EventArgs
         {
@@ -439,6 +456,8 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
             }
             ctx.Recipe = _recipe;
             ctx.RunRoot = string.IsNullOrWhiteSpace(_runRoot) ? null : _runRoot;
+            ctx.ReferenceSetsFolder = string.IsNullOrWhiteSpace(_refSetsFolder) ? null : _refSetsFolder;
+            ctx.HutSeriesFolder = string.IsNullOrWhiteSpace(_hutSeriesFolder) ? null : _hutSeriesFolder;
             ctx.DigitalRx = _digitalRx;
             ctx.TxPackage = _txPackage;
             ctx.DaqPlan = _txPlan;
@@ -495,6 +514,10 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
                     }
                     if (st.RecipeKey != null) { _recipeKey = RecipeCatalog.IsDefaultKey(st.RecipeKey) ? "" : st.RecipeKey; _recipeDirty = true; }
                     if (_selectedReferenceSetId == null && !string.IsNullOrWhiteSpace(st.ReferenceSetId)) SetSelectedReferenceSetSilently(st.ReferenceSetId);
+                    _runRootOverride ??= st.RunRootOverride;
+                    _refSetsOverride ??= st.ReferenceSetsFolderOverride;
+                    _hutOverride ??= st.HutSeriesFolderOverride;
+                    ApplyFolders();
                 }
             }
             _session = PersistState ? SubstitutionSession.Load(StateKey) : new SubstitutionSession();
@@ -713,7 +736,72 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
         [Category("Ölçüm"), DefaultValue("")]
         [Description("Koşu klasörlerinin kökü (GetContext().SaveRun). Boş = C:\\Repos varsayılanı (%AppData%\\PulseSweep) — " +
                      "Workbench 'Kayıtlar' sekmesi ve Offline Analysis aynı yeri görür.")]
-        public string RunRoot { get => _runRoot; set { _runRoot = value?.Trim() ?? ""; _subPanel.RunRoot = _runRoot; if (_initialized) _refSets.Reload(); } }
+        public string RunRoot { get => _runRoot; set => SetFolder(ReferenceSetFolderKind.Runs, value, fromUi: false); }
+
+        [Category("Ölçüm"), DefaultValue("")]
+        [Description("Referans Setlerinin klasörü. Boş = <RunRoot>\\ReferenceSets. Aynı klasörü kullanan kontroller setleri paylaşır; " +
+                     "her forma ayrı setler için farklı klasör verin. Kullanıcı Referans Setleri sekmesinden değiştirirse o değer (StateKey'e göre) kalıcıdır.")]
+        public string ReferenceSetsFolder { get => _refSetsFolder; set => SetFolder(ReferenceSetFolderKind.ReferenceSets, value, fromUi: false); }
+
+        [Category("Ölçüm"), DefaultValue("")]
+        [Description("HUT serilerinin klasörü (hut-series.json, konum başına kalibrasyon dosyaları). Boş = <RunRoot>\\HutSeries.")]
+        public string HutSeriesFolder { get => _hutSeriesFolder; set => SetFolder(ReferenceSetFolderKind.HutSeries, value, fromUi: false); }
+
+        /// <summary>Kullanılan klasörler (boş ayarlar çözülmüş hâliyle).</summary>
+        [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public ReferenceSetFolders EffectiveFolders
+        {
+            get
+            {
+                string runs = AcousticMeasurements.Ui.SweepCommon.Services.MeasurementRunStore.ResolveRoot(string.IsNullOrWhiteSpace(_runRoot) ? null : _runRoot);
+                return new ReferenceSetFolders(
+                    runs,
+                    string.IsNullOrWhiteSpace(_refSetsFolder) ? System.IO.Path.Combine(runs, ReferenceSetStore.FolderName) : System.IO.Path.GetFullPath(_refSetsFolder),
+                    string.IsNullOrWhiteSpace(_hutSeriesFolder) ? System.IO.Path.Combine(runs, "HutSeries") : System.IO.Path.GetFullPath(_hutSeriesFolder),
+                    string.IsNullOrWhiteSpace(_runRoot), string.IsNullOrWhiteSpace(_refSetsFolder), string.IsNullOrWhiteSpace(_hutSeriesFolder),
+                    _runRootOverride != null || _refSetsOverride != null || _hutOverride != null);
+            }
+        }
+
+        /// <summary>Ekrandan seçilen klasörleri bırakır; tasarımcı / kod değerlerine döner.</summary>
+        public void ResetFolders()
+        {
+            if (IsSeriesActive) throw new InvalidOperationException("Seri sürerken klasör değiştirilemez.");
+            _runRootOverride = _refSetsOverride = _hutOverride = null;
+            ApplyFolders();
+            SaveOwnState();
+        }
+
+        /// <param name="fromUi">true = kullanıcı sekmeden seçti (kalıcı, tasarımcı değerinin önüne geçer).</param>
+        private void SetFolder(ReferenceSetFolderKind kind, string? value, bool fromUi)
+        {
+            if (IsSeriesActive) throw new InvalidOperationException("Seri sürerken klasör değiştirilemez.");
+            string v = value?.Trim() ?? "";
+            if (fromUi || _initialized)
+            {
+                // Çalışırken ve ekrandan: kullanıcı / kod tercihi; kalıcı durumda saklanır.
+                if (kind == ReferenceSetFolderKind.Runs) _runRootOverride = v;
+                else if (kind == ReferenceSetFolderKind.ReferenceSets) _refSetsOverride = v;
+                else _hutOverride = v;
+            }
+            else
+            {
+                if (kind == ReferenceSetFolderKind.Runs) _designRunRoot = v;
+                else if (kind == ReferenceSetFolderKind.ReferenceSets) _designRefSetsFolder = v;
+                else _designHutSeriesFolder = v;
+            }
+            ApplyFolders();
+            if (_initialized) SaveOwnState();
+        }
+
+        private void ApplyFolders()
+        {
+            _runRoot = _runRootOverride ?? _designRunRoot;
+            _refSetsFolder = _refSetsOverride ?? _designRefSetsFolder;
+            _hutSeriesFolder = _hutOverride ?? _designHutSeriesFolder;
+            _subPanel.RunRoot = _runRoot;
+            if (_initialized) _refSets.Reload();
+        }
 
         /// <summary>Çözülmüş analiz yöntemi (son değerlendirmedeki).</summary>
         [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
@@ -1087,7 +1175,10 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
                 SummaryStripStyle = _stripTouched ? _strip.StripStyle : (SummaryStripStyle?)null,
                 SummaryStripItems = _stripTouched ? _strip.Items : (SummaryItems?)null,
                 RecipeKey = string.IsNullOrWhiteSpace(_recipeKey) ? RecipeCatalog.DefaultKey : _recipeKey,
-                ReferenceSetId = _selectedReferenceSetId
+                ReferenceSetId = _selectedReferenceSetId,
+                RunRootOverride = _runRootOverride,
+                ReferenceSetsFolderOverride = _refSetsOverride,
+                HutSeriesFolderOverride = _hutOverride
             }.Save(StateKey);
         }
 

@@ -17,7 +17,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
         public const string FileName = "hut-series.json";
         public const string SchemaName = "AcousticMeasurements.HutSeries";
 
-        public static HutSeriesResult Load(string fileOrFolder)
+        public static HutSeriesResult Load(string fileOrFolder, string? runRootFallback = null)
         {
             if (string.IsNullOrWhiteSpace(fileOrFolder)) throw new ArgumentException("Dosya ya da klasör gerekli.", nameof(fileOrFolder));
             string file = Directory.Exists(fileOrFolder) ? Path.Combine(fileOrFolder, FileName) : fileOrFolder;
@@ -29,7 +29,9 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
                 throw new InvalidDataException($"Bu dosya bir HUT serisi özeti değil ({doc.Schema}): {file}");
 
             string folder = Path.GetDirectoryName(Path.GetFullPath(file))!;
-            string root = Directory.GetParent(folder)?.Parent?.FullName ?? folder;     // <RunRoot>\HutSeries\HUT_…
+            // Göreli yolların kökü: dosyadaki runFoldersBase (seri klasörüne göre); eski dosyalarda <RunRoot>\HutSeries\HUT_… varsayımı.
+            string legacy = Directory.GetParent(folder)?.Parent?.FullName ?? folder;
+            string root = ReferenceSetStore.ResolveRunFoldersBase(folder, doc.RunFoldersBase, runRootFallback ?? legacy);
             string? Abs(string? p) => string.IsNullOrWhiteSpace(p) ? p : Path.IsPathRooted(p) ? p : Path.GetFullPath(Path.Combine(root, p!));
 
             var r = new HutSeriesResult
@@ -71,16 +73,18 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
             return r;
         }
 
-        public static IReadOnlyList<HutSeriesEntry> List(string? runRoot)
+        public static IReadOnlyList<HutSeriesEntry> List(string? runRoot) =>
+            ListFolder(Path.Combine(MeasurementRunStore.ResolveRoot(runRoot), "HutSeries"), MeasurementRunStore.ResolveRoot(runRoot));
+
+        public static IReadOnlyList<HutSeriesEntry> ListFolder(string dir, string? runRootFallback = null)
         {
-            string dir = Path.Combine(MeasurementRunStore.ResolveRoot(runRoot), "HutSeries");
             var list = new List<HutSeriesEntry>();
             if (!Directory.Exists(dir)) return list;
             foreach (var d in Directory.EnumerateDirectories(dir))
             {
                 if (!File.Exists(Path.Combine(d, FileName))) continue;
                 var e = new HutSeriesEntry { Folder = d };
-                try { e.Result = Load(d); }
+                try { e.Result = Load(d, runRootFallback); }
                 catch (Exception ex) { e.Error = ex.Message; }
                 list.Add(e);
             }
@@ -93,6 +97,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
             public string? Schema { get; set; }
             public int SchemaVersion { get; set; }
             public string? SeriesId { get; set; }
+            public string? RunFoldersBase { get; set; }
             public string? Status { get; set; }
             public DateTime StartedUtc { get; set; }
             public DateTime FinishedUtc { get; set; }

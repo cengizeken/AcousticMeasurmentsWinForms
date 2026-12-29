@@ -114,8 +114,7 @@ namespace AcousticMeasurements.Measurement.ReferenceSets
                     row.ExpiresText = s.ExpiresUtc.ToLocalTime().ToString("yyyy-MM-dd", Ci);
                     row.ReferenceText = s.ReferenceHydrophone.ToString();
                     row.ProjectorText = s.Projector.ToString();
-                    row.PositionsText = s.Positions.Count.ToString(Ci) +
-                        (s.Positions.Count > 0 ? " (" + string.Join(", ", s.Positions.Select(p => p.Id)) + ")" : "");
+                    row.PositionsText = PositionsText(s);
                     row.FrequenciesText = FrequenciesText(s);
                     var sp = s.TvrConsistency?.MaxSpreadDb ?? double.NaN;
                     row.SpreadText = double.IsNaN(sp) ? "—" : sp.ToString("F2", Ci) + " dB";
@@ -123,6 +122,15 @@ namespace AcousticMeasurements.Measurement.ReferenceSets
                 rows.Add(row);
             }
             return rows;
+        }
+
+        /// <summary>"4 · K1 1.000 m, K2 1.500 m, …" (d'ye göre sıralı).</summary>
+        public static string PositionsText(ReferenceSet s)
+        {
+            if (s.Positions.Count == 0) return "0";
+            return s.Positions.Count.ToString(Ci) + " · " + string.Join(", ", s.Positions
+                .OrderBy(p => double.IsNaN(p.DistanceM) ? double.MaxValue : p.DistanceM)
+                .Select(p => double.IsNaN(p.DistanceM) ? p.Id : p.Id + " " + p.DistanceM.ToString("0.000", Ci) + " m"));
         }
 
         public static string FrequenciesText(ReferenceSet s)

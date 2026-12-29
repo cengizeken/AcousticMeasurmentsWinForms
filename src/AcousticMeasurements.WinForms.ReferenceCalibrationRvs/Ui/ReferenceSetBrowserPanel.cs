@@ -26,7 +26,11 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Ui
         private static readonly Color Ok = Color.FromArgb(0x16, 0xA3, 0x4A);
         private static readonly Color Bad = Color.FromArgb(0xB9, 0x1C, 0x1C);
 
-        private readonly Label _rootLabel, _useLabel;
+        private readonly Label _useLabel;
+        private readonly TableLayoutPanel _folders;
+        private readonly Dictionary<ReferenceSetFolderKind, (TextBox Path, Label Note, Button Change, Button Default)> _folderRows =
+            new Dictionary<ReferenceSetFolderKind, (TextBox, Label, Button, Button)>();
+        private readonly LinkLabel _resetFolders;
         private readonly Button _refresh, _use, _auto, _invalidate, _revalidate, _openFolder;
         private readonly ListView _list;
         private readonly RadioButton _rbLevel, _rbTvr, _rbSpread;
@@ -45,7 +49,20 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Ui
         public ReferenceSetBrowserPanel()
         {
             // ── Üst: kayıt kökü + HUT'ta kullanılacak set + düğmeler ──
-            _rootLabel = new Label { AutoSize = true, ForeColor = Subtle, Margin = new Padding(3, 4, 3, 2) };
+            _folders = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 5, Margin = new Padding(0, 2, 0, 2) };
+            _folders.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            _folders.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            _folders.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            _folders.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            _folders.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            AddFolderRow(ReferenceSetFolderKind.ReferenceSets, "Referans Setleri:");
+            AddFolderRow(ReferenceSetFolderKind.HutSeries, "HUT serileri:");
+            AddFolderRow(ReferenceSetFolderKind.Runs, "Ölçüm koşuları:");
+            _resetFolders = new LinkLabel { Text = "Ekrandan seçilen klasörleri bırak (tasarım değerlerine dön)", AutoSize = true, Margin = new Padding(3, 2, 3, 4) };
+            _resetFolders.LinkClicked += (s, e) => RequestFolder(null, null);
+            _folders.Controls.Add(_resetFolders, 0, _folders.RowCount);
+            _folders.SetColumnSpan(_resetFolders, 5);
+            _folders.RowCount++;
             _useLabel = new Label { AutoSize = true, Margin = new Padding(3, 2, 3, 4), Font = new Font(Font, FontStyle.Bold) };
             _refresh = Btn("Yenile");
             _use = Btn("HUT ölçümünde bunu kullan");
@@ -58,7 +75,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Ui
 
             _top = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 1, RowCount = 3, Margin = new Padding(0) };
             _top.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            _top.Controls.Add(_rootLabel, 0, 0);
+            _top.Controls.Add(_folders, 0, 0);
             _top.Controls.Add(_useLabel, 0, 1);
             _top.Controls.Add(_buttons, 0, 2);
 
@@ -127,6 +144,65 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Ui
             UpdateUseLabel();
         }
 
+        private void AddFolderRow(ReferenceSetFolderKind kind, string caption)
+        {
+            int row = _folders.RowCount;
+            var cap = new Label { Text = caption, AutoSize = true, ForeColor = Subtle, Anchor = AnchorStyles.Left, Margin = new Padding(3, 5, 3, 2) };
+            var path = new TextBox { ReadOnly = true, Dock = DockStyle.Fill, BorderStyle = BorderStyle.FixedSingle, BackColor = SystemColors.Window, Margin = new Padding(3, 2, 3, 2) };
+            var note = new Label { AutoSize = true, ForeColor = Subtle, Anchor = AnchorStyles.Left, Margin = new Padding(3, 5, 3, 2) };
+            var change = new Button { Text = "Değiştir…", AutoSize = true, Margin = new Padding(3, 1, 3, 1) };
+            var def = new Button { Text = "Varsayılan", AutoSize = true, Margin = new Padding(3, 1, 3, 1) };
+            change.Click += (s, e) => ChooseFolder(kind, caption.TrimEnd(':'));
+            def.Click += (s, e) => RequestFolder(kind, "");
+            _folders.Controls.Add(cap, 0, row);
+            _folders.Controls.Add(path, 1, row);
+            _folders.Controls.Add(note, 2, row);
+            _folders.Controls.Add(change, 3, row);
+            _folders.Controls.Add(def, 4, row);
+            _folders.RowCount = row + 1;
+            _folderRows[kind] = (path, note, change, def);
+        }
+
+        private void ShowFolders(string? error)
+        {
+            ReferenceSetFolders? f = null;
+            try { f = FoldersProvider?.Invoke(); } catch { /* aşağıda boş gösterilir */ }
+            foreach (var kv in _folderRows)
+            {
+                kv.Value.Path.Text = f?.Get(kv.Key) ?? (kv.Key == ReferenceSetFolderKind.ReferenceSets && error != null ? "— " + error : "");
+                kv.Value.Note.Text = f == null ? "" : f.IsDefault(kv.Key) ? "(varsayılan)" : "";
+                kv.Value.Default.Enabled = f != null && !f.IsDefault(kv.Key);
+            }
+            _resetFolders.Visible = _options.AllowFolderChange && (f?.HasUserChoice ?? false);
+        }
+
+        private void ChooseFolder(ReferenceSetFolderKind kind, string caption)
+        {
+            string? current = null;
+            try { current = FoldersProvider?.Invoke().Get(kind); } catch { }
+            using var dlg = new FolderBrowserDialog
+            {
+                Description = caption + " klasörü. Seçim bu kontrol için (StateKey) kalıcıdır.",
+                UseDescriptionForTitle = true,
+                ShowNewFolderButton = true
+            };
+            if (!string.IsNullOrEmpty(current) && System.IO.Directory.Exists(current)) dlg.SelectedPath = current;
+            if (dlg.ShowDialog(this) == DialogResult.OK) RequestFolder(kind, dlg.SelectedPath);
+        }
+
+        private void RequestFolder(ReferenceSetFolderKind? kind, string? path)
+        {
+            try
+            {
+                FolderChangeRequested?.Invoke(kind, path);
+                Log?.Invoke(false, kind == null ? "Klasörler tasarım değerlerine döndü."
+                                 : $"{(kind == ReferenceSetFolderKind.Runs ? "Ölçüm koşuları" : kind == ReferenceSetFolderKind.ReferenceSets ? "Referans Setleri" : "HUT serileri")} klasörü: " +
+                                   (string.IsNullOrEmpty(path) ? "varsayılan" : path));
+            }
+            catch (Exception ex) { MessageBox.Show(this, ex.Message, "Klasör", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+            Reload();
+        }
+
         private static Button Btn(string text) => new Button { Text = text, AutoSize = true, Margin = new Padding(3, 2, 3, 2) };
 
         // ═══════════════════════════════════════════════════════════════════
@@ -136,6 +212,14 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Ui
         /// <summary>Depoyu veren işlev (kontrolün RunRoot'u değişebildiği için her yenilemede çağrılır).</summary>
         [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public Func<ReferenceSetStore>? StoreProvider { get; set; }
+
+        /// <summary>Kullanılan klasörler (kontrol verir).</summary>
+        [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public Func<ReferenceSetFolders>? FoldersProvider { get; set; }
+
+        /// <summary>Kullanıcı bir klasör seçti (kind null = hepsini tasarım değerine döndür; path "" = varsayılan).</summary>
+        [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public Action<ReferenceSetFolderKind?, string?>? FolderChangeRequested { get; set; }
 
         /// <summary>Günlük satırı (bilgi / uyarı).</summary>
         [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
@@ -174,7 +258,9 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Ui
             SuspendLayout();
             try
             {
-                _rootLabel.Visible = o.ShowStorePath;
+                _folders.Visible = o.ShowStorePath;
+                foreach (var r in _folderRows.Values) r.Change.Visible = r.Default.Visible = o.AllowFolderChange;
+                _resetFolders.Visible = o.AllowFolderChange && (FoldersProvider?.Invoke().HasUserChoice ?? false);
                 _useLabel.Visible = o.ShowSelectionLine;
                 _refresh.Visible = o.ShowRefreshButton;
                 _use.Visible = _auto.Visible = o.ShowSelectButtons;
@@ -223,7 +309,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Ui
         {
             string? keep = CurrentRow?.Id;
             var store = TryStore(out string? err);
-            _rootLabel.Text = store != null ? "Kayıt yeri: " + store.Root : "Kayıt yeri: — " + err;
+            ShowFolders(err);
             try { _rows = store != null ? ReferenceSetView.Rows(store.List(), DateTime.UtcNow) : Array.Empty<ReferenceSetRow>(); }
             catch (Exception ex) { _rows = Array.Empty<ReferenceSetRow>(); Log?.Invoke(true, "Referans Setleri okunamadı: " + ex.Message); }
 

@@ -430,7 +430,8 @@ Mantık Measurement.Core'dadır, UI'sızdır ve testlidir: `ReferenceSetView` (d
 ## 15. Kayıt yerleri: hangi klasörde ne var
 
 Ölçüm verileri **kayıt kökünde** durur: kontrolün `RunRoot` özelliği, boşsa `%AppData%\PulseSweep`. Örnek uygulamada çıktının
-ilk satırı bu yolu yazar. Klasör adları 26.12.06.15 ve sonrası içindir.
+ilk satırı bu yolu yazar. Klasör adları 26.12.06.15 ve sonrası içindir. Aşağıdaki ağaç varsayılan yerleşimdir; Referans Setleri
+ve HUT serileri ayrı klasörlere de alınabilir (§15.4).
 
 ```
 <RunRoot>\                                       (boş = %AppData%\PulseSweep)
@@ -496,5 +497,28 @@ klasörlerinde yalnız seviyeler (L) vardır. Canlı almak için kontrolün `Hut
 | `%AppData%\AcousticMeasurements\RvsComparison-<anahtar>.json` | Yerine Koyma sekmesinin tek konumluk oturumu (adım, koşu listesi). Seriler bunu kullanmaz. |
 | `%AppData%\AcousticMeasurements\Products`, `…\Criteria` | Ürün tanımları ve geçti / kaldı kriterleri (Test Ayarları) |
 
-**Taşıma / yedekleme:** `<RunRoot>`'u bütün olarak taşıyın. `reference-set.json` ve `hut-series.json` yolları `RunRoot`'a göre
-göreli sakladığı için yeni yerde de açılır. Yalnız `ReferenceSets` ya da `HutSeries` taşınırsa koşu klasörleri bulunamaz.
+### 15.4 Klasörleri ayırmak (26.12.06.17)
+
+Kontrolün üç klasörü vardır; boş bırakılanlar `RunRoot`'tan türer:
+
+| Özellik | Varsayılan | İçerik |
+|---|---|---|
+| `RunRoot` | `%AppData%\PulseSweep` | Ölçüm koşuları (`…_RS-K1`, `…_HUT-K1`, tek ölçümler) |
+| `ReferenceSetsFolder` | `<RunRoot>\ReferenceSets` | Referans Setleri |
+| `HutSeriesFolder` | `<RunRoot>\HutSeries` | HUT serileri |
+
+- **Birden fazla form:** aynı klasörleri kullanan kontroller setleri paylaşır. Her forma ayrı setler için her kontrole ayrı
+  `ReferenceSetsFolder` (ve isterseniz `HutSeriesFolder`, `RunRoot`) verin. Her kontrolün *seçili seti* zaten ayrıdır (`StateKey`).
+- **Ekrandan:** Referans Setleri sekmesinin üstündeki **Klasörler** bölümü: her klasör için "Değiştir…" ve "Varsayılan".
+  Seçim o kontrol için (`StateKey`) kalıcıdır ve tasarımcı değerinin önüne geçer; "Ekrandan seçilen klasörleri bırak" bağlantısı
+  tasarım değerlerine döndürür (koddan `ResetFolders()`). Bölüm `ReferansSetleri.ShowStorePath` ile gizlenir; yalnız göstermek
+  için `ReferansSetleri.AllowFolderChange = false`.
+- **Koddan:** `control.ReferenceSetsFolder = @"D:\Olcumler\FormA\ReferansSetleri";`. Kullanılan yollar: `control.EffectiveFolders`.
+  Çalışırken koddan verilen değer de kalıcıdır (ekrandan seçilmiş gibi).
+- Seri sürerken klasör değiştirilemez.
+- Önceki setler ve seriler eski yerlerinde kalır; görmek için klasörü oraya ayarlayın ya da klasörleri taşıyın.
+
+**Taşıma / yedekleme:** `<RunRoot>`'u bütün olarak taşıyın. `reference-set.json` ve `hut-series.json` koşu yollarını `RunRoot`'a göre göreli,
+`RunRoot`'un yerini de kendilerine göre göreli (`runFoldersBase`) saklar. Bu yüzden klasörler ayrı olsa da hepsi birlikte
+taşınırsa yeni yerde açılır. Yalnız set ya da seri klasörü taşınırsa kontrolün o anki `RunRoot`'u kullanılır; koşular
+oradaysa yine bulunur.
