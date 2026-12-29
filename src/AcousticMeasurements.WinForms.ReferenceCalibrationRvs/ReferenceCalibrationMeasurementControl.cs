@@ -81,6 +81,8 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
         private SubstitutionSession? _session;
         private bool _showSubstitutionTab = true;
         private readonly ReferenceSetTabOptions _refSetsOptions = new ReferenceSetTabOptions();
+        private readonly MainTabOptions _tabOptions = new MainTabOptions();
+        private TabDecorator _tabDecorator = null!;
         // Klasörler: tasarımcı / kod değeri (_design*) ve kullanıcının ekrandan seçtiği (_*Override, kalıcı). Etkin = override ?? design.
         private string _designRunRoot = "", _designRefSetsFolder = "", _designHutSeriesFolder = "";
         private string _refSetsFolder = "", _hutSeriesFolder = "";
@@ -220,6 +222,17 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
             _subPage.Controls.Add(_subPanel);
             _tabs = new TabControl { Dock = DockStyle.Fill };
             _tabs.TabPages.AddRange(new[] { _txVpPage, _calibrationPage, _signalPage, _poolPage });
+            _tabDecorator = new TabDecorator(_tabs);
+            _tabDecorator.SetIcon(_txVpPage, "\uE8EF");        // hesap makinesi
+            _tabDecorator.SetIcon(_calibrationPage, "\uE8F1"); // kitaplık
+            _tabDecorator.SetIcon(_signalPage, "\uE9E9");      // dalga / ekolayzer
+            _tabDecorator.SetIcon(_poolPage, "\uE707");        // konum
+            _tabDecorator.SetIcon(_testPage, "\uE9D5");        // kontrol listesi
+            _tabDecorator.SetIcon(_subPage, "\uE8EE");         // döngü (referans → test)
+            _calibration.SetCustomTabIcon(_refSetsPage, "\uE8FD"); // liste
+            _tabOptions.Changed += (s, e) => { ApplyTabDecorations(); ApplyVisibility(); };
+            _refSetsOptions.Changed += (s, e) => ApplyTabDecorations();
+            ApplyTabDecorations();
 
             _strip = new MeasurementSummaryStrip { Dock = DockStyle.Fill, Margin = new Padding(3, 3, 3, 0) };
             _root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 5 };
@@ -479,6 +492,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
             var previous = _report;
             var report = RvsReadinessEvaluator.Evaluate(BuildInputs());
             _report = report;
+            UpdateTabStatuses(report);
             if (IsSubstitution) _subPanel.RefreshGuidance();
             if (report.DiffersFrom(previous))
             {
@@ -885,6 +899,60 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
         [Description("Kalibrasyon Arama/Gözlem ▸ 'Referans Setleri' sekmesi (yalnız RVS + referans hidrofonla karşılaştırma yönteminde görünür): " +
                      "görünürlük, etkinlik ve bölgeler (ShowSetList, ShowChart, ShowChartOptions, ShowDetails, düğmeler …).")]
         public ReferenceSetTabOptions ReferansSetleri => _refSetsOptions;
+
+        /// <summary>
+        /// Ana sekmelerin görünen adları, simgeleri ve durum noktaları. Rol sekmelerinin adları <c>CalibrationBrowser.&lt;Rol&gt;.Title</c>,
+        /// Referans Setleri <c>ReferansSetleri.Title</c>, Havuz / Konum'un iç sekmeleri <c>PoolGeometry.SectionTabTitle</c> ….
+        /// </summary>
+        [Category("Görünüm"), DesignerSerializationVisibility(DesignerSerializationVisibility.Content)]
+        [Description("Ana sekmeler: görünen adlar (boş = varsayılan), simgeler, durum noktaları (yeşil / sarı / kırmızı; ayrıntı sekme ipucunda).")]
+        public MainTabOptions Sekmeler => _tabOptions;
+
+        private TabPage PageOf(ReferenceCalibrationTab t) => t switch
+        {
+            ReferenceCalibrationTab.RvsTxVp => _txVpPage,
+            ReferenceCalibrationTab.Calibration => _calibrationPage,
+            ReferenceCalibrationTab.SignalEditor => _signalPage,
+            ReferenceCalibrationTab.PoolGeometry => _poolPage,
+            ReferenceCalibrationTab.TestSettings => _testPage,
+            _ => _subPage
+        };
+
+        private void ApplyTabDecorations()
+        {
+            foreach (ReferenceCalibrationTab t in Enum.GetValues(typeof(ReferenceCalibrationTab)))
+            {
+                var p = PageOf(t);
+                string title = _tabOptions.TitleOf(t);
+                if (p.Text != title) p.Text = title;
+            }
+            string rs = _refSetsOptions.Title.Length > 0 ? _refSetsOptions.Title : "Referans Setleri";
+            if (_refSetsPage.Text != rs) _refSetsPage.Text = rs;
+            _tabDecorator.ShowIcons = _calibration.ShowTabIcons = _tabOptions.ShowIcons;
+            _tabDecorator.ShowStatus = _calibration.ShowTabStatus = _tabOptions.ShowStatus;
+        }
+
+        private void UpdateTabStatuses(ValidationReport report)
+        {
+            try
+            {
+                var main = TabStatusMap.ForMainTabs(report);
+                foreach (ReferenceCalibrationTab t in Enum.GetValues(typeof(ReferenceCalibrationTab)))
+                {
+                    var info = main.TryGetValue(t, out var v) ? v : new TabStatusInfo(TabStatus.None, "");
+                    _tabDecorator.SetStatus(PageOf(t), info.Status, info.Tip.Length > 0 ? info.Tip : null);
+                }
+                bool direct = _kind == AcousticMeasurementKind.Tvr || _method == RvsCalibrationMethod.KnownProjector;
+                var roles = TabStatusMap.ForRoles(report, direct, _signal.OutputAmplitudeSource == PulseSignalGenerator.Domain.Enums.TxAmplitudeSource.CalculatedTx);
+                foreach (CalibrationRole r in new[] { CalibrationRole.Projector, CalibrationRole.Hydrophone, CalibrationRole.PowerAmplifier,
+                                                      CalibrationRole.FilterPreAmplifier, CalibrationRole.ReferenceHydrophone })
+                {
+                    if (roles.TryGetValue(r, out var v)) _calibration.SetRoleTabStatus(r, v.Status, v.Tip);
+                    else _calibration.SetRoleTabStatus(r, TabStatus.None, "Bu ölçümde kullanılmaz.");
+                }
+            }
+            catch { /* sekme süsü değerlendirmeyi bozmaz */ }
+        }
 
         /// <summary><see cref="ReferansSetleri"/>.ShowTab'ın kısa yolu (kodla). Tasarımcı yazmaz; değer iç içe serileştirilir.</summary>
         [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]

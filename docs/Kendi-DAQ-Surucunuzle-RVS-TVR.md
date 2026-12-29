@@ -1,6 +1,6 @@
 # Kendi yazılımınızda RVS / TVR ölçümü: kendi DAQ sürücünüz, kendi ürün ve sınır yapınızla
 
-Sürüm 26.12.06.17 · paket `AcousticMeasurements.WinForms.Controls` · kontrol `ReferenceCalibrationMeasurementControl`
+Sürüm 26.12.06.18 · paket `AcousticMeasurements.WinForms.Controls` · kontrol `ReferenceCalibrationMeasurementControl`
 
 ## Bu rehber kimin için
 
@@ -87,8 +87,8 @@ System.IO.Ports bağımlılıkları kendiliğinden gelir. Paketi kuran bilgisaya
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
   </PropertyGroup>
   <ItemGroup>
-    <!-- NuGet 26.12.06.17 sürümünü 26.12.6.17 olarak yazar -->
-    <PackageReference Include="AcousticMeasurements.WinForms.Controls" Version="26.12.6.17" />
+    <!-- NuGet 26.12.06.18 sürümünü 26.12.6.18 olarak yazar -->
+    <PackageReference Include="AcousticMeasurements.WinForms.Controls" Version="26.12.6.18" />
   </ItemGroup>
 </Project>
 ```
@@ -3414,6 +3414,7 @@ Bir kaleme çift tıklamak ilgili sekmeyi açar.
 | CS1061 `ReferansSetleri` yok | Paket sürümü eski (< 26.12.06.14) |
 | CS1061 `HutPositionMeasured` / `HutSeriesCompleted` / `ListHutSeries`; CS0117 `HutSeriesResult.Load` | Paket sürümü eski (< 26.12.06.16) |
 | CS1061 `ReferenceSetsFolder` / `HutSeriesFolder` / `EffectiveFolders` | Paket sürümü eski (< 26.12.06.17) |
+| CS1061 `Sekmeler` / `Title` (rol sekmesi) / `ShowTabIcons` | Paket sürümü eski (< 26.12.06.18) |
 | CS0012 "türü başvurulmamış bir derlemede tanımlı" | Paketsiz kullanımda HintPath DLL'i eksik (bölüm 1.3). NuGet paketinde olmaz. |
 | CS0104 `ConstantGain` belirsiz | `AcousticMeasurements.Calibration` ve `AcousticMeasurements.Measurement` aynı dosyada; tam ad yazın |
 | CS0103 `ApplicationConfiguration` yok | Proje bir WinForms uygulaması değil: `<UseWindowsForms>true</UseWindowsForms>` ve `<OutputType>WinExe</OutputType>` gerekli |

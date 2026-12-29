@@ -215,6 +215,17 @@ namespace AcousticMeasurements.WinForms.PoolGeometry
         //  Tasarımcı
         // ═══════════════════════════════════════════════════════════════════
 
+        [Category("Görünüm"), DefaultValue(""), Description("'Kesit' sekmesinin görünen adı (boş = Kesit).")]
+        public string SectionTabTitle { get => _sectionTitle; set { _sectionTitle = value?.Trim() ?? ""; _pageSection.Text = _sectionTitle.Length > 0 ? _sectionTitle : "Kesit"; } }
+
+        [Category("Görünüm"), DefaultValue(""), Description("'Zamanlama' sekmesinin görünen adı (boş = Zamanlama).")]
+        public string TimingTabTitle { get => _timingTitle; set { _timingTitle = value?.Trim() ?? ""; _pageTiming.Text = _timingTitle.Length > 0 ? _timingTitle : "Zamanlama"; } }
+
+        [Category("Görünüm"), DefaultValue(""), Description("'Yansımalar' sekmesinin görünen adı (boş = Yansımalar).")]
+        public string ReflectionsTabTitle { get => _reflTitle; set { _reflTitle = value?.Trim() ?? ""; _pageReflections.Text = _reflTitle.Length > 0 ? _reflTitle : "Yansımalar"; } }
+
+        private string _sectionTitle = "", _timingTitle = "", _reflTitle = "";
+
         [Category("Davranış"), DefaultValue(true), Description("Geometri %AppData%\\AcousticMeasurements.Production altında saklansın.")]
         public bool PersistState { get; set; } = true;
 
