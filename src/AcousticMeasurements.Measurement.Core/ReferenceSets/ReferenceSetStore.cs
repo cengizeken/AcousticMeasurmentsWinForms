@@ -30,14 +30,24 @@ namespace AcousticMeasurements.Measurement.ReferenceSets
         public const string FolderName = "ReferenceSets";
         public const string FileName = "reference-set.json";
 
-        public ReferenceSetStore(string runRoot)
+        public ReferenceSetStore(string runRoot) : this(runRoot, null) { }
+
+        /// <param name="runRoot">Ölçüm koşularının kökü (setteki koşu klasörleri buna göre göreli yazılır).</param>
+        /// <param name="setsFolder">Setlerin klasörü; boş = &lt;runRoot&gt;\ReferenceSets.</param>
+        public ReferenceSetStore(string runRoot, string? setsFolder)
         {
             if (string.IsNullOrWhiteSpace(runRoot)) throw new ArgumentException("Koşu kök klasörü boş.", nameof(runRoot));
             RunRoot = Path.GetFullPath(runRoot);
+            Root = string.IsNullOrWhiteSpace(setsFolder) ? Path.Combine(RunRoot, FolderName) : Path.GetFullPath(setsFolder!.Trim());
         }
 
         public string RunRoot { get; }
-        public string Root => Path.Combine(RunRoot, FolderName);
+
+        /// <summary>Setlerin klasörü (her set bir alt klasör).</summary>
+        public string Root { get; }
+
+        /// <summary>Setler varsayılan yerde mi (&lt;RunRoot&gt;\ReferenceSets).</summary>
+        public bool IsDefaultRoot => string.Equals(Root.TrimEnd('\\', '/'), Path.Combine(RunRoot, FolderName).TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase);
 
         /// <summary>Seti kaydeder (aynı kimlikli set varsa üzerine yazar). Dönüş: set klasörü.</summary>
         public string Save(ReferenceSet set)
@@ -50,6 +60,7 @@ namespace AcousticMeasurements.Measurement.ReferenceSets
             // Koşu klasörlerini RunRoot'a göre göreli yaz (kopya üzerinde; çağıranın nesnesi değişmez).
             var copy = JsonSerializer.Deserialize<ReferenceSet>(JsonSerializer.Serialize(set, ReferenceSetJson.Options), ReferenceSetJson.Options)!;
             foreach (var p in copy.Positions) p.RunFolder = ToStored(p.RunFolder);
+            copy.RunFoldersBase = RunFoldersBaseFor(folder, RunRoot);
 
             string file = Path.Combine(folder, FileName), tmp = file + ".tmp";
             File.WriteAllText(tmp, JsonSerializer.Serialize(copy, ReferenceSetJson.Options), new UTF8Encoding(false));
@@ -72,7 +83,9 @@ namespace AcousticMeasurements.Measurement.ReferenceSets
                 throw new InvalidDataException("Referans Seti dosyası değil: " + file);
             if (set.SchemaVersion > ReferenceSet.CurrentSchemaVersion)
                 throw new InvalidDataException($"Referans Seti şema sürümü {set.SchemaVersion}; bu sürüm en çok {ReferenceSet.CurrentSchemaVersion} okur: {file}");
-            foreach (var p in set.Positions) p.RunFolder = ToFull(p.RunFolder);
+            string baseRoot = ResolveRunFoldersBase(Path.GetDirectoryName(Path.GetFullPath(file))!, set.RunFoldersBase, RunRoot);
+            foreach (var p in set.Positions) p.RunFolder = ToFull(p.RunFolder, baseRoot);
+            set.RunFoldersBase = null;
             return set;
         }
 
@@ -125,7 +138,9 @@ namespace AcousticMeasurements.Measurement.ReferenceSets
             string Part(DeviceIdentity d)
             {
                 string s = Safe(d?.Name);
-                if (!string.IsNullOrWhiteSpace(d?.SerialNumber)) s += "-SN" + Safe(d!.SerialNumber);
+                string sn = Safe(d?.SerialNumber);
+                // Ad seri noyu zaten içeriyorsa (ör. kalibrasyon etiketinden "D140H-SN50412") ikinci kez eklenmez.
+                if (sn.Length > 0 && s.IndexOf(sn, StringComparison.OrdinalIgnoreCase) < 0) s += "-SN" + sn;
                 return s.Length == 0 ? "X" : s;
             }
             return "RS_" + Part(reference) + "_" + Part(projector) + "_" +
@@ -151,7 +166,37 @@ namespace AcousticMeasurements.Measurement.ReferenceSets
             return full.StartsWith(root, StringComparison.OrdinalIgnoreCase) ? Path.GetRelativePath(RunRoot, full) : full;
         }
 
-        private string ToFull(string stored) =>
-            string.IsNullOrWhiteSpace(stored) || Path.IsPathRooted(stored) ? stored ?? "" : Path.GetFullPath(Path.Combine(RunRoot, stored));
+        private static string ToFull(string stored, string baseRoot) =>
+            string.IsNullOrWhiteSpace(stored) || Path.IsPathRooted(stored) ? stored ?? "" : Path.GetFullPath(Path.Combine(baseRoot, stored));
+
+        /// <summary>
+        /// Dosyanın klasöründen koşu köküne göreli yol (aynı sürücüde) ya da kökün mutlak yolu. Dosyaya yazılır: set klasörü ve
+        /// koşular birlikte taşınınca göreli yollar yine çözülür.
+        /// </summary>
+        public static string RunFoldersBaseFor(string fileFolder, string runRoot)
+        {
+            try
+            {
+                string rel = Path.GetRelativePath(Path.GetFullPath(fileFolder), Path.GetFullPath(runRoot));
+                return Path.IsPathRooted(rel) ? Path.GetFullPath(runRoot) : rel;
+            }
+            catch { return runRoot; }
+        }
+
+        /// <summary>
+        /// Göreli koşu yollarının kökü: dosyadaki <paramref name="stored"/> (dosya klasörüne göre) varsa ve klasör varsa o,
+        /// yoksa <paramref name="fallbackRoot"/> (bu deponun / kontrolün koşu kökü).
+        /// </summary>
+        public static string ResolveRunFoldersBase(string fileFolder, string? stored, string fallbackRoot)
+        {
+            if (!string.IsNullOrWhiteSpace(stored))
+                try
+                {
+                    string b = Path.IsPathRooted(stored) ? Path.GetFullPath(stored!) : Path.GetFullPath(Path.Combine(fileFolder, stored!));
+                    if (Directory.Exists(b)) return b;
+                }
+                catch { /* geçersiz yol: yedeğe düş */ }
+            return fallbackRoot;
+        }
     }
 }

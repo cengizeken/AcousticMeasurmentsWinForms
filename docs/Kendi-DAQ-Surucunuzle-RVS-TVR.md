@@ -1,6 +1,6 @@
 # Kendi yazılımınızda RVS / TVR ölçümü: kendi DAQ sürücünüz, kendi ürün ve sınır yapınızla
 
-Sürüm 26.12.06.16 · paket `AcousticMeasurements.WinForms.Controls` · kontrol `ReferenceCalibrationMeasurementControl`
+Sürüm 26.12.06.17 · paket `AcousticMeasurements.WinForms.Controls` · kontrol `ReferenceCalibrationMeasurementControl`
 
 ## Bu rehber kimin için
 
@@ -87,8 +87,8 @@ System.IO.Ports bağımlılıkları kendiliğinden gelir. Paketi kuran bilgisaya
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
   </PropertyGroup>
   <ItemGroup>
-    <!-- NuGet 26.12.06.16 sürümünü 26.12.6.16 olarak yazar -->
-    <PackageReference Include="AcousticMeasurements.WinForms.Controls" Version="26.12.6.16" />
+    <!-- NuGet 26.12.06.17 sürümünü 26.12.6.17 olarak yazar -->
+    <PackageReference Include="AcousticMeasurements.WinForms.Controls" Version="26.12.6.17" />
   </ItemGroup>
 </Project>
 ```
@@ -3039,7 +3039,7 @@ Referans hidrofon ile HUT havuzda aynı anda bulunmaz. Ayrıca bir doğrulama ö
 denetimler): [Referans-Seti-Senaryosu.md](Referans-Seti-Senaryosu.md). Çalışan örnek: **`samples/ReferansSetiY1Benzetim`**
 (robot, DAQ ve FTDI benzetimi; adımlar aynı belgenin §13'ünde).
 
-> **Paket sürümü:** seri API'si 26.12.06.12, Kalibrasyon Arama ▸ Referans Setleri sekmesi 26.12.06.13, sekmenin bölgelerini göster / gizle (`ReferansSetleri.*`) 26.12.06.14, seri klasör adları 26.12.06.15, sonuç olayları ve `HutSeriesResult.Load` 26.12.06.16 ve sonrası.
+> **Paket sürümü:** seri API'si 26.12.06.12, Kalibrasyon Arama ▸ Referans Setleri sekmesi 26.12.06.13, sekmenin bölgelerini göster / gizle (`ReferansSetleri.*`) 26.12.06.14, seri klasör adları 26.12.06.15, sonuç olayları ve `HutSeriesResult.Load` 26.12.06.16, ayrı klasörler (`ReferenceSetsFolder`, `HutSeriesFolder`) 26.12.06.17 ve sonrası.
 
 ### 10.1 Ekranda hazırlık (bir kez)
 
@@ -3244,7 +3244,7 @@ Ayrıntı: [Referans-Seti-Senaryosu.md §14](Referans-Seti-Senaryosu.md).
     <konum>\<HUT>_….json                     ← konum başına hidrofon kalibrasyon dosyası (Calibration Library biçimi)
 ```
 
-Hangi dosyada ne olduğu, kayıt kökü dışındaki ayar dosyaları ve taşıma: [Referans-Seti-Senaryosu.md §15](Referans-Seti-Senaryosu.md).
+Referans Setleri ve HUT serileri ayrı klasörlere de yazılabilir: `ReferenceSetsFolder`, `HutSeriesFolder` (boş = `<RunRoot>\ReferenceSets`, `<RunRoot>\HutSeries`). Ekrandan Referans Setleri sekmesinin Klasörler bölümünden de seçilir. Hangi dosyada ne olduğu, ayar dosyaları ve taşıma: [Referans-Seti-Senaryosu.md §15](Referans-Seti-Senaryosu.md).
 
 Koşu manifestlerinde `Series` bloğu (seri kimliği, rol, konum, d) ve `RvsComparison` bloğu bulunur. Set, koşu klasörlerini
 `RunRoot`'a göre **göreli** saklar: `RunRoot` taşınınca set bozulmaz.
@@ -3413,6 +3413,7 @@ Bir kaleme çift tıklamak ilgili sekmeyi açar.
 | CS1061 `SelectedReferenceSetId` / `GetSelectedReferenceSet` yok | Paket sürümü eski (< 26.12.06.13) |
 | CS1061 `ReferansSetleri` yok | Paket sürümü eski (< 26.12.06.14) |
 | CS1061 `HutPositionMeasured` / `HutSeriesCompleted` / `ListHutSeries`; CS0117 `HutSeriesResult.Load` | Paket sürümü eski (< 26.12.06.16) |
+| CS1061 `ReferenceSetsFolder` / `HutSeriesFolder` / `EffectiveFolders` | Paket sürümü eski (< 26.12.06.17) |
 | CS0012 "türü başvurulmamış bir derlemede tanımlı" | Paketsiz kullanımda HintPath DLL'i eksik (bölüm 1.3). NuGet paketinde olmaz. |
 | CS0104 `ConstantGain` belirsiz | `AcousticMeasurements.Calibration` ve `AcousticMeasurements.Measurement` aynı dosyada; tam ad yazın |
 | CS0103 `ApplicationConfiguration` yok | Proje bir WinForms uygulaması değil: `<UseWindowsForms>true</UseWindowsForms>` ve `<OutputType>WinExe</OutputType>` gerekli |

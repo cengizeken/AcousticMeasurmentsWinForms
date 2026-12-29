@@ -18,6 +18,11 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
 
         /// <summary>Seçili reçete anahtarı (null = tasarım değeri; "default/matched-filter" = varsayılan).</summary>
         public string? RecipeKey { get; set; }
+        /// <summary>Kullanıcının ekrandan seçtiği klasörler (null = tasarımcı / kod değeri).</summary>
+        public string? RunRootOverride { get; set; }
+        public string? ReferenceSetsFolderOverride { get; set; }
+        public string? HutSeriesFolderOverride { get; set; }
+
         /// <summary>HUT serisinde kullanılacak Referans Seti (null = kullanılabilir en yeni).</summary>
         public string? ReferenceSetId { get; set; }
         public SubstitutionStep Step { get; set; } = SubstitutionStep.Reference;

@@ -171,7 +171,7 @@ namespace ReferenceSetChecksRunner
                   "satır: en yeni set geçerli — " + rows[0].StatusText);
             Check(rows.Any(r => r.Id == oldSet.Id && r.Usability == ReferenceSetUsability.Expired && r.StatusText == "Süresi doldu"), "eski set: Süresi doldu");
             Check(rows.Any(r => r.Id == "RS_bozuk" && r.Usability == ReferenceSetUsability.Unreadable && r.StatusText.StartsWith("Okunamadı")), "bozuk dosya: Okunamadı");
-            Check(rows[0].PositionsText == "4 (K1, K2, k3, K4)" && rows[0].FrequenciesText == "5 kHz, 10 kHz, 20 kHz, 40 kHz" && rows[0].SpreadText == "0.00 dB",
+            Check(rows[0].PositionsText == "4 · K1 1.000 m, K2 1.500 m, k3 2.000 m, K4 2.500 m" && rows[0].FrequenciesText == "5 kHz, 10 kHz, 20 kHz, 40 kHz" && rows[0].SpreadText == "0.00 dB",
                   $"satır metinleri: {rows[0].PositionsText} · {rows[0].FrequenciesText} · {rows[0].SpreadText}");
             var tvr = ReferenceSetView.Curves(set, ReferenceSetCurveKind.Tvr);
             Check(tvr.Count == 4 && tvr.All(cv => cv.ValueDb.All(v => Math.Abs(v - 140) < 1e-9) && cv.FrequencyHz.Length == 4) && tvr[1].Label == "K2 · 1.500 m",
@@ -195,6 +195,35 @@ namespace ReferenceSetChecksRunner
             Check(rowsInv[0].Usability == ReferenceSetUsability.Invalidated && rowsInv[0].StatusText == "Geçersiz: Kurulum değişti", "geçersiz işaretli: " + rowsInv[0].StatusText);
             Check(ReferenceSetView.Resolve(store, null, now) == null, "Resolve(seçim yok, hiç geçerli yok) → null");
             store.Revalidate(set.Id);
+
+            Console.WriteLine("── Kimlikte seri no tekrarı / ayrı set klasörü ──");
+            var dupRef = new DeviceIdentity { Name = "D140H-SN50412", SerialNumber = "50412" };
+            string dupId = ReferenceSetStore.MakeId(dupRef, new DeviceIdentity { Name = "D11", SerialNumber = "50923" }, t0);
+            Check(dupId.StartsWith("RS_D140H-SN50412_D11-SN50923_"), "ad seri noyu içeriyorsa tekrar yok: " + dupId);
+            Check(dupRef.ToString() == "D140H-SN50412" && new DeviceIdentity { Name = "D140H", SerialNumber = "50412" }.ToString() == "D140H SN50412", "DeviceIdentity metni: tekrar yok");
+            string runsB = Path.Combine(root, "olcumler"), setsB = Path.Combine(root, "baska", "setler");
+            Directory.CreateDirectory(Path.Combine(runsB, "R_K1"));
+            var storeB = new ReferenceSetStore(runsB, setsB);
+            Check(storeB.Root == Path.GetFullPath(setsB) && !storeB.IsDefaultRoot && new ReferenceSetStore(runsB).IsDefaultRoot, "ayrı set klasörü: Root");
+            var setB = System.Text.Json.JsonSerializer.Deserialize<ReferenceSet>(System.Text.Json.JsonSerializer.Serialize(set, ReferenceSetJson.Options), ReferenceSetJson.Options)!;
+            setB.Id = "RS_B"; foreach (var p in setB.Positions) p.RunFolder = Path.Combine(runsB, "R_" + p.Id);
+            string fB = storeB.Save(setB);
+            string jsonB = File.ReadAllText(Path.Combine(fB, ReferenceSetStore.FileName));
+            Check(fB.StartsWith(Path.GetFullPath(setsB)) && jsonB.Contains("\"runFoldersBase\"") && jsonB.Contains("\"runFolder\": \"R_K1\""), "kayıt: set klasöründe, göreli koşu yolları + runFoldersBase");
+            Check(storeB.Load("RS_B").Position("K1")!.RunFolder == Path.Combine(runsB, "R_K1") && storeB.Load("RS_B").RunFoldersBase == null, "okuma: mutlak yol, base gizli");
+            Check(storeB.List().Count == 1 && storeB.List()[0].Set!.Id == "RS_B", "liste ayrı klasörden");
+            // Koşular + setler birlikte taşındı → göreli yollar yine çözülür (kontrolün koşu kökü başka yerde olsa bile).
+            string moved = Path.Combine(root, "tasindi");
+            Directory.CreateDirectory(moved);
+            Directory.Move(Path.Combine(root, "olcumler"), Path.Combine(moved, "olcumler"));
+            Directory.Move(Path.Combine(root, "baska"), Path.Combine(moved, "baska"));
+            var storeM = new ReferenceSetStore(Path.Combine(root, "yok"), Path.Combine(moved, "baska", "setler"));
+            Check(storeM.Load("RS_B").Position("K1")!.RunFolder == Path.Combine(moved, "olcumler", "R_K1"), "birlikte taşındı: runFoldersBase ile çözüldü");
+            // Yalnız setler taşındı → base bulunamaz, deponun koşu kökü kullanılır.
+            string setsOnly = Path.Combine(root, "yalniz-setler");
+            Directory.Move(Path.Combine(moved, "baska", "setler"), setsOnly);
+            var storeS = new ReferenceSetStore(Path.Combine(moved, "olcumler"), setsOnly);
+            Check(storeS.Load("RS_B").Position("K1")!.RunFolder == Path.Combine(moved, "olcumler", "R_K1"), "yalnız setler taşındı: deponun koşu kökü");
 
             Console.WriteLine("── Konum eşleştirme ──");
             var m = ReferenceSetChecks.MatchPosition(set, "k2", 1.504);

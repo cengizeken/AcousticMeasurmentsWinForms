@@ -123,6 +123,12 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
         /// <summary>Koşu klasörü kökü (boş = C:\Repos varsayılanı %AppData%\PulseSweep — Workbench "Kayıtlar" ile ortak).</summary>
         public string? RunRoot { get; internal set; }
 
+        /// <summary>Referans Setlerinin klasörü (boş = &lt;RunRoot&gt;\ReferenceSets).</summary>
+        public string? ReferenceSetsFolder { get; internal set; }
+
+        /// <summary>HUT serilerinin klasörü (boş = &lt;RunRoot&gt;\HutSeries).</summary>
+        public string? HutSeriesFolder { get; internal set; }
+
         /// <summary>
         /// Kontrolün <c>DigitalRxSensor</c> ayarı: RX sayısal sensörden. <see cref="ToMeasurementSetup"/>'ın varsayılanı
         /// (Filtre / Ön Amfi yerine <c>RxCapture.InputGainDb</c>) ve önerilen kayıt türü (<see cref="Acquisition"/>) buna göre.

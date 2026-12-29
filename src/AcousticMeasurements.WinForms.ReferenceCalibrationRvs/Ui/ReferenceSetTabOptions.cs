@@ -14,7 +14,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Ui
     public sealed class ReferenceSetTabOptions
     {
         private bool _showTab = true, _enabled = true;
-        private bool _showStorePath = true, _showSelectionLine = true;
+        private bool _showStorePath = true, _showSelectionLine = true, _allowFolderChange = true;
         private bool _showRefreshButton = true, _showSelectButtons = true, _showValidityButtons = true, _showOpenFolderButton = true;
         private bool _showSetList = true, _showChart = true, _showChartOptions = true, _showDetails = true;
         private int _setListPercent = 40, _chartPercent = 60;
@@ -35,8 +35,11 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Ui
         [Category("Sekme"), DefaultValue(true), Description("Sekme etkin. Kapalıyken setler gezilip önizlenebilir; HUT seçimi ve geçerlilik düğmeleri kilitlidir.")]
         public bool Enabled { get => _enabled; set => Set(ref _enabled, value); }
 
-        [Category("Bölgeler"), DefaultValue(true), Description("\"Kayıt yeri: …\" satırı.")]
+        [Category("Bölgeler"), DefaultValue(true), Description("Klasörler bölümü: Referans Setleri, HUT serileri ve ölçüm koşularının klasörleri.")]
         public bool ShowStorePath { get => _showStorePath; set => Set(ref _showStorePath, value); }
+
+        [Category("Bölgeler"), DefaultValue(true), Description("Klasörler bölümünde \"Değiştir…\" / \"Varsayılan\" düğmeleri (kapalıyken klasörler yalnız gösterilir).")]
+        public bool AllowFolderChange { get => _allowFolderChange; set => Set(ref _allowFolderChange, value); }
 
         [Category("Bölgeler"), DefaultValue(true), Description("\"HUT serisinde kullanılacak: …\" satırı.")]
         public bool ShowSelectionLine { get => _showSelectionLine; set => Set(ref _showSelectionLine, value); }
@@ -77,7 +80,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Ui
             if (!_showTab) return "Gizli";
             int hidden = new[]
             {
-                _showStorePath, _showSelectionLine, _showRefreshButton, _showSelectButtons, _showValidityButtons,
+                _showStorePath, _showSelectionLine, _allowFolderChange, _showRefreshButton, _showSelectButtons, _showValidityButtons,
                 _showOpenFolderButton, _showSetList, _showChart, _showChartOptions, _showDetails
             }.Count(b => !b);
             return (_enabled ? "Etkin" : "Devre dışı") + (hidden > 0 ? $", {hidden} bölge gizli" : "");
