@@ -13,6 +13,7 @@ using AcousticMeasurements.Measurement.Acquisition;
 using AcousticMeasurements.Measurement.ReferenceSets;
 using AcousticMeasurements.Measurement.Runs;
 using AcousticMeasurements.Measurement.Substitution;
+using AcousticMeasurements.Measurement.Testing;
 using AcousticMeasurements.Rvs.Methods;
 using AcousticMeasurements.Ui.CalibrationBrowser.Models;
 using AcousticMeasurements.Ui.SweepCommon.Services;
@@ -76,6 +77,12 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
         public string? PartNumber { get; set; }
         /// <summary>Denetim eşikleri; null = varsayılan.</summary>
         public ReferenceSetLimits? Limits { get; set; }
+
+        /// <summary>
+        /// Geçti / Kaldı için Test Ayarları (ürün, bilgiler, cihazlar, <see cref="TestSnapshot.Criteria"/>). null = kontrolün Test Ayarları
+        /// sekmesi (sekme gizliyse değerlendirme yapılmaz). Koddan: <c>new TestSnapshot { Criteria = LimitCriteria.Load(@"…\D70.mcriteria") }</c>.
+        /// </summary>
+        public TestSnapshot? Test { get; set; }
         public string? Operator { get; set; }
     }
 
@@ -110,6 +117,16 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
         /// <summary>HUT serisinde: hesap ayrıntısı.</summary>
         public SubstitutionResult? Substitution { get; set; }
 
+        /// <summary>HUT: Test Ayarları kriteriyle değerlendirme (kriter yoksa NotEvaluated). Referansta null.</summary>
+        public TestEvaluation? Evaluation { get; set; }
+
+        /// <summary>HUT: Geçti / Kaldı (Evaluation.Overall; referansta NotEvaluated).</summary>
+        public TestOverall Overall { get => Evaluation?.Overall ?? _overall; set => _overall = value; }
+        private TestOverall _overall = TestOverall.NotEvaluated;
+
+        /// <summary>HUT: konum klasöründeki test-result.json (kriter varsa).</summary>
+        public string? TestResultFile { get; set; }
+
         public string ToText()
         {
             var sb = new StringBuilder();
@@ -120,6 +137,8 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
                     p.IsValid ? "OK" : "HATALI " + p.Reason));
             foreach (var w in Warnings) sb.AppendLine("Uyarı: " + w);
             if (CalibrationFile != null) sb.AppendLine("Kalibrasyon dosyası: " + CalibrationFile);
+            if (Evaluation != null && Evaluation.Overall != TestOverall.NotEvaluated)
+                sb.AppendLine("Test: " + HutSeriesResult.VerdictText(Evaluation.Overall) + (Evaluation.CriteriaName is string c ? " (" + c + ")" : ""));
             return sb.ToString();
         }
     }
@@ -470,6 +489,40 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
         public double HutGainDb { get; set; }
         /// <summary>HUT ölçümünün havuzu (kontrolün PoolName'i).</summary>
         public string Pool { get; set; } = "";
+
+        /// <summary>Kullanılan kriterin adı (Test Ayarları); yoksa null.</summary>
+        public string? CriteriaName { get; set; }
+
+        /// <summary>
+        /// Seri sonucu: konumların hepsi Geçti → Pass; en az biri Kaldı → Fail; seri eksik (iptal) ya da bir konum Eksik → Incomplete;
+        /// kriter yoksa NotEvaluated. Bkz. <see cref="Combine"/>.
+        /// </summary>
+        public TestOverall Overall { get; set; } = TestOverall.NotEvaluated;
+
+        /// <summary>Konumlar arası ortalama M_test eğrisinin kriterle değerlendirmesi (bilgi; seri sonucu konumlardan).</summary>
+        public TestEvaluation? MeanEvaluation { get; set; }
+
+        /// <summary>Ortalama eğrinin sonucu (MeanEvaluation.Overall; Load edilince dosyadan).</summary>
+        public TestOverall MeanOverall { get => MeanEvaluation?.Overall ?? _meanOverall; set => _meanOverall = value; }
+        private TestOverall _meanOverall = TestOverall.NotEvaluated;
+
+        /// <summary>Konum sonuçlarından seri sonucu.</summary>
+        public static TestOverall Combine(IEnumerable<TestOverall> positions, bool seriesComplete)
+        {
+            var l = positions.ToList();
+            if (l.Count == 0 || l.All(o => o == TestOverall.NotEvaluated)) return TestOverall.NotEvaluated;
+            if (l.Any(o => o == TestOverall.Fail)) return TestOverall.Fail;
+            if (!seriesComplete || l.Any(o => o == TestOverall.Incomplete || o == TestOverall.NotEvaluated)) return TestOverall.Incomplete;
+            return TestOverall.Pass;
+        }
+
+        public static string VerdictText(TestOverall o) => o switch
+        {
+            TestOverall.Pass => "GEÇTİ",
+            TestOverall.Fail => "KALDI",
+            TestOverall.Incomplete => "EKSİK",
+            _ => "DEĞERLENDİRİLMEDİ"
+        };
         public string HutLabel { get; set; } = "";
         public int Repeat { get; set; }
         /// <summary>Seri klasörü (&lt;RunRoot&gt;\HutSeries\…).</summary>
@@ -566,7 +619,17 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
             _start = start;
             _limits = start.Limits ?? new ReferenceSetLimits();
             StartCheck = check;
+            _test = start.Test ?? ctx.Test;
+            if (_test?.Criteria == null) _test = null;              // kriter yoksa değerlendirme yok (DEĞERLENDİRİLMEDİ)
         }
+
+        private readonly TestSnapshot? _test;
+
+        private static TestPointInput ToInput(SeriesPoint p) =>
+            new TestPointInput(p.FrequencyHz, p.ValueDb, p.IsValid, p.IsValid ? null : p.Reason, p.IsValid ? null : "Yöntem");
+
+        /// <summary>Değerlendirmede kullanılan Test Ayarları (kriter yoksa null).</summary>
+        public TestSnapshot? Test => _test;
 
         public ReferenceSet ReferenceSet { get; }
 
@@ -637,6 +700,10 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
                 res.Warnings.AddRange(sr.Warnings);
                 res.Warnings.AddRange(sr.Notes.Where(n => !n.Contains("farklı oturumlardan")));   // seride beklenen durum
 
+                // Geçti / Kaldı: Test Ayarları kriteri (HutSeriesStart.Test ya da kontrolün Test Ayarları sekmesi).
+                res.Evaluation = _test != null ? _test.Evaluate("RVS", res.Points.Select(ToInput), "dB re 1 V/µPa")
+                                               : LimitCriteria.NotEvaluated("RVS", res.Points.Select(ToInput), "dB re 1 V/µPa");
+
                 if (sr.ValidCount > 0)
                 {
                     try
@@ -648,6 +715,19 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
                         res.CalibrationFile = SubstitutionExport.Write(sr, info, posFolder, overwrite: true).Path;
                     }
                     catch (Exception ex) { res.Warnings.Add("Kalibrasyon dosyası yazılamadı: " + ex.Message); }
+                }
+                if (_test != null)
+                {
+                    try
+                    {
+                        string posFolder = Path.Combine(EnsureFolder(), Safe(ro.Id));
+                        Directory.CreateDirectory(posFolder);
+                        var doc = TestResultWriter.Create(_test, res.Evaluation,
+                            $"RVS — referans hidrofonla karşılaştırma, HUT serisi {_start.HutLabel} r{_start.Repeat}, konum {ro.Id} (d = {distanceM.ToString("0.000", CultureInfo.InvariantCulture)} m)",
+                            run.RunFolder!, sr.Calibration.MethodKey, ro.RunFolder, res.CalibrationFile, res.Warnings);
+                        res.TestResultFile = TestResultWriter.Write(posFolder, doc);
+                    }
+                    catch (Exception ex) { res.Warnings.Add("Test sonucu yazılamadı: " + ex.Message); }
                 }
                 _results[ro.Id] = res;
                 Write(res.ToText());
@@ -719,6 +799,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
             };
             r.Positions.AddRange(_results.Values.OrderBy(p => p.DistanceM));
             r.Warnings.AddRange(StartCheck.Warnings.Select(w => w.Title + ": " + w.Message));
+            r.CriteriaName = _test?.Criteria?.Name;
 
             var freqs = r.Positions.SelectMany(p => p.Points).Select(p => Math.Round(p.FrequencyHz, 1)).Distinct().OrderBy(f => f);
             foreach (var f in freqs)
@@ -734,6 +815,13 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
                 }
                 r.Summary.Add(s);
             }
+            // Seri sonucu: konumların sonuçlarından (HutSeriesResult.Combine); ayrıca konumlar arası ortalama eğrinin değerlendirmesi.
+            r.Overall = HutSeriesResult.Combine(r.Positions.Select(p => p.Overall), status == "Tamamlandı");
+            if (_test != null)
+                r.MeanEvaluation = _test.Evaluate("RVS",
+                    r.Summary.Select(s => new TestPointInput(s.FrequencyHz, s.MeanDb, s.Count > 0 && !double.IsNaN(s.MeanDb),
+                                                             s.Count > 0 ? null : "Geçerli konum yok", s.Count > 0 ? null : "Yöntem")),
+                    "dB re 1 V/µPa");
 
             var doc = new
             {
@@ -756,13 +844,22 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
                     ReferenceRunFolder = Rel(p.ReferenceRunFolder),
                     CalibrationFile = Rel(p.CalibrationFile),
                     Points = p.Points.Select(q => new { q.FrequencyHz, MTestDb = q.ValueDb, q.IsValid, q.Reason }),
-                    p.Warnings
+                    p.Warnings,
+                    Test = new { Overall = p.Overall.ToString(), TestResultFile = Rel(p.TestResultFile) }
                 }),
-                Summary = r.Summary
+                Summary = r.Summary,
+                Test = new
+                {
+                    Criteria = r.CriteriaName,
+                    Overall = r.Overall.ToString(),
+                    MeanOverall = (r.MeanEvaluation?.Overall ?? TestOverall.NotEvaluated).ToString(),
+                    Rule = "Konumların hepsi Geçti → Geçti; biri Kaldı → Kaldı; seri eksik ya da zorunlu frekans ölçülmediyse Eksik."
+                }
             };
             r.SummaryFile = Path.Combine(r.Folder, "hut-series.json");
             File.WriteAllText(r.SummaryFile, JsonSerializer.Serialize(doc, ReferenceSetJson.Options), new UTF8Encoding(false));
-            Write($"HUT serisi ({status}): {r.SummaryFile}");
+            Write($"HUT serisi ({status}): {r.SummaryFile}" +
+                  (r.Overall == TestOverall.NotEvaluated ? "" : " · Test: " + HutSeriesResult.VerdictText(r.Overall)));
             return r;
         }
 

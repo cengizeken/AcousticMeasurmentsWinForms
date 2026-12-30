@@ -1,0 +1,56 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- ─────────────────────────────────────────────────────────────────────
+       ÖRNEK: Bütün akış yalnız kodla, kullanıcı etkileşimi olmadan: kalibrasyon dosyası seç → Referans Seti → HUT serisi →
+       konum başına ve seri için Geçti / Kaldı. Kontrol formda gizli durur (Visible = false); robot / DAQ / FTDI benzetimle.
+       Belge: docs/Referans-Seti-Senaryosu.md §16.
+
+       Bu repoda proje referanslarıyla derlenir. KENDİ projenizde bunların yerine TEK satır yeter:
+         <PackageReference Include="AcousticMeasurements.WinForms.Controls" Version="26.12.6.21" />
+       ───────────────────────────────────────────────────────────────────── -->
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <RootNamespace>ReferansSetiKodla</RootNamespace>
+    <AssemblyName>ReferansSetiKodla</AssemblyName>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <UsesCoreLibs>true</UsesCoreLibs>
+  </PropertyGroup>
+
+  <!-- Benzetim parçaları diğer örneklerden bağlantıyla alınır: DAQ (AO + AI) OwnDaqIntegration'dan, su / AO / sayısal
+       sensör DaqTxSayisalRx'ten. Gerçek Y1'de bunların yerini robot, DAQ ve FTDI sürücüleri alır. -->
+  <ItemGroup>
+    <Compile Include="..\OwnDaqIntegration\SimulatedDaq.cs" Link="SimulatedDaq.cs" />
+    <Compile Include="..\DaqTxSayisalRx\Simulation.cs" Link="Simulation.cs" />
+    <Compile Include="..\ReferansSetiY1Benzetim\Y1Simulator.cs" Link="Y1Simulator.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\AcousticMeasurements.Production\AcousticMeasurements.Production.csproj" />
+    <ProjectReference Include="..\..\src\AcousticMeasurements.Production.Engine\AcousticMeasurements.Production.Engine.csproj" />
+    <ProjectReference Include="..\..\src\AcousticMeasurements.WinForms.Common\AcousticMeasurements.WinForms.Common.csproj" />
+    <ProjectReference Include="..\..\src\AcousticMeasurements.WinForms.Calibration\AcousticMeasurements.WinForms.Calibration.csproj" />
+    <ProjectReference Include="..\..\src\AcousticMeasurements.WinForms.RvsTxVp\AcousticMeasurements.WinForms.RvsTxVp.csproj" />
+    <ProjectReference Include="..\..\src\AcousticMeasurements.WinForms.SignalEditor\AcousticMeasurements.WinForms.SignalEditor.csproj" />
+    <ProjectReference Include="..\..\src\AcousticMeasurements.WinForms.Psg\AcousticMeasurements.WinForms.Psg.csproj" />
+    <ProjectReference Include="..\..\src\AcousticMeasurements.WinForms.PoolGeometry\AcousticMeasurements.WinForms.PoolGeometry.csproj" />
+    <ProjectReference Include="..\..\src\AcousticMeasurements.WinForms.ReferenceCalibrationRvs\AcousticMeasurements.WinForms.ReferenceCalibrationRvs.csproj" />
+    <ProjectReference Include="..\..\src\AcousticMeasurements.Measurement.Core\AcousticMeasurements.Measurement.Core.csproj" />
+  </ItemGroup>
+
+  <!-- lib\core HintPath referansları geçişli DEĞİL: örnekte doğrudan kullanılan türlerin DLL'leri. (NuGet paketinde gerekmez.) -->
+  <ItemGroup>
+    <Reference Include="AcousticMeasurements.Contracts"><HintPath>$(CoreLibDir)AcousticMeasurements.Contracts.dll</HintPath></Reference>
+    <Reference Include="AcousticMeasurements.Rvs.Methods"><HintPath>$(CoreLibDir)AcousticMeasurements.Rvs.Methods.dll</HintPath></Reference>
+    <Reference Include="AcousticMeasurements.Physics"><HintPath>$(CoreLibDir)AcousticMeasurements.Physics.dll</HintPath></Reference>
+    <Reference Include="AcousticMeasurements.DaqSweep"><HintPath>$(CoreLibDir)AcousticMeasurements.DaqSweep.dll</HintPath></Reference>
+    <Reference Include="AcousticMeasurements.Recipes"><HintPath>$(CoreLibDir)AcousticMeasurements.Recipes.dll</HintPath></Reference>
+    <Reference Include="AcousticMeasurements.Calibration.Catalog"><HintPath>$(CoreLibDir)AcousticMeasurements.Calibration.Catalog.dll</HintPath></Reference>
+    <Reference Include="AcousticMeasurements.SignalChain"><HintPath>$(CoreLibDir)AcousticMeasurements.SignalChain.dll</HintPath></Reference>
+    <Reference Include="PulseSignalGenerator.Domain"><HintPath>$(CoreLibDir)PulseSignalGenerator.Domain.dll</HintPath></Reference>
+  </ItemGroup>
+
+</Project>

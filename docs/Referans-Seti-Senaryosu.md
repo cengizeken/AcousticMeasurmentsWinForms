@@ -523,3 +523,46 @@ Kontrolün üç klasörü vardır; boş bırakılanlar `RunRoot`'tan türer:
 `RunRoot`'un yerini de kendilerine göre göreli (`runFoldersBase`) saklar. Bu yüzden klasörler ayrı olsa da hepsi birlikte
 taşınırsa yeni yerde açılır. Yalnız set ya da seri klasörü taşınırsa kontrolün o anki `RunRoot`'u kullanılır; koşular
 oradaysa yine bulunur.
+
+## 16. Bütün akış yalnız kodla ve Geçti / Kaldı (26.12.06.21)
+
+Kullanıcı etkileşimi olmadan, ekranda yapılan her seçim koddan verilebilir. Çalışan örnek: **`samples/ReferansSetiKodla`**.
+Kontrol formda gizlidir (`Visible = false`); robot, DAQ ve FTDI benzetimle çalışır.
+
+| Adım | Kod |
+|---|---|
+| Ölçüm türü ve yöntem | `control.Kind = AcousticMeasurementKind.Rvs; control.Method = RvsCalibrationMethod.ReferenceSubstitution;` |
+| Havuz, klasörler | `control.PoolName = "Havuz-1"; control.ReferenceSetsFolder = …; control.HutSeriesFolder = …;` |
+| Kalibrasyon dosyası | `control.CalibrationBrowser.SelectFile(CalibrationRole.ReferenceHydrophone, "D140H_SN57771.json")` → `bool` |
+| Sabit kazanç | `control.CalibrationBrowser.SetConstantGain(CalibrationRole.FilterPreAmplifier, 20.0)` (PA ve Filtre / Ön Amfi) |
+| Sinyal planı | `control.SignalEditor.ImportSignalPlanJson(json)` (ya da StateKey'in kayıtlı planı) |
+| Ürün / bilgiler | `control.TestSettings.ApplyProduct(urun); control.TestSettings.SetInfo(bilgi);` |
+| Hazır mı | `var rep = control.EvaluateNow(); if (!rep.CanMeasure) …` (`rep.Problems`) |
+| Referans Seti | `BeginReferenceSet` → `AddPosition` × n → `Complete` |
+| Kriter | `LimitCriteria.Load(@"…\D70.mcriteria")` (ya da Test Ayarları sekmesinde seçili kriter) |
+| HUT serisi + Geçti / Kaldı | `BeginHutSeries(new HutSeriesStart { …, Test = new TestSnapshot { Criteria = kriter } })` → `AddPosition` × k → `Complete` |
+
+**`SelectFile`** dosyayı rol sekmesinin katalogunda (kalibrasyon kök klasörü altında taranan dosyalar) adına göre bulur ve
+kullanıcının listeden seçmesiyle aynı biçimde etkin yapar; bulunamazsa `false` döner ve günlüğe yazar. Tam yol verilirse yalnız
+dosya adı kullanılır. Etkin dosya: `GetSelectedFileName(rol)`.
+
+**`ApplySnapshot`** (eski yol): bütün rollerin seçimini tek seferde uygulayan toplu yöntemdir. Reçeteler bunu kullanır;
+`ExportSnapshot()` ile alınan bir "kurulum anlık görüntüsü" (kök klasör + rol başına dosya adı / sabit kazanç) başka zaman
+aynen geri yüklenir. Tek bir dosya seçmek için `SelectFile` daha basittir.
+
+### 16.1 Geçti / Kaldı
+
+Kriter kaynağı: `HutSeriesStart.Test` (kodla); boşsa kontrolün **Test Ayarları** sekmesindeki kriter. Sekme gizliyse ya da kriter
+seçilmemişse değerlendirme yapılmaz (DEĞERLENDİRİLMEDİ). Büyüklük `RVS`, birim `dB re 1 V/µPa`; değerlendirilen eğri konumun M_test'idir.
+
+| Düzey | Sonuç | Nerede |
+|---|---|---|
+| Konum | `SeriesPositionResult.Overall` (+ `Evaluation`: frekans başına sınırlar ve sonuç) | `HutSeries\HUT_…\<konum>\test-result.json` (TVR / bilinen projektördeki biçim) |
+| Seri | `HutSeriesResult.Overall` | `hut-series.json` ▸ `test.overall` |
+| Ortalama eğri | `HutSeriesResult.MeanOverall` (bilgi) | `hut-series.json` ▸ `test.meanOverall` |
+
+**Seri kuralı** (`HutSeriesResult.Combine`): bir konum KALDI → seri **KALDI**; yoksa seri eksikse (iptal) ya da bir konum EKSİK /
+değerlendirilmediyse → **EKSİK**; bütün konumlar GEÇTİ → **GEÇTİ**. `HutSeriesResult.VerdictText(o)` Türkçe metni verir.
+Olaylarda ve `HutSeriesResult.Load`'da da aynı sonuçlar vardır.
+
+Örnek uygulama iki HUT serisi ölçer: HUT referanstan 5 dB duyarlı (kriter: M_ref + 5 dB ± 1 dB) → **GEÇTİ**; 8 dB → **KALDI**.
