@@ -59,6 +59,7 @@ namespace AcousticMeasurements.Measurement.ReferenceSets
         public string FrequenciesText { get; set; } = "";
         public string SpreadText { get; set; } = "";
         public string Label { get; set; } = "";
+        public string PoolText { get; set; } = "";
     }
 
     /// <summary>
@@ -110,6 +111,7 @@ namespace AcousticMeasurements.Measurement.ReferenceSets
                 if (s != null)
                 {
                     row.Label = s.Label;
+                    row.PoolText = string.IsNullOrWhiteSpace(s.Pool) ? "—" : s.Pool!;
                     row.CompletedText = s.CompletedUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm", Ci);
                     row.ExpiresText = s.ExpiresUtc.ToLocalTime().ToString("yyyy-MM-dd", Ci);
                     row.ReferenceText = s.ReferenceHydrophone.ToString();
@@ -192,6 +194,7 @@ namespace AcousticMeasurements.Measurement.ReferenceSets
             void L(string k, string? v) { if (!string.IsNullOrWhiteSpace(v)) sb.Append(k).Append(": ").Append(v).Append("\r\n"); }
             L("Kimlik", set.Id);
             L("Etiket", set.Label);
+            L("Havuz", set.Pool);
             L("Durum", StatusText(set, nowUtc));
             if (set.Status == ReferenceSetStatus.Invalidated && set.InvalidatedUtc.HasValue)
                 L("Geçersiz işaretlenme", set.InvalidatedUtc.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm", Ci));

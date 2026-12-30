@@ -490,6 +490,9 @@ namespace AcousticMeasurements.WinForms.Calibration
             if (_bulkUpdate || _roleOptions.Count == 0) return;
             foreach (var r in AllRoles)
             {
+                // Frekans ekseni: kullanıcı kutuyla seçmediyse seçeneğin değeri.
+                if (_browsers.TryGetValue(r, out var rb) && !rb.LogXUserSet)
+                    rb.LogX = _roleOptions[r].FrequencyAxis == FrequencyAxisScale.Logarithmic;
                 string t = string.IsNullOrWhiteSpace(_roleOptions[r].Title) ? CalibrationRoleInfo.Header(r) : _roleOptions[r].Title;
                 if (_pages[r].Text != t) _pages[r].Text = t;
             }
@@ -702,7 +705,11 @@ namespace AcousticMeasurements.WinForms.Calibration
             {
                 string key = b.Role.ToString();
                 if (_state.Plot.TryGetValue(key, out var plot) && plot != null)
-                    b.SetPlotPreferencesSilently(plot.SeriesKey, plot.XUnit, plot.YUnit, plot.LogX, plot.ShowMarkers);
+                {
+                    bool user = plot.LogXUser == true;
+                    b.SetPlotPreferencesSilently(plot.SeriesKey, plot.XUnit, plot.YUnit, user ? plot.LogX : null, plot.ShowMarkers);
+                    b.LogXUserSet = user;
+                }
                 if (_state.DetailsExpanded.TryGetValue(key, out bool open))
                     _panels[b.Role].SetDetailsExpanded(open);
             }
@@ -852,6 +859,7 @@ namespace AcousticMeasurements.WinForms.Calibration
                     XUnit = b.PreferredXUnitSymbol,
                     YUnit = b.PreferredYUnitSymbol,
                     LogX = b.LogX,
+                    LogXUser = b.LogXUserSet ? true : (bool?)null,
                     ShowMarkers = b.ShowMarkers
                 };
                 _state.DetailsExpanded[key] = _panels[b.Role].DetailsExpandedNow;

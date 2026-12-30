@@ -129,6 +129,9 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
         /// <summary>HUT serilerinin klasörü (boş = &lt;RunRoot&gt;\HutSeries).</summary>
         public string? HutSeriesFolder { get; internal set; }
 
+        /// <summary>Ölçümün yapıldığı havuz (kontrolün PoolName'i).</summary>
+        public string? PoolName { get; internal set; }
+
         /// <summary>
         /// Kontrolün <c>DigitalRxSensor</c> ayarı: RX sayısal sensörden. <see cref="ToMeasurementSetup"/>'ın varsayılanı
         /// (Filtre / Ön Amfi yerine <c>RxCapture.InputGainDb</c>) ve önerilen kayıt türü (<see cref="Acquisition"/>) buna göre.

@@ -28,8 +28,10 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Ui
 
         private readonly Label _useLabel;
         private readonly TableLayoutPanel _folders;
-        private readonly Dictionary<ReferenceSetFolderKind, (TextBox Path, Label Note, Button Change, Button Default)> _folderRows =
-            new Dictionary<ReferenceSetFolderKind, (TextBox, Label, Button, Button)>();
+        private readonly Dictionary<ReferenceSetFolderKind, (Label Caption, TextBox Path, Label Note, Button Change, Button Default)> _folderRows =
+            new Dictionary<ReferenceSetFolderKind, (Label, TextBox, Label, Button, Button)>();
+        private bool _logAxisApplied;
+        private AcousticMeasurements.WinForms.Common.FrequencyAxisScale _appliedAxis;
         private readonly LinkLabel _resetFolders;
         private readonly Button _refresh, _use, _auto, _invalidate, _revalidate, _openFolder;
         private readonly ListView _list;
@@ -85,6 +87,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Ui
                 Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, HideSelection = false, MultiSelect = false,
                 HeaderStyle = ColumnHeaderStyle.Nonclickable
             };
+            _list.Columns.Add("Havuz", 90);
             _list.Columns.Add("HUT", 40);
             _list.Columns.Add("Durum", 170);
             _list.Columns.Add("Tamamlandı", 115);
@@ -160,7 +163,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Ui
             _folders.Controls.Add(change, 3, row);
             _folders.Controls.Add(def, 4, row);
             _folders.RowCount = row + 1;
-            _folderRows[kind] = (path, note, change, def);
+            _folderRows[kind] = (cap, path, note, change, def);
         }
 
         private void ShowFolders(string? error)
@@ -202,6 +205,8 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Ui
             catch (Exception ex) { MessageBox.Show(this, ex.Message, "Klasör", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
             Reload();
         }
+
+        private const int ColUse = 1, ColStatus = 2;      // 0 = Havuz
 
         private static Button Btn(string text) => new Button { Text = text, AutoSize = true, Margin = new Padding(3, 2, 3, 2) };
 
@@ -258,8 +263,22 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Ui
             SuspendLayout();
             try
             {
-                _folders.Visible = o.ShowStorePath;
-                foreach (var r in _folderRows.Values) r.Change.Visible = r.Default.Visible = o.AllowFolderChange;
+                foreach (var kv in _folderRows)
+                {
+                    bool show = kv.Key == ReferenceSetFolderKind.ReferenceSets ? o.ShowReferenceSetsFolder
+                              : kv.Key == ReferenceSetFolderKind.HutSeries ? o.ShowHutSeriesFolder : o.ShowRunsFolder;
+                    var r = kv.Value;
+                    r.Caption.Visible = r.Path.Visible = r.Note.Visible = show;
+                    r.Change.Visible = r.Default.Visible = show && o.AllowFolderChange;
+                }
+                _folders.Visible = o.ShowStorePath && (o.ShowReferenceSetsFolder || o.ShowHutSeriesFolder || o.ShowRunsFolder);
+                // Frekans ekseni: seçenek değişince kutu ona göre (kullanıcı sonra yine değiştirebilir).
+                if (!_logAxisApplied || _appliedAxis != o.FrequencyAxis)
+                {
+                    _logAxisApplied = true;
+                    _appliedAxis = o.FrequencyAxis;
+                    _chkLog.Checked = o.FrequencyAxis == AcousticMeasurements.WinForms.Common.FrequencyAxisScale.Logarithmic;
+                }
                 _resetFolders.Visible = o.AllowFolderChange && (FoldersProvider?.Invoke().HasUserChoice ?? false);
                 _useLabel.Visible = o.ShowSelectionLine;
                 _refresh.Visible = o.ShowRefreshButton;
@@ -322,13 +341,13 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Ui
                 {
                     var it = new ListViewItem(new[]
                     {
-                        "", r.StatusText, r.CompletedText, r.ReferenceText, r.ProjectorText, r.PositionsText,
+                        r.PoolText, "", r.StatusText, r.CompletedText, r.ReferenceText, r.ProjectorText, r.PositionsText,
                         r.FrequenciesText, r.SpreadText, r.ExpiresText, r.Id
                     }) { Tag = r, UseItemStyleForSubItems = false };
                     var back = r.Usability == ReferenceSetUsability.Usable ? SystemColors.Window
                              : r.Usability == ReferenceSetUsability.Expired ? RowExpired : RowInvalid;
                     foreach (ListViewItem.ListViewSubItem si in it.SubItems) si.BackColor = back;
-                    it.SubItems[1].ForeColor = r.Usability == ReferenceSetUsability.Usable ? Ok : Bad;
+                    it.SubItems[ColStatus].ForeColor = r.Usability == ReferenceSetUsability.Usable ? Ok : Bad;
                     if (!string.IsNullOrEmpty(r.Label)) it.ToolTipText = r.Label;
                     _list.Items.Add(it);
                 }
@@ -367,7 +386,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Ui
         private void RefreshUseMarks()
         {
             foreach (ListViewItem it in _list.Items)
-                it.SubItems[0].Text = ((ReferenceSetRow)it.Tag!).Id == _selectedId ? "✓" : "";
+                it.SubItems[ColUse].Text = ((ReferenceSetRow)it.Tag!).Id == _selectedId ? "✓" : "";
         }
 
         private void UpdateUseLabel()

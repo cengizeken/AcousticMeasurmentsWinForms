@@ -20,6 +20,8 @@ namespace AcousticMeasurements.WinForms.Calibration.Logic
         public string? XUnit { get; set; }
         public string? YUnit { get; set; }
         public bool? LogX { get; set; }
+        /// <summary>LogX kullanıcının seçimi mi (eski dosyalarda yok → seçeneğin varsayılanı uygulanır).</summary>
+        public bool? LogXUser { get; set; }
         public bool? ShowMarkers { get; set; }
     }
 

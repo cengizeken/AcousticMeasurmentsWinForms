@@ -365,6 +365,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
                 SoundSpeedMps = ctx.Water?.SoundSpeedMps,
                 Operator = start.Operator,
                 Notes = start.Notes,
+                Pool = ctx.PoolName,
                 ValidityDays = start.ValidityDays
             };
             // M_ref'in frekansa göre değeri koşu sonucundan alınır (AddPosition); burada yalnız yer tutucu.
@@ -467,6 +468,8 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
         public string ReferenceHydrophone { get; set; } = "";
         public string Projector { get; set; } = "";
         public double HutGainDb { get; set; }
+        /// <summary>HUT ölçümünün havuzu (kontrolün PoolName'i).</summary>
+        public string Pool { get; set; } = "";
         public string HutLabel { get; set; } = "";
         public int Repeat { get; set; }
         /// <summary>Seri klasörü (&lt;RunRoot&gt;\HutSeries\…).</summary>
@@ -583,6 +586,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
                 WaterTemperatureC = start.WaterTemperatureC ?? ctx.Water?.TemperatureC,
                 HutGainDb = start.HutGainDb,
                 SetupUnchangedConfirmed = start.SetupUnchangedConfirmed,
+                Pool = ctx.PoolName,
                 NowUtc = DateTime.UtcNow
             }, start.Limits);
 
@@ -706,6 +710,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
                 ReferenceHydrophone = ReferenceSet.ReferenceHydrophone.ToString(),
                 Projector = ReferenceSet.Projector.ToString(),
                 HutGainDb = _start.HutGainDb,
+                Pool = Ctx.PoolName ?? "",
                 ReferenceSetId = ReferenceSet.Id,
                 HutLabel = _start.HutLabel,
                 Repeat = _start.Repeat,
@@ -739,7 +744,8 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
                 Status = status,
                 StartedUtc,
                 r.FinishedUtc,
-                ReferenceSet = new { ReferenceSet.Id, ReferenceSet.Label, ReferenceSet.CompletedUtc, ReferenceHydrophone = ReferenceSet.ReferenceHydrophone.ToString(), Projector = ReferenceSet.Projector.ToString() },
+                ReferenceSet = new { ReferenceSet.Id, ReferenceSet.Label, ReferenceSet.CompletedUtc, ReferenceHydrophone = ReferenceSet.ReferenceHydrophone.ToString(), Projector = ReferenceSet.Projector.ToString(), ReferenceSet.Pool },
+                Pool = Ctx.PoolName,
                 Hut = new { Label = _start.HutLabel, _start.Repeat, GainDb = _start.HutGainDb, _start.PartNumber, _start.Operator },
                 StartCheck = StartCheck.Issues.Select(i => new { i.Code, Severity = i.Severity.ToString(), i.Title, i.Message }),
                 Positions = r.Positions.Select(p => new

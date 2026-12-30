@@ -531,7 +531,10 @@ namespace AcousticMeasurements.WinForms.Calibration.Logic
         private readonly List<PlotSeriesOption> _seriesOptions = new List<PlotSeriesOption>();
         private readonly List<UnitDefinition> _xUnits = new List<UnitDefinition>();
         private readonly List<UnitDefinition> _yUnits = new List<UnitDefinition>();
-        private bool _logX = true;          // varsayılan: açık
+        private bool _logX;                 // varsayılan: doğrusal (CalibrationRoleTabOptions.FrequencyAxis)
+
+        /// <summary>Kullanıcı log eksen kutusunu kendisi değiştirdi (o seçim kalıcı; seçeneğin varsayılanı uygulanmaz).</summary>
+        public bool LogXUserSet { get; set; }
         private bool _showMarkers;
 
         public IReadOnlyList<PlotSeriesOption> SeriesOptions => _seriesOptions;
@@ -580,7 +583,7 @@ namespace AcousticMeasurements.WinForms.Calibration.Logic
             PreferredSeriesKey = string.IsNullOrWhiteSpace(seriesKey) ? null : seriesKey;
             PreferredXUnitSymbol = string.IsNullOrWhiteSpace(xUnit) ? null : xUnit;
             PreferredYUnitSymbol = string.IsNullOrWhiteSpace(yUnit) ? null : yUnit;
-            if (logX.HasValue) _logX = logX.Value;
+            if (logX.HasValue) _logX = logX.Value;          // yalnız kullanıcı seçimi kaydedildiyse gelir
             if (showMarkers.HasValue) _showMarkers = showMarkers.Value;
         }
 

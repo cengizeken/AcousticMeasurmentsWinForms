@@ -128,7 +128,7 @@ namespace AcousticMeasurements.WinForms.Calibration
             _chartOptions.Controls.Add(new Label { Text = "Y", AutoSize = true, Font = new Font(Font, FontStyle.Bold), Margin = new Padding(2, 6, 4, 0) });
             _cbSeries = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 220 };
             _cbYUnit = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 130 };
-            _chkLog = new CheckBox { Text = "Log frekans ekseni", AutoSize = true, Checked = true, Margin = new Padding(8, 5, 8, 0) };
+            _chkLog = new CheckBox { Text = "Log frekans ekseni", AutoSize = true, Margin = new Padding(8, 5, 8, 0) };
             _chkMarkers = new CheckBox { Text = "Nokta işaretleri", AutoSize = true, Margin = new Padding(0, 5, 8, 0) };
             _cbXUnit = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 70 };
             _chartOptions.Controls.Add(_cbSeries);
@@ -306,7 +306,7 @@ namespace AcousticMeasurements.WinForms.Calibration
             _cbSeries.SelectedIndexChanged += (s, e) => { if (!_suppress) _browser.SelectSeries(_cbSeries.SelectedItem as PlotSeriesOption); };
             _cbYUnit.SelectedIndexChanged += (s, e) => { if (!_suppress) _browser.SelectYUnit(_cbYUnit.SelectedItem as UnitDefinition); };
             _cbXUnit.SelectedIndexChanged += (s, e) => { if (!_suppress) _browser.SelectXUnit(_cbXUnit.SelectedItem as UnitDefinition); };
-            _chkLog.CheckedChanged += (s, e) => { if (!_suppress) _browser.LogX = _chkLog.Checked; };
+            _chkLog.CheckedChanged += (s, e) => { if (!_suppress) { _browser.LogXUserSet = true; _browser.LogX = _chkLog.Checked; } };
             _chkMarkers.CheckedChanged += (s, e) => { if (!_suppress) _browser.ShowMarkers = _chkMarkers.Checked; };
 
             _dataGrid.SelectionChanged += (s, e) =>
