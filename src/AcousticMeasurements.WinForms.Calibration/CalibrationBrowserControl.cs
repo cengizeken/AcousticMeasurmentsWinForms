@@ -916,6 +916,54 @@ namespace AcousticMeasurements.WinForms.Calibration
         /// Kurulumdaki kalibrasyonları aktif yapar. Kurulumda olmayan ya da katalogda bulunamayan rol
         /// değiştirilmez; notlar döndürülür ve log'a yazılır.
         /// </summary>
+        /// <summary>
+        /// Kodla kalibrasyon dosyası seçer: rol sekmesinde dosyayı seçip etkin yapar (kullanıcının listeden seçmesiyle aynı).
+        /// <paramref name="fileNameOrPath"/> dosya adı (ör. "D140H_SN57771.json") ya da tam yol olabilir; dosya kalibrasyon kök klasörünün
+        /// o rol için taranan klasöründe (katalogda) olmalıdır. Kazanç rolünde sabit kazanç modu kapanır. Bulunamazsa false (günlüğe yazar).
+        /// </summary>
+        public bool SelectFile(CalibrationRole role, string fileNameOrPath)
+        {
+            if (string.IsNullOrWhiteSpace(fileNameOrPath)) throw new ArgumentException("Dosya adı gerekli.", nameof(fileNameOrPath));
+            if (!_initialized) Start();
+            var b = _browsers[role];
+            string name = Path.GetFileName(fileNameOrPath.Trim());
+            if (b.FindEntry(name) == null) b.Rescan(_rootFolder);
+            bool ok;
+            _restoring = true;
+            try
+            {
+                if (b.IsGainRole && b.UseConstantGain) b.SetConstantModeSilently(false);
+                ok = b.RestoreSelection(name);
+                if (ok) _unrestored.Remove(role);
+            }
+            finally { _restoring = false; }
+            SyncFromContext();
+            SaveState();
+            if (!ok) Log(LogLevel.Warning, $"'{name}' katalogda bulunamadı ya da uygulanamadı ({_rootFolder}).", role);
+            return ok;
+        }
+
+        /// <summary>Kodla sabit kazanç verir (yalnız Güç Amfisi ve Filtre / Ön Amfi). Dosya seçimi bırakılır.</summary>
+        public void SetConstantGain(CalibrationRole role, double gainDb)
+        {
+            if (!CalibrationRoleInfo.IsGain(role)) throw new ArgumentException("Sabit kazanç yalnız Güç Amfisi ve Filtre / Ön Amfi için.", nameof(role));
+            if (double.IsNaN(gainDb) || double.IsInfinity(gainDb)) throw new ArgumentOutOfRangeException(nameof(gainDb));
+            if (!_initialized) Start();
+            var b = _browsers[role];
+            _restoring = true;
+            try
+            {
+                b.SetConstantModeSilently(false, gainDb);
+                b.ApplyConstant();
+            }
+            finally { _restoring = false; }
+            SyncFromContext();
+            SaveState();
+        }
+
+        /// <summary>Rolün o an etkin dosya adı (sabit kazançta ya da seçim yoksa null).</summary>
+        public string? GetSelectedFileName(CalibrationRole role) => _browsers[role].ActiveFileName;
+
         public IReadOnlyList<string> ApplySnapshot(CalibrationSelectionSnapshot snap)
         {
             var notes = new List<string>();

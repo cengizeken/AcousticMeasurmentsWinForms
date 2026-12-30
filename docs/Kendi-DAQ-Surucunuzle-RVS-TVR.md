@@ -1,6 +1,6 @@
 # Kendi yazılımınızda RVS / TVR ölçümü: kendi DAQ sürücünüz, kendi ürün ve sınır yapınızla
 
-Sürüm 26.12.06.20 · paket `AcousticMeasurements.WinForms.Controls` · kontrol `ReferenceCalibrationMeasurementControl`
+Sürüm 26.12.06.21 · paket `AcousticMeasurements.WinForms.Controls` · kontrol `ReferenceCalibrationMeasurementControl`
 
 ## Bu rehber kimin için
 
@@ -87,8 +87,8 @@ System.IO.Ports bağımlılıkları kendiliğinden gelir. Paketi kuran bilgisaya
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
   </PropertyGroup>
   <ItemGroup>
-    <!-- NuGet 26.12.06.20 sürümünü 26.12.6.20 olarak yazar -->
-    <PackageReference Include="AcousticMeasurements.WinForms.Controls" Version="26.12.6.20" />
+    <!-- NuGet 26.12.06.21 sürümünü 26.12.6.21 olarak yazar -->
+    <PackageReference Include="AcousticMeasurements.WinForms.Controls" Version="26.12.6.21" />
   </ItemGroup>
 </Project>
 ```
@@ -3153,7 +3153,8 @@ public sealed class SubstitutionSeriesRunner
             HutGainDb = 0,                                     // sayısal hidrofonun kazanç ayarı
             ProjectorName = projectorName,                     // setteki projektörle aynı olmalı
             ProjectorSerial = projectorSerial,
-            SetupUnchangedConfirmed = setupUnchangedConfirmed  // kullanıcının onayı; yoksa seri başlamaz
+            SetupUnchangedConfirmed = setupUnchangedConfirmed, // kullanıcının onayı; yoksa seri başlamaz
+            Test = null                                        // Geçti / Kaldı: null = Test Ayarları sekmesinin kriteri (26.12.06.21)
         });
         try
         {
@@ -3416,6 +3417,7 @@ Bir kaleme çift tıklamak ilgili sekmeyi açar.
 | CS1061 `ReferenceSetsFolder` / `HutSeriesFolder` / `EffectiveFolders` | Paket sürümü eski (< 26.12.06.17) |
 | CS1061 `Sekmeler` / `Title` (rol sekmesi) / `ShowTabIcons` | Paket sürümü eski (< 26.12.06.18) |
 | CS1061 `PoolName` / `FrequencyAxis` / `ShowReferenceSetsFolder` | Paket sürümü eski (< 26.12.06.20) |
+| CS1061 `SelectFile` / `SetConstantGain`; CS0117 `HutSeriesStart.Test`, `Overall` | Paket sürümü eski (< 26.12.06.21) |
 | CS0012 "türü başvurulmamış bir derlemede tanımlı" | Paketsiz kullanımda HintPath DLL'i eksik (bölüm 1.3). NuGet paketinde olmaz. |
 | CS0104 `ConstantGain` belirsiz | `AcousticMeasurements.Calibration` ve `AcousticMeasurements.Measurement` aynı dosyada; tam ad yazın |
 | CS0103 `ApplicationConfiguration` yok | Proje bir WinForms uygulaması değil: `<UseWindowsForms>true</UseWindowsForms>` ve `<OutputType>WinExe</OutputType>` gerekli |

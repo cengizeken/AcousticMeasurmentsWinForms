@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using AcousticMeasurements.Measurement.ReferenceSets;
+using AcousticMeasurements.Measurement.Testing;
 using AcousticMeasurements.Ui.SweepCommon.Services;
 
 namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
@@ -65,9 +66,14 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
                 foreach (var q in p.Points ?? new List<PointDoc>())
                     pr.Points.Add(new SeriesPoint { FrequencyHz = q.FrequencyHz, ValueDb = q.MTestDb, IsValid = q.IsValid, Reason = q.Reason ?? "" });
                 if (p.Warnings != null) pr.Warnings.AddRange(p.Warnings);
+                pr.Overall = ParseOverall(p.Test?.Overall);
+                pr.TestResultFile = Abs(p.Test?.TestResultFile);
                 r.Positions.Add(pr);
             }
             if (doc.Summary != null) r.Summary.AddRange(doc.Summary);
+            r.CriteriaName = doc.Test?.Criteria;
+            r.Overall = ParseOverall(doc.Test?.Overall);
+            r.MeanOverall = ParseOverall(doc.Test?.MeanOverall);
             foreach (var i in doc.StartCheck ?? new List<IssueDoc>())
                 if (string.Equals(i.Severity, "Warning", StringComparison.OrdinalIgnoreCase))
                     r.Warnings.Add(i.Title + ": " + i.Message);
@@ -108,7 +114,24 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
             public List<IssueDoc>? StartCheck { get; set; }
             public List<PositionDoc>? Positions { get; set; }
             public List<HutFrequencySummary>? Summary { get; set; }
+            public SeriesTestDoc? Test { get; set; }
         }
+
+        private sealed class SeriesTestDoc
+        {
+            public string? Criteria { get; set; }
+            public string? Overall { get; set; }
+            public string? MeanOverall { get; set; }
+        }
+
+        private sealed class PositionTestDoc
+        {
+            public string? Overall { get; set; }
+            public string? TestResultFile { get; set; }
+        }
+
+        private static TestOverall ParseOverall(string? s) =>
+            Enum.TryParse(s, true, out TestOverall o) ? o : TestOverall.NotEvaluated;
 
         private sealed class RefDoc
         {
@@ -145,6 +168,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
             public string? CalibrationFile { get; set; }
             public List<PointDoc>? Points { get; set; }
             public List<string>? Warnings { get; set; }
+            public PositionTestDoc? Test { get; set; }
         }
 
         private sealed class PointDoc
