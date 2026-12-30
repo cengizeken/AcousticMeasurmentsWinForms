@@ -20,6 +20,7 @@ namespace AcousticMeasurements.WinForms.Calibration
         private bool _showDetails = true, _detailsExpanded;
         private int _catalogGridPercent = 40;
         private string _title = "";
+        private AcousticMeasurements.WinForms.Common.FrequencyAxisScale _frequencyAxis = AcousticMeasurements.WinForms.Common.FrequencyAxisScale.Linear;
 
         internal CalibrationRoleTabOptions(CalibrationRole role) => Role = role;
 
@@ -40,6 +41,11 @@ namespace AcousticMeasurements.WinForms.Calibration
         /// <summary>Sekmenin görünen adı; boş = varsayılan (ör. "RX Referans Hidrofon").</summary>
         [Category("Sekme"), DefaultValue(""), Description("Sekmenin görünen adı. Boş = varsayılan ad (ör. \"RX Referans Hidrofon\" yerine \"RX Referans\").")]
         public string Title { get => _title; set => Set(ref _title, value?.Trim() ?? ""); }
+
+        /// <summary>Grafiğin frekans ekseni başlangıçta doğrusal mı logaritmik mi. Kullanıcı "Log frekans ekseni" kutusunu değiştirirse o seçim (StateKey'e göre) kalıcıdır.</summary>
+        [Category("Grafik"), DefaultValue(AcousticMeasurements.WinForms.Common.FrequencyAxisScale.Linear),
+         Description("Frekans ekseninin varsayılan ölçeği (Linear / Logarithmic). Kullanıcı grafikteki kutuyla değiştirirse onun seçimi kalıcıdır.")]
+        public AcousticMeasurements.WinForms.Common.FrequencyAxisScale FrequencyAxis { get => _frequencyAxis; set => Set(ref _frequencyAxis, value); }
 
         [Category("Sekme"), DefaultValue(true), Description("Sekme görünsün.")]
         public bool ShowTab { get => _showTab; set => Set(ref _showTab, value); }

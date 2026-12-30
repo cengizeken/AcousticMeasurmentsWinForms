@@ -201,6 +201,10 @@ namespace AcousticMeasurements.Measurement.ReferenceSets
         public double? SoundSpeedMps { get; set; }
 
         public string? Operator { get; set; }
+
+        /// <summary>Ölçümün yapıldığı havuz (kontrolün <c>PoolName</c>'i); boş = belirtilmedi.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Pool { get; set; }
         public string? Notes { get; set; }
 
         public List<ReferencePosition> Positions { get; set; } = new List<ReferencePosition>();

@@ -225,6 +225,27 @@ namespace ReferenceSetChecksRunner
             var storeS = new ReferenceSetStore(Path.Combine(moved, "olcumler"), setsOnly);
             Check(storeS.Load("RS_B").Position("K1")!.RunFolder == Path.Combine(moved, "olcumler", "R_K1"), "yalnız setler taşındı: deponun koşu kökü");
 
+            Console.WriteLine("── Havuz ──");
+            {
+                var bp = new ReferenceSetBuilder(Start(), mRef, t0);
+                foreach (var (id, d) in new[] { ("K1", 1.0), ("K2", 1.5) }) bp.AddOrReplace(id, d, "", RefPoints(d));
+                var withPool = bp.Complete(t0);
+                Check(withPool.Pool == null, "havuz verilmezse boş");
+                withPool.Pool = "Havuz-1";
+                var fp = Facts(); fp.Pool = "Havuz-2";
+                Check(ReferenceSetChecks.CheckHutSeries(withPool, fp).Issues.Any(i => i.Code == "RS_POOL" && i.Severity == ReferenceSetSeverity.Block), "farklı havuz → RS_POOL engel");
+                fp.Pool = " havuz-1 ";
+                Check(!ReferenceSetChecks.CheckHutSeries(withPool, fp).Issues.Any(i => i.Code.StartsWith("RS_POOL")), "aynı havuz (büyük/küçük harf, boşluk) → sorun yok");
+                fp.Pool = null;
+                Check(ReferenceSetChecks.CheckHutSeries(withPool, fp).Issues.Any(i => i.Code == "RS_POOL_UNKNOWN" && i.Severity == ReferenceSetSeverity.Warning), "şimdiki havuz yok → uyarı");
+                var st = Start(); st.Pool = "Havuz-1";
+                var bp2 = new ReferenceSetBuilder(st, mRef, t0); bp2.AddOrReplace("K1", 1.0, "", RefPoints(1.0));
+                var s2 = bp2.Complete(t0);
+                Check(s2.Pool == "Havuz-1" && ReferenceSetView.Rows(new[] { new ReferenceSetEntry { Folder = "x", Set = s2 } }, t0)[0].PoolText == "Havuz-1"
+                      && ReferenceSetView.Describe(s2, t0).Contains("Havuz: Havuz-1"), "builder havuzu sete yazar; liste ve ayrıntı gösterir");
+                Check(System.Text.Json.JsonSerializer.Serialize(withPool, ReferenceSetJson.Options).Contains("\"pool\": \"Havuz-1\""), "JSON: pool");
+            }
+
             Console.WriteLine("── Konum eşleştirme ──");
             var m = ReferenceSetChecks.MatchPosition(set, "k2", 1.504);
             Check(!m.IsBlocked && m.Position?.Id == "K2" && Math.Abs(m.DistanceDifferenceM - 0.004) < 1e-12, "K2, d farkı 4 mm → eşleşti");

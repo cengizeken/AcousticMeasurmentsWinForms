@@ -513,7 +513,8 @@ Kontrolün üç klasörü vardır; boş bırakılanlar `RunRoot`'tan türer:
   Seçim o kontrol için (`StateKey`) kalıcıdır ve tasarımcı değerinin önüne geçer; "Ekrandan seçilen klasörleri bırak" bağlantısı
   tasarım değerlerine döndürür (koddan `ResetFolders()`). Bölüm `ReferansSetleri.ShowStorePath` ile gizlenir; yalnız göstermek
   için `ReferansSetleri.AllowFolderChange = false`.
-- **Koddan:** `control.ReferenceSetsFolder = @"D:\Olcumler\FormA\ReferansSetleri";`. Kullanılan yollar: `control.EffectiveFolders`.
+- **Satır satır gizlemek** (26.12.06.20): `ReferansSetleri.ShowReferenceSetsFolder`, `ShowHutSeriesFolder`, `ShowRunsFolder`.
+- **Koddan:** `control.ReferenceSetsFolder = @"D:\Olcumler\FormA\ReferansSetleri";` (ayrıca `HutSeriesFolder`, `RunRoot`). Kullanılan yollar: `control.EffectiveFolders`.
   Çalışırken koddan verilen değer de kalıcıdır (ekrandan seçilmiş gibi).
 - Seri sürerken klasör değiştirilemez.
 - Önceki setler ve seriler eski yerlerinde kalır; görmek için klasörü oraya ayarlayın ya da klasörleri taşıyın.

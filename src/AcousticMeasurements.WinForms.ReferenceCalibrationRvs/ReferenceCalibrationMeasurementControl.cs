@@ -471,6 +471,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
             ctx.RunRoot = string.IsNullOrWhiteSpace(_runRoot) ? null : _runRoot;
             ctx.ReferenceSetsFolder = string.IsNullOrWhiteSpace(_refSetsFolder) ? null : _refSetsFolder;
             ctx.HutSeriesFolder = string.IsNullOrWhiteSpace(_hutSeriesFolder) ? null : _hutSeriesFolder;
+            ctx.PoolName = string.IsNullOrWhiteSpace(_poolName) ? null : _poolName;
             ctx.DigitalRx = _digitalRx;
             ctx.TxPackage = _txPackage;
             ctx.DaqPlan = _txPlan;
@@ -760,6 +761,20 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs
         [Category("Ölçüm"), DefaultValue("")]
         [Description("HUT serilerinin klasörü (hut-series.json, konum başına kalibrasyon dosyaları). Boş = <RunRoot>\\HutSeries.")]
         public string HutSeriesFolder { get => _hutSeriesFolder; set => SetFolder(ReferenceSetFolderKind.HutSeries, value, fromUi: false); }
+
+        /// <summary>
+        /// Referans ve HUT ölçümlerinin yapıldığı havuz (ör. "Havuz-1", "Büyük havuz"). Referans Setine ve HUT serisine yazılır;
+        /// Referans Setleri listesinin ilk sütununda görünür. HUT serisi farklı havuzda ölçülmüş bir setle başlamaz (RS_POOL).
+        /// </summary>
+        [Category("Ölçüm"), DefaultValue("")]
+        [Description("Ölçümün yapıldığı havuz. Referans Setine ve HUT serisine yazılır, Referans Setleri listesinin ilk sütununda görünür. " +
+                     "HUT serisi farklı havuzda ölçülmüş setle başlamaz.")]
+        public string PoolName
+        {
+            get => _poolName;
+            set { _poolName = value?.Trim() ?? ""; }
+        }
+        private string _poolName = "";
 
         /// <summary>Kullanılan klasörler (boş ayarlar çözülmüş hâliyle).</summary>
         [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]

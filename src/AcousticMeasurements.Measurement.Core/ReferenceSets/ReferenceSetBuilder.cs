@@ -75,6 +75,8 @@ namespace AcousticMeasurements.Measurement.ReferenceSets
         public double? SoundSpeedMps { get; set; }
         public string? Operator { get; set; }
         public string? Notes { get; set; }
+        /// <summary>Ölçümün yapıldığı havuz (ör. "Havuz-1"); boş = belirtilmedi.</summary>
+        public string? Pool { get; set; }
         public int ValidityDays { get; set; } = 365;
     }
 
@@ -215,6 +217,7 @@ namespace AcousticMeasurements.Measurement.ReferenceSets
                 SoundSpeedMps = _start.SoundSpeedMps,
                 Operator = _start.Operator,
                 Notes = _start.Notes,
+                Pool = string.IsNullOrWhiteSpace(_start.Pool) ? null : _start.Pool!.Trim(),
                 Positions = _positions.OrderBy(p => p.DistanceM).ToList(),
                 TvrConsistency = ComputeConsistency(_positions)
             };

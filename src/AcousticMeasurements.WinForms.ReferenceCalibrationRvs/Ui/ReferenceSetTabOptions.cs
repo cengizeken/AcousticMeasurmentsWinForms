@@ -19,6 +19,8 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Ui
         private bool _showSetList = true, _showChart = true, _showChartOptions = true, _showDetails = true;
         private int _setListPercent = 40, _chartPercent = 60;
         private string _title = "";
+        private bool _showRefSetsFolder = true, _showHutFolder = true, _showRunsFolder = true;
+        private AcousticMeasurements.WinForms.Common.FrequencyAxisScale _frequencyAxis = AcousticMeasurements.WinForms.Common.FrequencyAxisScale.Linear;
 
         /// <summary>Bir değer değişti (kontrol yerleşimi yeniden uygular).</summary>
         internal event EventHandler? Changed;
@@ -41,6 +43,19 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Ui
 
         [Category("Bölgeler"), DefaultValue(true), Description("Klasörler bölümü: Referans Setleri, HUT serileri ve ölçüm koşularının klasörleri.")]
         public bool ShowStorePath { get => _showStorePath; set => Set(ref _showStorePath, value); }
+
+        [Category("Bölgeler"), DefaultValue(true), Description("Klasörler bölümünde \"Referans Setleri\" satırı.")]
+        public bool ShowReferenceSetsFolder { get => _showRefSetsFolder; set => Set(ref _showRefSetsFolder, value); }
+
+        [Category("Bölgeler"), DefaultValue(true), Description("Klasörler bölümünde \"HUT serileri\" satırı.")]
+        public bool ShowHutSeriesFolder { get => _showHutFolder; set => Set(ref _showHutFolder, value); }
+
+        [Category("Bölgeler"), DefaultValue(true), Description("Klasörler bölümünde \"Ölçüm koşuları\" satırı.")]
+        public bool ShowRunsFolder { get => _showRunsFolder; set => Set(ref _showRunsFolder, value); }
+
+        [Category("Grafik"), DefaultValue(AcousticMeasurements.WinForms.Common.FrequencyAxisScale.Linear),
+         Description("Frekans ekseninin varsayılan ölçeği (Linear / Logarithmic). Grafikteki \"Log frekans ekseni\" kutusu bu değerle başlar.")]
+        public AcousticMeasurements.WinForms.Common.FrequencyAxisScale FrequencyAxis { get => _frequencyAxis; set => Set(ref _frequencyAxis, value); }
 
         [Category("Bölgeler"), DefaultValue(true), Description("Klasörler bölümünde \"Değiştir…\" / \"Varsayılan\" düğmeleri (kapalıyken klasörler yalnız gösterilir).")]
         public bool AllowFolderChange { get => _allowFolderChange; set => Set(ref _allowFolderChange, value); }
@@ -84,7 +99,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Ui
             if (!_showTab) return "Gizli";
             int hidden = new[]
             {
-                _showStorePath, _showSelectionLine, _allowFolderChange, _showRefreshButton, _showSelectButtons, _showValidityButtons,
+                _showStorePath, _showSelectionLine, _showRefSetsFolder, _showHutFolder, _showRunsFolder, _allowFolderChange, _showRefreshButton, _showSelectButtons, _showValidityButtons,
                 _showOpenFolderButton, _showSetList, _showChart, _showChartOptions, _showDetails
             }.Count(b => !b);
             return (_enabled ? "Etkin" : "Devre dışı") + (hidden > 0 ? $", {hidden} bölge gizli" : "");

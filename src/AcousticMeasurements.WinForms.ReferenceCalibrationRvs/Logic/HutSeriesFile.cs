@@ -47,6 +47,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
                 HutLabel = doc.Hut?.Label ?? "",
                 Repeat = doc.Hut?.Repeat ?? 0,
                 HutGainDb = doc.Hut?.GainDb ?? 0,
+                Pool = doc.Pool ?? "",
                 Folder = folder,
                 SummaryFile = Path.GetFullPath(file)
             };
@@ -98,6 +99,7 @@ namespace AcousticMeasurements.WinForms.ReferenceCalibrationRvs.Logic
             public int SchemaVersion { get; set; }
             public string? SeriesId { get; set; }
             public string? RunFoldersBase { get; set; }
+            public string? Pool { get; set; }
             public string? Status { get; set; }
             public DateTime StartedUtc { get; set; }
             public DateTime FinishedUtc { get; set; }

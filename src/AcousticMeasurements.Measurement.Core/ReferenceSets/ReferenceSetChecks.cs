@@ -40,6 +40,9 @@ namespace AcousticMeasurements.Measurement.ReferenceSets
         public double HutGainDb { get; set; }
         /// <summary>Kullanıcı "kurulum setten bu yana değişmedi" onayını verdi mi.</summary>
         public bool SetupUnchangedConfirmed { get; set; }
+
+        /// <summary>HUT ölçümünün havuzu; boş = belirtilmedi.</summary>
+        public string? Pool { get; set; }
         public DateTime NowUtc { get; set; } = DateTime.UtcNow;
     }
 
@@ -108,6 +111,15 @@ namespace AcousticMeasurements.Measurement.ReferenceSets
                 list.Add(Warn("RS_PROJECTOR_UNKNOWN", "Projektör", $"Projektör bilgisi verilmedi; setteki projektörle ({set.Projector}) aynı olduğu denetlenemedi."));
             else if (!set.Projector.SameAs(facts.Projector))
                 list.Add(Block("RS_PROJECTOR", "Projektör farklı", $"Set: {set.Projector} · şimdi: {facts.Projector}."));
+
+            // Havuz: yerine koyma aynı havuzda yapılır.
+            bool setPool = !string.IsNullOrWhiteSpace(set.Pool), nowPool = !string.IsNullOrWhiteSpace(facts.Pool);
+            if (setPool && nowPool && !string.Equals(set.Pool!.Trim(), facts.Pool!.Trim(), StringComparison.OrdinalIgnoreCase))
+                list.Add(Block("RS_POOL", "Havuz farklı", $"Set \"{set.Pool}\" havuzunda ölçüldü · şimdi: \"{facts.Pool}\". Yerine koyma aynı havuzda yapılır."));
+            else if (setPool != nowPool)
+                list.Add(Warn("RS_POOL_UNKNOWN", "Havuz", setPool
+                    ? $"Set \"{set.Pool}\" havuzunda ölçüldü; şimdiki havuz belirtilmedi (PoolName)."
+                    : $"Setin havuzu kayıtlı değil; şimdiki havuz \"{facts.Pool}\". Aynı havuz olduğu denetlenemedi."));
 
             // Sinyal planı
             foreach (var p in ComparePlans(set.SignalPlan, facts.SignalPlan, limits))
